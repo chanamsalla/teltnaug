@@ -24,6 +24,7 @@ run smoke    smoketest.js     SMOKE_OK
 run class    classprobe.js    ALL_CLASS_TESTS_PASS
 run hiscore  hiscoreprobe.js  ALL_HISCORE_TESTS_PASS
 run stuck    stickprobe.js    ALL_STUCK_TESTS_PASS
+run status   statusprobe.js   ALL_STATUS_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
 exit $overall

@@ -97,7 +97,7 @@ function newPlayer(clsIdx){
   const c=CLASSES[clsIdx];
   return {cls:clsIdx, x:0,y:0, r:11, hp:c.hp, maxhp:c.hp, gold:0, lives:3, keys:0,
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
-          mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0};
+          mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{}};
 }
 
 /* ---------------- dungeon generation ---------------- */
@@ -215,7 +215,7 @@ function placePlayerAtStart(){
   const p=G.player, r=G.start;
   p.x=(r.x+r.w/2)*T; p.y=(r.y+r.h/2)*T;
   p.invuln=2; p.dirx=0; p.diry=1; p.ang=Math.PI/2;
-  p.dashCd=0; p.dashT=0; p.frenzyT=0;
+  p.dashCd=0; p.dashT=0; p.frenzyT=0; p.status={};
 }
 
 /* ---------------- items ---------------- */
@@ -254,6 +254,36 @@ function revealRoom(room){
 }
 function floater(txt,x,y,col){ G.floaters.push({txt,x,y,life:1.3,col:col||'#ffe28a'}); }
 
+/* ---------------- status effects ---------------- */
+const STATUS_DEFS={
+  poison:{dps:4,        col:'#7ac84a'},
+  burn:  {dps:6,        col:'#ff7a2a'},
+  chill: {dps:0,spdMul:0.65, col:'#7ad0ff'},
+  slow:  {dps:0,spdMul:0.78, col:'#9ab0ff'},
+  curse: {dps:0,dmgMul:0.5,  col:'#b07aff'},
+};
+function applyStatus(ent,type,dur){
+  if(!STATUS_DEFS[type])return;
+  if(!ent.status)ent.status={};
+  ent.status[type]=Math.max(ent.status[type]||0,dur);
+}
+function hasStatus(ent,type){return ent&&ent.status&&ent.status[type]>0;}
+function statusMul(ent,key){
+  let m=1; if(ent&&ent.status)for(const k in ent.status){const d=STATUS_DEFS[k]; if(d&&d[key])m*=d[key];}
+  return m;
+}
+// decrement timers + sum DoT for this frame
+function tickStatuses(ent,dt){
+  let dot=0;
+  if(ent.status)for(const k in ent.status){
+    const d=STATUS_DEFS[k];
+    if(d&&d.dps)dot+=d.dps*dt;
+    ent.status[k]-=dt;
+    if(ent.status[k]<=0)delete ent.status[k];
+  }
+  return dot;
+}
+
 /* ---------------- enemies ---------------- */
 const ETYPES={
   skeleton:{hp:30,spd:95, r:11,dmg:9, shoot:false},
@@ -277,13 +307,13 @@ function spawnEnemy(){
     const x=tx*T+16, y=ty*T+16;
     if(dist(x,y,G.player.x,G.player.y)<330) continue;
     G.enemies.push({type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:b.shoot,orb:!!b.orb,
-      hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0});
+      hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}});
     return;
   }
 }
-function damageEnemy(e,dmg,mul){
-  e.hp-=dmg; e.hit=0.12; SND.hit();
-  floater('-'+Math.round(dmg),e.x,e.y-14,'#ff9a6a');
+function damageEnemy(e,dmg,mul,quiet){
+  e.hp-=dmg; e.hit=0.12; if(!quiet)SND.hit();
+  if(!quiet)floater('-'+Math.round(dmg),e.x,e.y-14,'#ff9a6a');
   const a=Math.atan2(e.y-G.player.y,e.x-G.player.x);
   e.kbx+=Math.cos(a)*230*(mul||1); e.kby+=Math.sin(a)*230*(mul||1);
   if(e.hp<=0){
@@ -364,7 +394,7 @@ function killPlayer(){
   floater(p.lives+' LIVES LEFT',p.x,p.y-30,'#ff8a8a');
 }
 function playerAttack(p,c){
-  const strMul=p.strT>0?2:1;
+  const strMul=p.strT>0?2:1, curMul=statusMul(p,'dmgMul');
   if(c.melee){
     p.atkT=c.rate; p.atkFx=0.13; SND.swing();
     for(const e of G.enemies.slice()){
@@ -372,7 +402,7 @@ function playerAttack(p,c){
       if(d>p.r+c.range+e.r)continue;
       let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;
       while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
-      if(Math.abs(da)<c.arc/2)damageEnemy(e,c.dmg*strMul,c.kb||1);
+      if(Math.abs(da)<c.arc/2)damageEnemy(e,c.dmg*strMul*curMul,c.kb||1);
     }
   }else{
     // WIZARD: spells cost mana; at 0 mana only a weak zap
@@ -380,7 +410,7 @@ function playerAttack(p,c){
       p.mana-=c.manaCost;
       p.atkT=c.rate; p.atkFx=0.13; SND.shot();
       G.projs.push({x:p.x+Math.cos(p.ang)*16,y:p.y+Math.sin(p.ang)*16,
-        vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul,kind:'magic',life:1,from:'p'});
+        vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul*curMul,kind:'magic',life:1,from:'p'});
     }else if(p.atkT<=0){
       p.atkT=.5; p.atkFx=0.1; SND.locked();
       G.projs.push({x:p.x+Math.cos(p.ang)*14,y:p.y+Math.sin(p.ang)*14,
@@ -421,6 +451,8 @@ function update(dt){
 
   // health drains slowly at a per-class rate, like the original
   p.hp-=c.drain*dt;
+  const pDot=tickStatuses(p,dt);
+  if(pDot>0){p.hp-=pDot;}
   if(p.hp<=0){p.hp=0;killPlayer();return;}
 
   // movement (ELF dash overrides with a fast burst along facing)
@@ -435,7 +467,7 @@ function update(dt){
   }else if(mx||my){
     const m=Math.hypot(mx,my); mx/=m; my/=m;
     p.dirx=mx; p.diry=my; p.ang=Math.atan2(my,mx);
-    let sp=c.spd;
+    let sp=c.spd*statusMul(p,'spdMul');
     if(p.spdT>0)sp*=1.35;
     if(p.frenzyT>0)sp*=1.25; // VALKYRIE berserker quicken
     const nx=p.x+mx*sp*dt;
@@ -465,8 +497,11 @@ function update(dt){
   if(G.spawnT<=0){spawnEnemy();G.spawnT=Math.max(0.7,2.3-G.level*0.15);}
 
   // enemies
-  for(const e of G.enemies){
+  for(const e of G.enemies.slice()){
     e.hit-=dt; e.sc-=dt;
+    const eDot=tickStatuses(e,dt);
+    if(eDot>0&&e.hp>0)damageEnemy(e,eDot,0,true);
+    if(e.hp<=0)continue;
     const dx=p.x-e.x, dy=p.y-e.y, d=Math.hypot(dx,dy)||1;
     e.ang=Math.atan2(dy,dx);
     let vx,vy;
