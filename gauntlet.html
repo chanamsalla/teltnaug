@@ -268,6 +268,17 @@ function revealRoom(room){
   }
 }
 function floater(txt,x,y,col){ G.floaters.push({txt,x,y,life:1.3,col:col||'#ffe28a'}); }
+const FLAVOR={
+  gold:['SHINY!','MINE!','KA-CHING!','SWEET!','TREASURE!'],
+  food:['NOM NOM!','TASTY!','EATS!'],
+  key:['SKELETON KEY!','UNLOCK TIME!','A KEY!'],
+  red:['PATCHED!','HEALIE!','TOP UP!'],
+  orange:['PUNCHY!','Ooh SPICY!','MIGHT!'],
+  blue:['ZOOM!','WOOSH!','QUICK!'],
+  glife:['1UP!','ANOTHER GO!','MORE LIFE!'],
+  amber:['ALL BETTER!','FRESH START!','SPOTLESS!'],
+};
+function pick(a){return a[rand()*a.length|0];}
 function comboMul(p){return (1+Math.min(12,p.combo||0)*0.1)*(p.mods?(p.mods.goldMul||1):1);}
 
 /* ---------------- status effects ---------------- */
@@ -594,18 +605,18 @@ function update(dt){
     if(dist(it.x,it.y,p.x,p.y)>p.r+13)continue;
     const take=()=>G.items.splice(G.items.indexOf(it),1);
     switch(it.type){
-      case 'gold': {const gg=Math.max(1,Math.round(it.v*comboMul(p))); p.gold+=gg; SND.gold(); floater('+'+gg+' GOLD'+(p.combo>=2?' x'+p.combo:''),it.x,it.y-14,'#ffd85a'); take(); break;}
-      case 'food': p.hp=Math.min(p.maxhp,p.hp+15); SND.food(); floater('+FOOD',it.x,it.y-14,'#ffb07a'); take(); break;
-      case 'key':  p.keys++; SND.key(); floater('A KEY!',it.x,it.y-14,'#ffe88a'); take(); break;
+      case 'gold': {const gg=Math.max(1,Math.round(it.v*comboMul(p))); p.gold+=gg; SND.gold(); floater('+'+gg+' '+(rand()<0.4?pick(FLAVOR.gold):'GOLD')+(p.combo>=2?' x'+p.combo:''),it.x,it.y-14,'#ffd85a'); take(); break;}
+      case 'food': p.hp=Math.min(p.maxhp,p.hp+15); SND.food(); floater(pick(FLAVOR.food),it.x,it.y-14,'#ffb07a'); take(); break;
+      case 'key':  p.keys++; SND.key(); floater(pick(FLAVOR.key),it.x,it.y-14,'#ffe88a'); take(); break;
       case 'potion':
-        if(it.sub==='red'){p.hp=Math.min(p.maxhp,p.hp+40);floater('+HEALTH',it.x,it.y-14,'#ff7a7a');}
-        else if(it.sub==='orange'){p.strT=15;floater('STRENGTH!',it.x,it.y-14,'#ffa040');}
+        if(it.sub==='red'){p.hp=Math.min(p.maxhp,p.hp+40);floater('+'+pick(FLAVOR.red),it.x,it.y-14,'#ff7a7a');}
+        else if(it.sub==='orange'){p.strT=15;floater(pick(FLAVOR.orange),it.x,it.y-14,'#ffa040');}
         else if(it.sub==='blue'){
-          if(p.cls===3){p.mana=p.maxMana;floater('MANA!',it.x,it.y-14,'#7ac8ff');}
-          else{p.spdT=15;floater('SPEED!',it.x,it.y-14,'#7ac8ff');}
+          if(p.cls===3){p.mana=p.maxMana;floater('MANA '+pick(FLAVOR.blue),it.x,it.y-14,'#7ac8ff');}
+          else{p.spdT=15;floater('SPEED '+pick(FLAVOR.blue),it.x,it.y-14,'#7ac8ff');}
         }
-        else if(it.sub==='gold'){p.lives++;floater('LIFE!',it.x,it.y-14,'#fff0a0');}
-        else if(it.sub==='amber'){p.status={};p.dotAcc=0;floater('CLEANSED!',it.x,it.y-14,'#ffce54');}
+        else if(it.sub==='gold'){p.lives++;floater(pick(FLAVOR.glife),it.x,it.y-14,'#fff0a0');}
+        else if(it.sub==='amber'){p.status={};p.dotAcc=0;floater(pick(FLAVOR.amber),it.x,it.y-14,'#ffce54');}
         it.sub==='gold'?SND.life():SND.potion(); take(); break;
       case 'grail':
         G.state='trans'; G.transT=2.6; p.gold+=500; SND.grail(); take(); break;
