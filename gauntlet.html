@@ -110,7 +110,8 @@ function newPlayer(clsIdx){
   const c=CLASSES[clsIdx];
   return {cls:clsIdx, x:0,y:0, r:11, hp:c.hp, maxhp:c.hp, gold:0, lives:3, keys:0,
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
-          mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{}};
+          mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
+          mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0}};
 }
 
 /* ---------------- dungeon generation ---------------- */
@@ -415,7 +416,7 @@ function playerAttack(p,c){
       if(d>p.r+c.range+e.r)continue;
       let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;
       while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
-      if(Math.abs(da)<c.arc/2)damageEnemy(e,c.dmg*strMul*curMul,c.kb||1);
+      if(Math.abs(da)<c.arc*p.mods.arc/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg,c.kb||1);
     }
   }else{
     // WIZARD: spells cost mana; at 0 mana only a weak zap
@@ -423,11 +424,11 @@ function playerAttack(p,c){
       p.mana-=c.manaCost;
       p.atkT=c.rate; p.atkFx=0.13; SND.shot();
       G.projs.push({x:p.x+Math.cos(p.ang)*16,y:p.y+Math.sin(p.ang)*16,
-        vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul*curMul,kind:'magic',life:1,from:'p'});
+        vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul*curMul*p.mods.dmg,kind:'magic',life:1,from:'p'});
     }else if(p.atkT<=0){
       p.atkT=.5; p.atkFx=0.1; SND.locked();
       G.projs.push({x:p.x+Math.cos(p.ang)*14,y:p.y+Math.sin(p.ang)*14,
-        vx:Math.cos(p.ang)*300,vy:Math.sin(p.ang)*300,dmg:6,kind:'zap',life:.5,from:'p'});
+        vx:Math.cos(p.ang)*300,vy:Math.sin(p.ang)*300,dmg:6*p.mods.dmg,kind:'zap',life:.5,from:'p'});
     }
   }
 }
@@ -460,10 +461,10 @@ function update(dt){
   if(p.frenzyT>0)p.frenzyT-=dt;
   if(p.strT>0)p.strT-=dt; if(p.spdT>0)p.spdT-=dt;
   // WIZARD mana regen
-  if(c.mana&&p.mana<p.maxMana)p.mana=Math.min(p.maxMana,p.mana+12*dt);
+  if(c.mana&&p.mana<p.maxMana)p.mana=Math.min(p.maxMana,p.mana+12*p.mods.manaRegen*dt);
 
   // health drains slowly at a per-class rate, like the original
-  p.hp-=c.drain*dt;
+  p.hp-=c.drain*p.mods.drain*dt;
   const pDot=tickStatuses(p,dt);
   if(pDot>0){p.hp-=pDot;}
   if(p.hp<=0){p.hp=0;killPlayer();return;}
@@ -480,7 +481,7 @@ function update(dt){
   }else if(mx||my){
     const m=Math.hypot(mx,my); mx/=m; my/=m;
     p.dirx=mx; p.diry=my; p.ang=Math.atan2(my,mx);
-    let sp=c.spd*statusMul(p,'spdMul');
+    let sp=c.spd*p.mods.spd*statusMul(p,'spdMul');
     if(p.spdT>0)sp*=1.35;
     if(p.frenzyT>0)sp*=1.25; // VALKYRIE berserker quicken
     const nx=p.x+mx*sp*dt;
