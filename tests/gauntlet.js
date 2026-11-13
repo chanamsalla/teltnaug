@@ -249,7 +249,7 @@ function revealRoom(room){
     if(roll<0.55) addItem(room,'gold',{v:5+(rand()*45|0)});
     else if(roll<0.78) addItem(room,'food');
     else{
-      const subs=['red','orange','blue','gold','red','orange'];
+      const subs=['red','orange','blue','gold','red','orange','amber'];
       addItem(room,'potion',{sub:subs[rand()*subs.length|0]});
     }
   }
@@ -458,7 +458,12 @@ function update(dt){
   // health drains slowly at a per-class rate, like the original
   p.hp-=c.drain*p.mods.drain*dt;
   const pDot=tickStatuses(p,dt);
-  if(pDot>0){p.hp-=pDot;}
+  if(pDot>0){
+    p.hp-=pDot;
+    p.dotAcc=(p.dotAcc||0)+pDot; p.dotFx=(p.dotFx||0)-dt;
+    if(p.dotAcc>0&&p.dotFx<=0){p.dotFx=0.4;floater('-'+Math.max(1,Math.round(p.dotAcc)),p.x,p.y-26,hasStatus(p,'burn')?'#ff7a2a':hasStatus(p,'poison')?'#8aff6a':'#c8a0ff');p.dotAcc=0;}
+    if(hasStatus(p,'burn')&&rand()<0.4)G.parts.push({x:p.x+(rand()-0.5)*14,y:p.y-4,vx:(rand()-0.5)*30,vy:-60-rand()*40,life:.5,col:'#ff8030',size:3});
+  }
   if(p.hp<=0){p.hp=0;killPlayer();return;}
 
   // movement (ELF dash overrides with a fast burst along facing)
@@ -506,7 +511,11 @@ function update(dt){
   for(const e of G.enemies.slice()){
     e.hit-=dt; e.sc-=dt;
     const eDot=tickStatuses(e,dt);
-    if(eDot>0&&e.hp>0)damageEnemy(e,eDot,0,true);
+    if(eDot>0&&e.hp>0){
+      damageEnemy(e,eDot,0,true);
+      e.dotAcc=(e.dotAcc||0)+eDot; e.dotFx=(e.dotFx||0)-dt;
+      if(e.hp>0&&e.dotFx<=0&&e.dotAcc>0){e.dotFx=0.4;floater('-'+Math.max(1,Math.round(e.dotAcc)),e.x,e.y-18,'#9dff6a');e.dotAcc=0;}
+    }
     if(e.hp<=0)continue;
     const dx=p.x-e.x, dy=p.y-e.y, d=Math.hypot(dx,dy)||1;
     e.ang=Math.atan2(dy,dx);
@@ -532,7 +541,11 @@ function update(dt){
       G.projs.push({x:e.x,y:e.y,vx:dx/d*(e.type==='dragon'?220:150),vy:dy/d*(e.type==='dragon'?220:150),
         dmg:e.type==='dragon'?14:8,kind:e.orb?'orb':'fire',life:3,from:'e'});
     }
-    if(d<p.r+e.r)damagePlayer(e.dmg,e.x,e.y);
+    if(d<p.r+e.r){
+      damagePlayer(e.dmg,e.x,e.y);
+      if(e.type==='dragon')applyStatus(p,'burn',3);
+      if(e.type==='ghost')applyStatus(p,'chill',2);
+    }
   }
 
   // projectiles
@@ -548,6 +561,8 @@ function update(dt){
         if(dist(q.x,q.y,e.x,e.y)<e.r+6){damageEnemy(e,q.dmg);q.dead=true;break;}
     }else if(dist(q.x,q.y,p.x,p.y)<p.r+6){
       damagePlayer(q.dmg,q.x,q.y); q.dead=true;
+      if(q.kind==='fire')applyStatus(p,'burn',3);
+      if(q.kind==='orb')applyStatus(p,'chill',2);
     }
   }
   G.projs=G.projs.filter(q=>!q.dead);
@@ -568,6 +583,7 @@ function update(dt){
           else{p.spdT=15;floater('SPEED!',it.x,it.y-14,'#7ac8ff');}
         }
         else if(it.sub==='gold'){p.lives++;floater('LIFE!',it.x,it.y-14,'#fff0a0');}
+        else if(it.sub==='amber'){p.status={};p.dotAcc=0;floater('CLEANSED!',it.x,it.y-14,'#ffce54');}
         it.sub==='gold'?SND.life():SND.potion(); take(); break;
       case 'grail':
         G.state='trans'; G.transT=2.6; p.gold+=500; SND.grail(); take(); break;
@@ -626,7 +642,7 @@ function drawItem(it){
       ctx.beginPath();ctx.arc(x-4,y-3,4,0,7);ctx.moveTo(x-1,y);ctx.lineTo(x+7,y+6);ctx.moveTo(x+4,y+7);ctx.lineTo(x+7,y+3);ctx.stroke();
       ctx.strokeStyle='#fff';break;
     case 'potion':{
-      const col={red:'#e83a3a',orange:'#ff9a3a',blue:'#3a8ae8',gold:'#ffd83a'}[it.sub]||'#fff';
+      const col={red:'#e83a3a',orange:'#ff9a3a',blue:'#3a8ae8',gold:'#ffd83a',amber:'#ffb84a'}[it.sub]||'#fff';
       ctx.fillStyle=col;ctx.fillRect(x-4,y-2,8,10);
       ctx.fillStyle='#cfe8ff';ctx.fillRect(x-2,y-7,4,5);
       ctx.fillStyle='#8a5a2a';ctx.fillRect(x-3,y-9,6,2);
@@ -770,6 +786,13 @@ function draw(){
   for(const it of G.items)drawItem(it);
   for(const e of G.enemies)drawEnemy(e);
   drawPlayer();
+  if(G.player.status){
+    const p=G.player, sx=px(p.x), sy=py(p.y);
+    if(hasStatus(p,'poison')){ctx.fillStyle='rgba(122,200,74,.30)';ctx.beginPath();ctx.arc(sx,sy,13,0,7);ctx.fill();}
+    if(hasStatus(p,'chill')){ctx.fillStyle='rgba(122,208,255,.32)';ctx.beginPath();ctx.arc(sx,sy,13,0,7);ctx.fill();}
+    if(hasStatus(p,'burn')){ctx.fillStyle='rgba(255,122,42,.30)';ctx.beginPath();ctx.arc(sx,sy,14+2*Math.sin(Date.now()/90),0,7);ctx.fill();}
+    if(hasStatus(p,'curse')){ctx.strokeStyle='rgba(200,120,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,16,0,7);ctx.stroke();}
+  }
   for(const q of G.projs){
     const x=px(q.x), y=py(q.y);
     const col=q.kind==='magic'?'#9ab8ff':q.kind==='orb'?'#7ad0ff':q.kind==='zap'?'#ffe870':'#ff8030';
