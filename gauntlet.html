@@ -111,7 +111,7 @@ function newPlayer(clsIdx){
   return {cls:clsIdx, x:0,y:0, r:11, hp:c.hp, maxhp:c.hp, gold:0, lives:3, keys:0,
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
           mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
-          mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0},
+          mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0},
           combo:0, comboT:0};
 }
 
@@ -327,13 +327,20 @@ function spawnEnemy(){
     return;
   }
 }
-function damageEnemy(e,dmg,mul,quiet){
-  e.hp-=dmg; e.hit=0.12; if(!quiet)SND.hit();
-  if(!quiet)floater('-'+Math.round(dmg),e.x,e.y-14,'#ff9a6a');
+function damageEnemy(e,dmg,mul,opts){
+  opts=opts||{};
+  if(opts.crit===true){
+    const pl=G.player; pl.critCount=(pl.critCount||0)+1;
+    const every=Math.max(5,8-(pl.mods.lucky|0));
+    if(pl.critCount%every===0){dmg*=2;opts.critHit=true;}
+  }
+  e.hp-=dmg; e.hit=0.12; if(!opts.quiet)SND.hit();
+  if(!opts.quiet)floater((opts.critHit?'CRIT -':'-')+Math.round(dmg),e.x,e.y-14,opts.critHit?'#ffce2a':'#ff9a6a');
   const a=Math.atan2(e.y-G.player.y,e.x-G.player.x);
   e.kbx+=Math.cos(a)*230*(mul||1); e.kby+=Math.sin(a)*230*(mul||1);
   if(e.hp<=0){
     SND.kill();
+    G.hitStop=Math.max(G.hitStop||0,0.045);
     for(let i=0;i<10;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*180,vy:(rand()-0.5)*180,life:.5,col:e.type==='ghost'?'#9ac8ff':'#e8e0c8',size:3});
     if(rand()<0.32)G.items.push({x:e.x,y:e.y,type:'gold',v:3+(rand()*17|0)});
     G.player.gold+=Math.max(1,Math.round(comboMul(G.player))); // kills themselves are worth a coin
@@ -420,7 +427,7 @@ function playerAttack(p,c){
       if(d>p.r+c.range+e.r)continue;
       let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;
       while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
-      if(Math.abs(da)<c.arc*p.mods.arc/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg,c.kb||1);
+      if(Math.abs(da)<c.arc*p.mods.arc/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg,c.kb||1,{crit:true});
     }
   }else{
     // WIZARD: spells cost mana; at 0 mana only a weak zap
@@ -445,6 +452,7 @@ function elfDash(p,c){
 
 /* ---------------- update ---------------- */
 function update(dt){
+  if(G.hitStop>0){G.hitStop=Math.max(0,G.hitStop-dt);return;}
   doorCd-=dt;
   if(shake>0)shake=Math.max(0,shake-dt*24);
   for(const f of G.floaters){f.life-=dt;f.y-=28*dt;}
@@ -460,6 +468,7 @@ function update(dt){
   if(G.state!=='play'||G.paused)return;
 
   const p=G.player, c=CLASSES[p.cls];
+  G.lowHp=p.hp/p.maxhp<0.25;
   p.atkT-=dt; p.atkFx-=dt; p.invuln-=dt;
   if(p.dashCd>0)p.dashCd-=dt; if(p.dashT>0)p.dashT-=dt;
   if(p.frenzyT>0)p.frenzyT-=dt;
@@ -525,7 +534,7 @@ function update(dt){
     e.hit-=dt; e.sc-=dt;
     const eDot=tickStatuses(e,dt);
     if(eDot>0&&e.hp>0){
-      damageEnemy(e,eDot,0,true);
+      damageEnemy(e,eDot,0,{quiet:true});
       e.dotAcc=(e.dotAcc||0)+eDot; e.dotFx=(e.dotFx||0)-dt;
       if(e.hp>0&&e.dotFx<=0&&e.dotAcc>0){e.dotFx=0.4;floater('-'+Math.max(1,Math.round(e.dotAcc)),e.x,e.y-18,'#9dff6a');e.dotAcc=0;}
     }
@@ -571,7 +580,7 @@ function update(dt){
     }
     if(q.from==='p'){
       for(const e of G.enemies.slice())
-        if(dist(q.x,q.y,e.x,e.y)<e.r+6){damageEnemy(e,q.dmg);q.dead=true;break;}
+        if(dist(q.x,q.y,e.x,e.y)<e.r+6){damageEnemy(e,q.dmg,1,{crit:true,critKind:q.kind});q.dead=true;break;}
     }else if(dist(q.x,q.y,p.x,p.y)<p.r+6){
       damagePlayer(q.dmg,q.x,q.y); q.dead=true;
       if(q.kind==='fire')applyStatus(p,'burn',3);
@@ -821,6 +830,13 @@ function draw(){
   ctx.restore();
   if(shake>0)ctx.restore();
   drawHUD();
+  if(G.lowHp&&G.state==='play'){
+    const pulse=0.16+0.10*Math.sin(Date.now()/200);
+    const gr=ctx.createRadialGradient(VW/2,HW+VH/2,VH*0.35,VW/2,HW+VH/2,VH*0.95);
+    gr.addColorStop(0,'rgba(0,0,0,0)');
+    gr.addColorStop(1,'rgba(170,10,10,'+pulse.toFixed(2)+')');
+    ctx.fillStyle=gr;ctx.fillRect(0,HW,VW,VH);
+  }
   if(G.paused)drawOverlayMsg('PAUSED','press P to resume','#ffe28a');
   if(G.state==='trans')drawOverlayMsg('THE GRAIL!','descend to level '+(G.level+1)+'...','#ffd85a');
   if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+' — press ENTER','#ff5a5a');

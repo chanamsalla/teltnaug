@@ -20,7 +20,7 @@ function start(cls){
   return g;
 }
 function putEnemy(g,dx,dy,hp,dmg){ g.enemies.push({type:'skeleton',x:g.player.x+dx,y:g.player.y+dy,r:11,spd:0,dmg:dmg||0,hp:hp||999,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0,status:{}}); return g.enemies[g.enemies.length-1]; }
-function killOne(g){ const e=putEnemy(g,28,0,1); g.player.atkT=0; down(' '); step(2); up(' '); step(1); return !g.enemies.includes(e); }
+function killOne(g){ const e=putEnemy(g,28,0,1); g.player.atkT=0; down(' '); step(2); up(' '); step(1); let n=0; while(g.hitStop>0&&n++<12) step(1); return !g.enemies.includes(e); }
 
 // kills build combo, comboT refreshes
 {
