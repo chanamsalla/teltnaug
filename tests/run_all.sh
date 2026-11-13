@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Full-suite gate. Run before every commit. Exits nonzero on any failure.
+set -u
+cd "$(dirname "$0")"
+HTML=../gauntlet.html
+JS=gauntlet.js
+
+# regenerate extracted JS from the html and syntax-check
+sed -n '/^<script>/,/^<\/script>/p' "$HTML" | sed '1d;$d' > "$JS"
+if ! node --check "$JS" 2>/dev/null; then
+  echo "FAIL syntax (node --check)"; exit 1
+fi
+
+overall=0
+run () {  # name  file  success-marker
+  if out=$(node "$2" 2>&1) && echo "$out" | grep -qF "$3"; then
+    echo "PASS $1"
+  else
+    echo "FAIL $1"; echo "$out" | tail -6; overall=1
+  fi
+}
+
+run smoke    smoketest.js     SMOKE_OK
+run class    classprobe.js    ALL_CLASS_TESTS_PASS
+run hiscore  hiscoreprobe.js  ALL_HISCORE_TESTS_PASS
+run stuck    stickprobe.js    ALL_STUCK_TESTS_PASS
+run flow     probe.js         'OPENED with key'
+run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
+exit $overall
