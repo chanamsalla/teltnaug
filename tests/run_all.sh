@@ -47,6 +47,7 @@ run finalboss finalbossprobe.js ALL_FINALBOSS_TESTS_PASS
 run pad      testpad.js       ALL_PAD_TESTS_PASS
 run opts     testopts.js      ALL_OPTS_TESTS_PASS
 run music    testmusic.js     ALL_MUSIC_TESTS_PASS
+run coop     coprobep.js      ALL_COOP_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
 exit $overall
