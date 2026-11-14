@@ -13,7 +13,7 @@ function bfs(g, passLocked){
     for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){
       if(nx<0||ny<0||nx>=MW||ny>=MH)continue;
       const j=ny*MW+nx, t=g.map[j];
-      const pass=t===0||t===2||(t===3&&passLocked);
+      const pass=t===0||t===4||t===5||t===2||(t===3&&passLocked); // hazards (lava/crumble) count as passable for reachability
       if(pass&&!seen.has(j)){seen.add(j);q.push(j);}
     }
   }

@@ -17,7 +17,7 @@
 /* ------------------------------------------------------------------ */
 const cvs=document.getElementById('c'), ctx=cvs.getContext('2d');
 const T=32, MW=64, MH=44, HW=48, VW=cvs.width, VH=cvs.height-HW;
-const W_T=1, F=0, DOOR=2, LDOOR=3;
+const W_T=1, F=0, DOOR=2, LDOOR=3, LAVA=4, CRMB=5, HOLE=6;
 const rand=Math.random;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist=(x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
@@ -262,7 +262,7 @@ function buildLevel(level, keepPlayer){
   const ng={
     state:'play', level, map, dg, doors, rooms, start, grailRoom, keyRoom,
     items:[], enemies:[], projs:[], parts:[], floaters:[], spawnT:1.5, paused:false,
-    traps:[], vaultRoom:null, trapRoom:null, teleRooms:null, secret:null,
+    traps:[], crumbs:{}, vaultRoom:null, trapRoom:null, teleRooms:null, secret:null,
     player: keepPlayer? G.player : newPlayer(G.player? G.player.cls : 0),
   };
   G=ng;
@@ -279,6 +279,40 @@ function buildLevel(level, keepPlayer){
   const tp1=takeR(), tp2=takeR();
   G.teleRooms=(tp1&&tp2)?[tp1,tp2]:null;
   placeSecret();
+  scatterHazards(level);
+}
+function nearDoor(tx,ty){
+  for(let yy=ty-1;yy<=ty+1;yy++)for(let xx=tx-1;xx<=tx+1;xx++)
+    if(inMap(xx,yy)){const v=G.map[yy*MW+xx];if(v===DOOR||v===LDOOR)return true;}
+  return false;
+}
+function scatterHazards(level){ // theme-gated: catacombs crumble, dragon's lair lava — never near doors/room centers
+  const th=themeAt(level);
+  const kind=th.name==='CATACOMBS'?CRMB:th.name==="DRAGON'S LAIR"?LAVA:0;
+  if(!kind)return;
+  for(const room of G.rooms){
+    if(room===G.start||room===G.grailRoom||room===G.keyRoom)continue;
+    if(room.w<6||room.h<6)continue;
+    const blobs=1+(rand()*2|0);
+    for(let b=0;b<blobs;b++){
+      const cx=room.x+2+(rand()*Math.max(1,room.w-4)|0), cy=room.y+2+(rand()*Math.max(1,room.h-4)|0);
+      for(const [dx,dy] of [[0,0],[1,0],[0,1],[1,1]]){
+        if(rand()>0.75)continue;
+        const tx=cx+dx, ty=cy+dy;
+        if(!inMap(tx,ty)||G.map[ty*MW+tx]!==F||nearDoor(tx,ty))continue;
+        if(Math.hypot((room.x+room.w/2)*T-(tx+.5)*T,(room.y+room.h/2)*T-(ty+.5)*T)<T*1.5)continue;
+        G.map[ty*MW+tx]=kind;
+      }
+    }
+  }
+}
+function collapseCrumbs(ks){
+  for(const k of ks){
+    G.map[k]=HOLE; delete G.crumbs[k];
+    const x=(k%MW+0.5)*T, y=(Math.floor(k/MW)+0.5)*T;
+    for(let i=0;i<10;i++)G.parts.push({x,y,vx:(rand()-0.5)*240,vy:(rand()-0.5)*240,life:.5,col:'#6a5a4a',size:3});
+    SND.door();
+  }
 }
 
 function placePlayerAtStart(){
@@ -625,7 +659,7 @@ function damageEnemy(e,dmg,mul,opts){
 }
 
 /* ---------------- collision helpers ---------------- */
-function solidTile(t){return t===W_T||t===DOOR||t===LDOOR;}
+function solidTile(t){return t===W_T||t===DOOR||t===LDOOR||t===HOLE;}
 function hitWall(x,y,r){
   const x0=Math.floor((x-r)/T), x1=Math.floor((x+r)/T);
   const y0=Math.floor((y-r)/T), y1=Math.floor((y+r)/T);
@@ -792,6 +826,21 @@ function update(dt){
     tr.on=(tr.ph%1.5)<0.18;
     if(tr.on&&Math.abs(p.y-tr.y)<12&&p.x>tr.x1-10&&p.x<tr.x2+10)damagePlayer(8,p.x,tr.y);
   }
+  { // environmental hazards: lava burns (20dps), crumble floors give way after 0.8s
+    const tx=Math.floor(p.x/T), ty=Math.floor(p.y/T);
+    if(inMap(tx,ty)){
+      const v=G.map[ty*MW+tx];
+      if(v===LAVA){
+        p.hp-=20*dt; p.lavaFx=(p.lavaFx||0)-dt;
+        if(p.lavaFx<=0){p.lavaFx=0.45;floater('-9!',p.x,p.y-24,'#ff7a3a');}
+        if(p.hp<=0&&G.state==='play')killPlayer();
+      }
+      if(v===CRMB){
+        const k=ty*MW+tx; G.crumbs[k]=(G.crumbs[k]||0)+dt;
+        if(G.crumbs[k]>0.8)collapseCrumbs([k]);
+      }
+    }
+  }
   { // secret wall: bumping the cracky tile opens a hidden alcove
     const sec=G.secret;
     if(sec&&!sec.opened){
@@ -890,6 +939,14 @@ function update(dt){
       if(e.hp>0&&e.dotFx<=0&&e.dotAcc>0){e.dotFx=0.4;floater('-'+Math.max(1,Math.round(e.dotAcc)),e.x,e.y-18,'#9dff6a');e.dotAcc=0;}
     }
     if(e.hp<=0)continue;
+    { // lava kills anything standing in it; enemies also stamp crumble tiles
+      const etx=Math.floor(e.x/T), ety=Math.floor(e.y/T);
+      if(inMap(etx,ety)){
+        const ev=G.map[ety*MW+etx];
+        if(ev===LAVA){damageEnemy(e,9999,0,{quiet:true});continue;}
+        if(ev===CRMB){const k=ety*MW+etx;G.crumbs[k]=(G.crumbs[k]||0)+dt;if(G.crumbs[k]>0.8)collapseCrumbs([k]);}
+      }
+    }
     const dx=p.x-e.x, dy=p.y-e.y, d=Math.hypot(dx,dy)||1;
     e.ang=Math.atan2(dy,dx);
     const cloaked=p.cloakT>0;
@@ -1040,6 +1097,20 @@ function drawMap(){
       ctx.fillRect(sx,sy,T,T);
       ctx.strokeStyle='rgba(0,0,0,.25)';ctx.strokeRect(sx+.5,sy+.5,T-1,T-1);
       if(h%11===0){ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(sx+6+(h%12),sy+8+(h%10),10,2);}
+    }else if(t===LAVA){
+      const gl=0.6+0.25*Math.sin(Date.now()/300+tx*3+ty*5);
+      ctx.fillStyle='#3a0e04'; ctx.fillRect(sx,sy,T,T);
+      ctx.fillStyle=`rgba(255,110,30,${0.45+0.25*gl})`; ctx.fillRect(sx+1,sy+1,T-2,T-2);
+      ctx.fillStyle=`rgba(255,220,120,${0.35*gl})`; ctx.fillRect(sx+6+(h%10),sy+6+(h%8),6,3);
+    }else if(t===CRMB){
+      ctx.fillStyle=th.floorB; ctx.fillRect(sx,sy,T,T);
+      ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(sx+4,sy+4);ctx.lineTo(sx+T/2,sy+T/2);ctx.lineTo(sx+T-5,sy+7);
+      ctx.moveTo(sx+T/2,sy+T/2);ctx.lineTo(sx+7,sy+T-5);ctx.stroke();
+      if(G.crumbs[ty*MW+tx]>0.2){ctx.strokeStyle='rgba(0,0,0,.85)';ctx.beginPath();ctx.moveTo(sx+2,sy+T-6);ctx.lineTo(sx+T-3,sy+T-3);ctx.stroke();}
+    }else if(t===HOLE){
+      ctx.fillStyle='#050403'; ctx.fillRect(sx,sy,T,T);
+      ctx.strokeStyle='rgba(60,45,30,.8)';ctx.strokeRect(sx+1.5,sy+1.5,T-3,T-3);
     }else if(t===W_T){
       ctx.fillStyle='#120c08'; ctx.fillRect(sx,sy,T,T);
       ctx.fillStyle=h%3?th.wallA:th.wallB; ctx.fillRect(sx+1,sy+1,T-2,T-2);
