@@ -15,6 +15,7 @@ const tileHash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
 let AC=null;
 function ac(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;} } return AC; }
 function beep(f0,f1,dur,type,vol){
+  if(MUTED)return;
   const a=ac(); if(!a) return;
   try{
     const o=a.createOscillator(), g=a.createGain();
@@ -43,7 +44,40 @@ const SND={
   grail:()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,f,.16,'square',.07),i*130));},
   die:  ()=>beep(300,28,.8,'sawtooth',.1),
   tick: (lvl)=>{const f=880+Math.min(12,lvl||0)*90; beep(f,f,.04,'square',.05);},
+  statusApply:(kind)=>{const f=kind==='chill'?300:kind==='burn'?700:500; beep(f,f*1.6,.08,'triangle',.04);},
+  cardPick:()=>{[659,880,1175].forEach((f,i)=>setTimeout(()=>beep(f,f,.1,'triangle',.06),i*70));},
+  shopCoin:()=>{beep(1200,1600,.05,'square',.05);setTimeout(()=>beep(1600,1200,.06,'square',.04),55);},
+  bossRoar:()=>{beep(120,60,.6,'sawtooth',.11);setTimeout(()=>beep(90,40,.7,'sawtooth',.09),120);},
+  winFanfare:()=>{[523,659,784,1047,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,f,.22,'square',.08),i*160));},
 };
+
+/* ---- mute + escalating procedural music (Task 22) ---- */
+const MUTE_KEY='gauntle…t.v1';
+let MUTED=false, _muteMem=null;
+function muteSave(){_muteMem=MUTED?'1':'0';try{localStorage.setItem(MUTE_KEY,_muteMem);}catch(e){}}
+function muteLoad(){let s=null;try{s=localStorage.getItem(MUTE_KEY);}catch(e){}if(s===null)s=_muteMem;if(s!==null)MUTED=s==='1';}
+muteLoad();
+const toggleMute=()=>{MUTED=!MUTED;muteSave();return MUTED;};
+// 8-step bass line (semitone offsets over a root); tempo + timbre escalate with threat
+const BASS=[0,null,0,7,null,3,null,10];
+const music={step:0,t:0};
+function musicTick(dt){
+  if(MUTED||!dt)return;             // frozen while muted or not actively playing
+  const threat=Math.min(1,((G.enemies?G.enemies.length:0)/8)+((G.level||1)-1)/12);
+  const bpm=72+threat*72;          // 72..144 bpm
+  const stepDur=60/bpm/2;          // eighth notes
+  music.t+=dt;
+  while(music.t>=stepDur){
+    music.t-=stepDur;
+    const semi=BASS[music.step&7];
+    music.step++;
+    if(semi===null)continue;
+    const root=44*Math.pow(2,(G.level-1)/12);
+    const f=root*Math.pow(2,semi/12);
+    const type=threat>0.66?'sawtooth':threat>0.33?'square':'triangle';
+    beep(f,f,stepDur*0.9,type,0.03+threat*0.03);
+  }
+}
 
 /* ---------------- high scores (localStorage, memory fallback) ---------------- */
 const HS_KEY='gauntlet_hiscores_v1';
@@ -78,6 +112,7 @@ const OPT_ROWS=[
   {id:'drain', label:'ASSIST: HALF LIFE DRAIN',assist:true},
   {id:'gentle',label:'ASSIST: GENTLE SPAWN RATE',assist:true},
   {id:'noboss',label:'ASSIST: NO BOSSES',assist:true},
+  {id:'music',label:'SOUND',mute:true},
 ];
 let OPTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false};
 let _optsMem=null;
@@ -470,7 +505,7 @@ function checkXp(){
 }
 function chooseCard(i){
   const cd=(G.cardChoices||[])[i]; if(!cd)return;
-  cd.f(G.player); SND.potion();
+  cd.f(G.player); SND.cardPick();
   floater(cd.n+'!',G.player.x,G.player.y-30,'#b87aff');
   G.cardChoices=null;
   if(G.cardKind==='xp'){ // level-up pick: consume one level, resume play, chain if multiple earned
@@ -493,7 +528,9 @@ const STATUS_DEFS={
 function applyStatus(ent,type,dur){
   if(!STATUS_DEFS[type])return;
   if(!ent.status)ent.status={};
+  const fresh=!(ent.status[type]>0);
   ent.status[type]=Math.max(ent.status[type]||0,dur);
+  if(fresh)SND.statusApply(type); // chirp only on NEW afflictions, not refreshes
 }
 function hasStatus(ent,type){return ent&&ent.status&&ent.status[type]>0;}
 function statusMul(ent,key){
@@ -536,6 +573,7 @@ function spawnSabbra(){ // the final boss holds the grail room on level 9
   const gr=G.grailRoom;
   const e=spawnAt('sabbra',(gr.x+gr.w/2)*T,(gr.y+gr.h/2)*T);
   e.hp=600; e.hpMax=600; e.boss=true; e.final=true; e.chargeT=2; e.sc=1;
+  SND.bossRoar();
 }
 const THEMES=[
   {name:'CRYPT',         floorA:'#3b2a1e', floorB:'#33241a', wallA:'#4a3826', wallB:'#443222', edge:'#6d5540', shade:'#241a12', door:'#6e4322', doorDk:'#4a2c14', ghostW:0.20, dragonW:0.08},
@@ -640,7 +678,7 @@ function spawnBoss(){
     chargeT:2.5,dashT:0,dashX:0,dashY:0,
     hp,sc:99,wx:rand()*6.28,wt:1,kbx:0,kby:0,hit:0,ang:0,status:{}});
   floater(giant?'THE GIANT GUARDS THE GRAIL!':'THE RED DRAKE GUARDS THE GRAIL!',x,y-40,'#ff5a3a');
-  shake=10; SND.die();
+  shake=10; SND.bossRoar();
 }
 function damageEnemy(e,dmg,mul,opts){
   opts=opts||{};
@@ -690,7 +728,7 @@ function damageEnemy(e,dmg,mul,opts){
       const bonus=Math.max(3,Math.floor(G.player.gold/500)*3); // souls x3 victory bonus
       SOULS+=bonus; soulsSave();
       G.winSouls=bonus;
-      shake=18; SND.grail();
+      shake=18; SND.winFanfare();
       floater('SABBRA-MAN FALLS!',e.x,e.y-60,'#ffd85a');
       G.state='win';
     }
@@ -1592,7 +1630,9 @@ function drawOpts(){
     const sel=i===(G.optSel||0);
     ctx.font='bold 17px monospace';
     ctx.fillStyle=sel?(r.assist?'#ff9a7a':'#ffe88a'):(r.assist?'#7a6a5a':'#8a7a6a');
-    const val=r.key
+    const val=r.mute
+      ?(MUTED?'OFF':'ON')
+      :r.key
       ?(G.optCap&&sel?'PRESS A KEY...':(OPTS[r.id]===' '?'SPACE':OPTS[r.id]))
       :(OPTS[r.id]?'ON':'OFF');
     ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,190+i*38);
@@ -1703,6 +1743,11 @@ function onKeyDown(e){
   ac(); // unlock audio on first gesture
   const k=e.key;
   keys[k.length===1?k.toLowerCase():k]=true;
+  if(k==='n'&&!G.optCap){ // mute hotkey: works in every screen
+    const m=toggleMute();
+    if(G.state==='play')floater('SOUND '+(m?'OFF':'ON'),G.player.x,G.player.y-24,'#9ac8ff');
+    return;
+  }
   if(G.state==='cards'){
     const ci={'1':0,'2':1,'3':2}[k];
     if(ci!==undefined)chooseCard(ci);
@@ -1715,7 +1760,7 @@ function onKeyDown(e){
       const s=(G.shopStock||[])[ci];
       if(s&&!s.sold&&G.player.gold>=s.it.p){
         G.player.gold-=s.it.p; s.sold=true; s.it.f(G.player);
-        SND.gold(); floater('-'+s.it.p+'g  '+s.it.n,G.player.x,G.player.y-30,'#ffd85a');
+        SND.shopCoin(); floater('-'+s.it.p+'g  '+s.it.n,G.player.x,G.player.y-30,'#ffd85a');
       }else SND.locked();
     }
     return;
@@ -1745,6 +1790,7 @@ function onKeyDown(e){
     else if(k==='ArrowDown'){G.optSel=((G.optSel||0)+1)%OPT_ROWS.length;SND.tick();}
     else if(k==='Enter'||k==='ArrowLeft'||k==='ArrowRight'){
       if(row.key){G.optCap=true;SND.key();}
+      else if(row.mute){toggleMute();SND.key();}
       else{OPTS[row.id]=!OPTS[row.id];optsSave();SND.key();}
     }
   }else if(G.state==='merchant'){
@@ -1822,6 +1868,7 @@ function frame(t){
   const dt=Math.min(0.033,(t-lastT)/1000)||0;
   lastT=t;
   pollGamepad();
+  musicTick(G.state==='play'&&!G.paused?dt:0);
   if(G.state!=='title'&&G.state!=='merchant')update(dt);
   draw();
   requestAnimationFrame(frame);
@@ -1829,6 +1876,11 @@ function frame(t){
 hsLoad();
 requestAnimationFrame(frame);
 globalThis.__dbg=()=>G;
+globalThis.__snd=SND;
+globalThis.__music=music;
+globalThis.__muted=()=>MUTED;
+globalThis.__toggleMute=toggleMute;
+globalThis.__muteReload=muteLoad;
 globalThis.__opts=()=>OPTS;
 globalThis.__setOpt=(k,v)=>{OPTS[k]=v;optsSave();};
 globalThis.__optsReload=optsLoad;
