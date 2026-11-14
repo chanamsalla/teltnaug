@@ -96,6 +96,7 @@ function putEnemy(g,dx,dy,hp){ g.enemies.push({type:'skeleton',x:g.player.x+dx,y
   const wd=wh0-gw.player.hp;
   const wz=start(3); const zh0=wz.player.hp; step(125);
   const zd=zh0-wz.player.hp;
+  if(zd<wd*1.5)console.log('DIAG: state='+wz.state+' cls='+wz.player.cls+' hp='+wz.player.hp.toFixed(2)+' zh0='+zh0+' drain='+wz.player.mods.drain+' regenT='+wz.player.regenT.toFixed(2)+' status='+JSON.stringify(wz.player.status)+' items='+wz.items.map(i=>i.type).join(',')+' lvl='+wz.level+' hitStop='+wz.hitStop);
   ok('drain wizard > warrior', zd>wd*1.5, 'warrior -'+wd.toFixed(1)+' wizard -'+zd.toFixed(1)+' over 2s');
 }
 // ---- 8. blue potion: wizard=mana, others=speed

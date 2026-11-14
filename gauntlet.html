@@ -327,7 +327,12 @@ function roomOf(x,y){
   const tx=x/T, ty=y/T;
   return G.rooms.find(r=>tx>=r.x&&tx<r.x+r.w&&ty>=r.y&&ty<r.y+r.h);
 }
-function rndSpot(room){
+function rndSpot(room){ // never spawn items on top of the player (auto-pickup distorts gameplay and tests)
+  for(let tries=0;tries<12;tries++){
+    const x=(room.x+1+rand()*Math.max(1,room.w-2))*T+16,
+          y=(room.y+1+rand()*Math.max(1,room.h-2))*T+16;
+    if(!G.player||dist(x,y,G.player.x,G.player.y)>64)return{x,y};
+  }
   return { x:(room.x+1+rand()*Math.max(1,room.w-2))*T+16,
            y:(room.y+1+rand()*Math.max(1,room.h-2))*T+16 };
 }
@@ -412,6 +417,24 @@ const CARDS=[
   {n:'SHIELDBREAKER',d:'shatters guard',   k:['shred'],     f:p=>p.mods.shred=(p.mods.shred||0)+1},
   {n:'COMBO KING',  d:'kill gold x2',      k:['king'],      f:p=>p.mods.king=(p.mods.king||0)+1},
 ];
+/* ---- between-level merchant (Task 18): even levels shop, odd levels cards ---- */
+const SHOP_ITEMS=[
+  {n:'FULL HEAL',   p:200, d:'restore all HP',            f:p=>{p.hp=p.maxhp;}},
+  {n:'+1 LIFE',     p:500, d:'one more life',             f:p=>{p.lives++;}},
+  {n:'BOMB',        p:150, d:'carry a bomb (max 3)',      f:p=>{p.bombs=Math.min(3,p.bombs+1);}},
+  {n:'POTION',      p:100, d:'a random potion, applied',  f:p=>{const s=['red','orange','blue','amber'][rand()*4|0];
+    if(s==='red')p.hp=Math.min(p.maxhp,p.hp+40);
+    else if(s==='orange')p.strT=15;
+    else if(s==='blue'){if(p.maxMana)p.mana=p.maxMana;else p.spdT=15;}
+    else{p.status={};p.dotAcc=0;}}},
+  {n:'WEAPON TIER', p:400, d:'sharpen your blade (+1)',   f:p=>{if(p.wTier<3)p.wTier++;else p.gold+=80;}},
+  {n:'??? CURSED',  p:300, d:'a random WONDROUS effect',  f:p=>{wonderEffect();}},
+];
+function shopStock(){
+  const pool=SHOP_ITEMS.slice(), out=[];
+  for(let i=0;i<4&&pool.length;i++)out.push({it:pool.splice(rand()*pool.length|0,1)[0],sold:false});
+  return out;
+}
 function pickCards(p){
   const pool=CARDS.filter(c=>!c.cls||!p||c.cls.includes(p.cls)); // never offer dead cards (mana boons to melee)
   const out=[];
@@ -808,6 +831,7 @@ function update(dt){
     return;
   }
   if(G.state==='cards')return;
+  if(G.state==='shop')return;
   if(G.state!=='play'||G.paused)return;
 
   const p=G.player, c=CLASSES[p.cls];
@@ -1054,7 +1078,10 @@ function update(dt){
         else if(it.sub==='amber'){p.status={};p.dotAcc=0;floater(pick(FLAVOR.amber),it.x,it.y-14,'#ffce54');}
         it.sub==='gold'?SND.life():SND.potion(); take(); break;
       case 'grail':
-        G.state='cards'; G.cardKind='boon'; G.cardChoices=pickCards(p); p.gold+=500; SND.grail(); take(); break;
+        p.gold+=500; SND.grail();
+        if(G.level%2===0){ G.state='shop'; G.shopStock=shopStock(); } // even levels: merchant; odd: cards
+        else{ G.state='cards'; G.cardKind='boon'; G.cardChoices=pickCards(p); }
+        take(); break;
       case 'tpad': // teleporter pad: swap with the twin pad in the paired room
         if(p.tpLock>0)break;
         if(G.tpFrom&&dist(it.x,it.y,G.tpFrom.x,G.tpFrom.y)<24)break; // arrived here just now: don't bounce
@@ -1461,8 +1488,36 @@ function draw(){
   if(G.paused)drawOverlayMsg('PAUSED','press P to resume','#ffe28a');
   if(G.state==='trans')drawOverlayMsg('THE GRAIL!','descend to level '+(G.level+1)+'...','#ffd85a');
   if(G.state==='cards')drawCards();
+  if(G.state==='shop')drawShop();
   if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+'  (+'+Math.floor(G.player.gold/500)+' souls banked) — press ENTER','#ff5a5a');
   if(G.state==='entry')drawEntry();
+}
+function drawShop(){
+  ctx.fillStyle='rgba(8,6,14,.88)';ctx.fillRect(0,0,VW,VH);
+  ctx.textAlign='center';
+  ctx.fillStyle='#ffd85a';ctx.font='bold 30px monospace';
+  ctx.fillText('THE MERCHANT OF THE DEPTHS',VW/2,VH/2-160);
+  ctx.fillStyle='#a89878';ctx.font='14px monospace';
+  ctx.fillText('"gold spends easier down here, hero"',VW/2,VH/2-135);
+  ctx.fillStyle='#ffe28a';ctx.font='bold 18px monospace';
+  ctx.fillText('GOLD: '+G.player.gold,VW/2,VH/2-105);
+  const st=G.shopStock||[];
+  st.forEach((s,i)=>{
+    const cx=VW/2+(i-(st.length-1)/2)*215, y=VH/2-70, w=185, h=175;
+    const afford=!s.sold&&G.player.gold>=s.it.p;
+    ctx.fillStyle=s.sold?'#120e16':'#1c1624';ctx.fillRect(cx-w/2,y,w,h);
+    ctx.strokeStyle=afford?'#ffd85a':'#4a4238';ctx.lineWidth=2;
+    ctx.strokeRect(cx-w/2+2,y+2,w-4,h-4);
+    ctx.fillStyle=s.sold?'#5a5248':'#e8d8b0';ctx.font='bold 15px monospace';
+    ctx.fillText((i+1)+': '+s.it.n,cx,y+36);
+    ctx.fillStyle=s.sold?'#5a5248':afford?'#ffd85a':'#8a6a5a';ctx.font='bold 16px monospace';
+    ctx.fillText(s.sold?'SOLD':s.it.p+'g',cx,y+72);
+    ctx.fillStyle='#8a7a6a';ctx.font='11px monospace';
+    ctx.fillText(s.it.d,cx,y+104);
+  });
+  ctx.fillStyle='#ffe28a';ctx.font='bold 16px monospace';
+  ctx.fillText('1-4 TO BUY    ENTER TO DESCEND',VW/2,VH/2+150);
+  ctx.textAlign='left';
 }
 function drawScores(){
   ctx.textAlign='center';
@@ -1567,6 +1622,18 @@ window.addEventListener('keydown',e=>{
   if(G.state==='cards'){
     const ci={'1':0,'2':1,'3':2}[k];
     if(ci!==undefined)chooseCard(ci);
+    return;
+  }
+  if(G.state==='shop'){
+    if(k==='Enter'){G.state='trans';G.transT=1.6;SND.key();return;}
+    const ci={'1':0,'2':1,'3':2,'4':3}[k];
+    if(ci!==undefined){
+      const s=(G.shopStock||[])[ci];
+      if(s&&!s.sold&&G.player.gold>=s.it.p){
+        G.player.gold-=s.it.p; s.sold=true; s.it.f(G.player);
+        SND.gold(); floater('-'+s.it.p+'g  '+s.it.n,G.player.x,G.player.y-30,'#ffd85a');
+      }else SND.locked();
+    }
     return;
   }
 
