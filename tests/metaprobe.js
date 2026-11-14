@@ -1,0 +1,92 @@
+// Souls banking, merchant unlocks, paladin, persistence (Task 14)
+const H={};
+const canvas={width:960,height:624,style:{},getContext:()=>ctxP,addEventListener:(t,f)=>{H[t]=f;}};
+const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
+global.document={getElementById:()=>canvas,addEventListener:(t,f)=>{H[t]=f;}};
+global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
+let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
+require('./gauntlet.js');
+let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
+const down=k=>H.keydown({key:k,preventDefault(){}}), up=k=>H.keyup({key:k,preventDefault(){}});
+const results=[];
+const ok=(name,cond,detail)=>{results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));};
+const toTitle=()=>{globalThis.__dbg().state='title';step(1);};
+function start(cls){
+  toTitle();
+  down(String((cls||0)+1)); step(3);
+  const g=globalThis.__dbg();
+  if(g.state!=='play')return g;
+  g.player.invuln=9999; g.enemies=[]; g.projs=[]; g.spawnT=9e9; g.items=[];
+  g.player.strT=g.player.spdT=g.player.flyT=g.player.cloakT=0;
+  g.player.ang=0; g.player.dirx=1; g.player.diry=0;
+  return g;
+}
+
+globalThis.__hsReset&&globalThis.__hsReset();
+globalThis.__metaReset();
+
+// 1. dying banks floor(gold/500) souls
+{
+  const g=start(0);
+  g.player.gold=1200; g.player.lives=0;
+  g.player.invuln=0; g.player.hp=0; g.hpAcc=1e6; step(1);
+  ok('souls banked on death', globalThis.__souls()===2, 'souls='+globalThis.__souls());
+  // clear the initials screen if it opened
+  step(2);
+  if(globalThis.__dbg().state==='entry'){down('Enter');step(2);}
+  toTitle();
+}
+// 2. buy deducts, marks unlocked, single-purchase
+{
+  globalThis.__setSouls(50);
+  ok('buy paladin ok', globalThis.__buy('paladin')===true&&globalThis.__souls()===20&&globalThis.__unlock('paladin')===true, 'souls='+globalThis.__souls());
+  ok('double-buy refused', globalThis.__buy('paladin')===false&&globalThis.__souls()===20, 'souls='+globalThis.__souls());
+  ok('broke refused', globalThis.__buy('regenCharm')===true && globalThis.__buy('extraLife')===false, 'souls='+globalThis.__souls()+' (regen charm took the last 20, extraLife@20 must refuse)');
+}
+// 3. locked class refuses; unlocked selects paladin
+{
+  globalThis.__metaReset();
+  toTitle();
+  down('5'); step(3);
+  ok('locked paladin refuses entry', globalThis.__dbg().state==='title', 'state='+globalThis.__dbg().state);
+  globalThis.__setSouls(30); globalThis.__buy('paladin');
+  toTitle();
+  down('5'); step(3);
+  const g=globalThis.__dbg();
+  ok('unlocked paladin plays', g.state==='play'&&g.player.cls===4, 'state='+g.state+' cls='+g.player.cls);
+}
+// 4. unlocks + souls survive reload (memory-fallback store)
+{
+  globalThis.__metaReset();
+  globalThis.__setSouls(30);
+  ok('buy bomb kit', globalThis.__buy('bombStart')===true, 'souls='+globalThis.__souls());
+  globalThis.__metaReload();
+  ok('souls persist reload', globalThis.__souls()===20, 'souls='+globalThis.__souls());
+  ok('unlocks persist reload', globalThis.__unlock('bombStart')===true, 'bombStart='+globalThis.__unlock('bombStart'));
+}
+// 5. start bonuses apply on run start
+{
+  globalThis.__setSouls(100);
+  globalThis.__buy('bombStart'); globalThis.__buy('regenCharm'); globalThis.__buy('extraLife');
+  const g=start(0);
+  ok('bomb kit granted', g.player.bombs===1, 'bombs='+g.player.bombs);
+  ok('regen charm granted', g.player.regenT>0, 'regenT='+g.player.regenT.toFixed(1));
+  ok('extra life granted', g.player.lives===4, 'lives='+g.player.lives);
+}
+// 6. paladin shockwave damages nearby enemies on its timer
+{
+  globalThis.__buy('paladin');
+  const g=start(4);
+  const e={type:'skeleton',x:g.player.x+60,y:g.player.y,r:11,spd:0,dmg:0,hp:100000,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0,status:{}};
+  g.enemies.push(e);
+  const far={type:'skeleton',x:g.player.x+300,y:g.player.y,r:11,spd:0,dmg:0,hp:100000,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0,status:{}};
+  g.enemies.push(far);
+  g.player.shockT=0.04;
+  step(4);
+  ok('shockwave hits within radius', e.hp===100000-15, 'hp lost='+(100000-e.hp));
+  ok('shockwave spares distant', far.hp===100000, 'hp lost='+(100000-far.hp));
+  ok('shockwave reset timer', g.player.shockT>7, 'shockT='+g.player.shockT.toFixed(1));
+}
+globalThis.__metaReset();
+console.log(results.join('\n'));
+console.log(results.filter(r=>r.startsWith('PASS')).length+'/'+results.length+' -> '+(results.every(r=>r.startsWith('PASS'))?'ALL_META_TESTS_PASS':'META_TESTS_FAILED'));

@@ -76,6 +76,47 @@ function hsAdd(name,gold,level,cls){
 }
 
 /* ---------------- classes ---------------- */
+/* ---------------- souls meta-currency + unlocks (Task 14) ---------------- */
+const SOULS_KEY='gauntlet_souls_v1', UNLOCK_KEY='gauntlet_unlocks_v1';
+const UNLOCK_ITEMS=[
+  {id:'paladin',    name:'PALADIN',      cost:30, d:'unlock 5th class: heavy hammer + shockwave'},
+  {id:'bombStart',  name:'BOMB KIT',     cost:10, d:'start each run with a bomb'},
+  {id:'regenCharm', name:'REGEN CHARM',  cost:15, d:'10s of regen at run start'},
+  {id:'extraLife',  name:'EXTRA LIFE',   cost:20, d:'+1 starting life'},
+];
+let SOULS=0, UNLOCKS={paladin:false,bombStart:false,regenCharm:false,extraLife:false};
+function metaGet(k){try{return localStorage.getItem(k);}catch(e){return memGet(k);}}
+function metaSet(k,v){memSet(k,v);try{localStorage.setItem(k,v);}catch(e){}}
+const _metaMem={};
+function memGet(k){return _metaMem[k]||null;}
+function memSet(k,v){_metaMem[k]=v;}
+function metaLoad(){
+  try{const n=parseInt(metaGet(SOULS_KEY)||'0',10); SOULS=isFinite(n)&&n>0?n:0;}catch(e){SOULS=0;}
+  try{const u=JSON.parse(metaGet(UNLOCK_KEY)||'{}');
+    UNLOCK_ITEMS.forEach(i=>{UNLOCKS[i.id]=!!u[i.id];});
+  }catch(e){}
+}
+function soulsSave(){metaSet(SOULS_KEY,String(SOULS));}
+function unlocksSave(){metaSet(UNLOCK_KEY,JSON.stringify(UNLOCKS));}
+function bankSouls(){const n=Math.floor(G.player.gold/500); if(n>0){SOULS+=n;soulsSave();} G.soulsBanked=true;}
+function buyUnlock(id){
+  const it=UNLOCK_ITEMS.find(x=>x.id===id);
+  if(!it||UNLOCKS[id]||SOULS<it.cost)return false;
+  SOULS-=it.cost; UNLOCKS[id]=true; soulsSave(); unlocksSave(); return true;
+}
+function applyStartUnlocks(){
+  if(!G.runUnlocksApplied||1){ // fresh run only — callers do this at run start
+    const p=G.player;
+    if(UNLOCKS.bombStart)p.bombs=Math.min(3,p.bombs+1);
+    if(UNLOCKS.regenCharm)p.regenT=10;
+    if(UNLOCKS.extraLife)p.lives+=1;
+  }
+}
+function startRun(cls){
+  G.player=newPlayer(cls); G.hitStop=0; buildLevel(1,false); applyStartUnlocks(); // after buildLevel: it re-creates the player
+}
+metaLoad();
+
 const CLASSES=[
   {name:'WARRIOR', col:'#e8873a', hp:140, spd:150, melee:true,  dmg:38, range:46, rate:.50, arc:2.4, kb:2.2, drain:0.7,
    perk:'Cleave: hits all in a wide arc, heavy knockback'},
@@ -85,6 +126,8 @@ const CLASSES=[
    perk:'SHIFT to dash — brief invulnerability'},
   {name:'WIZARD',  col:'#7a8ae8', hp:90,  spd:174, melee:false, dmg:26, range:0,  rate:.40, mana:100, manaCost:9, drain:1.4,
    perk:'Spells cost mana (regen over time); blue potion refills'},
+  {name:'PALADIN', col:'#ffd87a', hp:180, spd:118, melee:true, dmg:52, range:52, rate:.68, arc:2.8, kb:3, drain:0.85,
+   perk:'Heavy hammer; innate shockwave every 8s', locked:'paladin'},
 ];
 
 /* ---------------- global state ---------------- */
@@ -99,7 +142,7 @@ function newPlayer(clsIdx){
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
           mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
           mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0,proj:0,shred:0,king:0},
-          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0, xp:0, xpLvl:1, wTier:1};
+          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0, xp:0, xpLvl:1, wTier:1, shockT:8};
 }
 
 /* ---------------- dungeon generation ---------------- */
@@ -563,6 +606,7 @@ function killPlayer(){
   p.lives--; SND.die(); shake=10;
   for(let i=0;i<24;i++)G.parts.push({x:p.x,y:p.y,vx:(rand()-0.5)*300,vy:(rand()-0.5)*300,life:.8,col:CLASSES[p.cls].col,size:4});
   if(p.lives<0){
+    bankSouls(); // souls = floor(gold/500) banked per run (Task 14)
     // made the board? capture the score now (gold is the score) and prompt for initials
     if(hsQualifies(p.gold)){
       G.pending={score:p.gold, level:G.level, cls:p.cls};
@@ -669,6 +713,15 @@ function update(dt){
   if(p.flyT>0)p.flyT-=dt;
   if(p.cloakT>0)p.cloakT-=dt;
   if(p.regenT>0){p.regenT-=dt; p.hp=Math.min(p.maxhp,p.hp+6*dt);}
+  if(p.cls===4){ // PALADIN: innate shockwave every 8s
+    p.shockT-=dt;
+    if(p.shockT<=0){
+      p.shockT=8;
+      for(let i=0;i<16;i++){const a=i/16*6.283;G.parts.push({x:p.x+Math.cos(a)*30,y:p.y+Math.sin(a)*30,vx:Math.cos(a)*220,vy:Math.sin(a)*220,life:.4,col:'#ffe8a0',size:3});}
+      SND.door(); shake=Math.max(shake||0,4);
+      for(const e of G.enemies.slice())if(dist(e.x,e.y,p.x,p.y)<92)damageEnemy(e,15,2.2);
+    }
+  }
   if(p.strT>0)p.strT-=dt; if(p.spdT>0)p.spdT-=dt;
   // WIZARD mana regen
   if(c.mana&&p.mana<p.maxMana)p.mana=Math.min(p.maxMana,p.mana+12*p.mods.manaRegen*dt);
@@ -1159,6 +1212,7 @@ function drawOverlayMsg(txt,sub,col){
 function draw(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,VW,cvs.height);
   if(G.state==='title'){drawTitle();return;}
+  if(G.state==='merchant'){drawMerchant();return;}
   if(G.state==='scores'){drawScores();return;}
   if(shake>0){ctx.save();ctx.translate((rand()-0.5)*shake,(rand()-0.5)*shake);}
   updCam();
@@ -1199,7 +1253,7 @@ function draw(){
   if(G.paused)drawOverlayMsg('PAUSED','press P to resume','#ffe28a');
   if(G.state==='trans')drawOverlayMsg('THE GRAIL!','descend to level '+(G.level+1)+'...','#ffd85a');
   if(G.state==='cards')drawCards();
-  if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+' — press ENTER','#ff5a5a');
+  if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+'  (+'+Math.floor(G.player.gold/500)+' souls banked) — press ENTER','#ff5a5a');
   if(G.state==='entry')drawEntry();
 }
 function drawScores(){
@@ -1257,18 +1311,42 @@ function drawTitle(){
   }
   ctx.font='bold 20px monospace';
   CLASSES.forEach((c,i)=>{
-    ctx.fillStyle=c.col;
-    ctx.fillText((i+1)+':  '+c.name,VW/2,272+i*56);
+    const unl=!c.locked||UNLOCKS[c.locked];
+    ctx.fillStyle=unl?c.col:'#5a5248';
+    ctx.fillText((i+1)+':  '+c.name+(unl?'':'  [LOCKED]'),VW/2,254+i*48);
     ctx.fillStyle='#a89878';ctx.font='13px monospace';
-    ctx.fillText(c.perk,VW/2,292+i*56);
+    ctx.fillText(unl?c.perk:'costs '+(UNLOCK_ITEMS.find(x=>x.id===c.locked)||{cost:'?'}).cost+' souls \u2014 press M for the merchant',VW/2,272+i*48);
     ctx.font='bold 20px monospace';
   });
   ctx.fillStyle='#e8d8b0';ctx.font='15px monospace';
   ctx.fillText('ARROWS/WASD move    SPACE attack    SHIFT dash (Elf)    P pause',VW/2,512);
   ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,525);
   ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,550);
+  ctx.fillStyle='#9ac8ff';ctx.font='14px monospace';
+  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons',VW/2,570);
   ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
-  ctx.fillText('PRESS 1-4 TO ENTER THE MAZE',VW/2,590);
+  ctx.fillText('PRESS 1-5 TO ENTER THE MAZE',VW/2,590);
+  ctx.textAlign='left';
+}
+
+function drawMerchant(){
+  ctx.textAlign='center';
+  ctx.fillStyle='#9ac8ff';ctx.font='bold 40px monospace';
+  ctx.fillText('MERCHANT OF BOONS',VW/2,140);
+  ctx.fillStyle='#a89878';ctx.font='16px monospace';
+  ctx.fillText('"souls beyond the grave... spend them well"',VW/2,175);
+  ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
+  ctx.fillText('YOUR SOULS: '+SOULS,VW/2,225);
+  UNLOCK_ITEMS.forEach((it,i)=>{
+    const owned=UNLOCKS[it.id], afford=SOULS>=it.cost;
+    ctx.fillStyle=owned?'#7aff9a':afford?'#e8d8b0':'#5a5248';
+    ctx.font='bold 18px monospace';
+    ctx.fillText((i+1)+':  '+it.name+'    '+(owned?'OWNED':it.cost+' souls'),VW/2,290+i*54);
+    ctx.fillStyle='#a89878';ctx.font='13px monospace';
+    ctx.fillText(it.d,VW/2,310+i*54);
+  });
+  ctx.fillStyle='#ffe28a';ctx.font='bold 16px monospace';
+  ctx.fillText('PRESS 1-4 TO BUY    ESC TO LEAVE',VW/2,540);
   ctx.textAlign='left';
 }
 
@@ -1286,8 +1364,19 @@ window.addEventListener('keydown',e=>{
 
   if(G.state==='title'){
     const n=parseInt(k);
-    if(n>=1&&n<=4){ G.player=newPlayer(n-1); G.hitStop=0; buildLevel(1,false); }
+    if(n>=1&&n<=5){
+      const c=CLASSES[n-1];
+      if(c.locked&&!UNLOCKS[c.locked]){SND.locked();}
+      else startRun(n-1);
+    }
     else if(k==='h'||k==='H'||k==='Enter') G.state='scores';
+    else if(k==='m'||k==='M') G.state='merchant';
+  }else if(G.state==='merchant'){
+    if(k==='Escape'||k==='m'||k==='M'){G.state='title';return;}
+    const n=parseInt(k);
+    if(n>=1&&n<=UNLOCK_ITEMS.length){
+      SND[buyUnlock(UNLOCK_ITEMS[n-1].id)?'key':'locked']();
+    }
   }else if(G.state==='entry'){
     const en=G.entry;
     if(k==='ArrowLeft'){ en.pos=(en.pos+2)%3; SND.tick(); }
@@ -1319,7 +1408,7 @@ window.addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.
 function frame(t){
   const dt=Math.min(0.033,(t-lastT)/1000)||0;
   lastT=t;
-  if(G.state!=='title')update(dt);
+  if(G.state!=='title'&&G.state!=='merchant')update(dt);
   draw();
   requestAnimationFrame(frame);
 }
@@ -1366,5 +1455,11 @@ function drawCards(){
 }
 globalThis.__hs=()=>HS;
 globalThis.__hsReload=hsLoad;
+globalThis.__souls=()=>SOULS;
+globalThis.__unlock=id=>!!UNLOCKS[id];
+globalThis.__setSouls=n=>{SOULS=n;soulsSave();};
+globalThis.__buy=id=>buyUnlock(id);
+globalThis.__metaReload=metaLoad;
+globalThis.__metaReset=()=>{try{localStorage.removeItem(SOULS_KEY);localStorage.removeItem(UNLOCK_KEY);}catch(e){} delete _metaMem[SOULS_KEY]; delete _metaMem[UNLOCK_KEY]; SOULS=0; Object.keys(UNLOCKS).forEach(k=>{UNLOCKS[k]=false;});};
 globalThis.__hsReset=()=>{ try{localStorage.removeItem(HS_KEY);}catch(e){} delete hsMem[HS_KEY]; hsLoad(); };
 globalThis.__build=lv=>{if(G.state==='title')G.player=newPlayer(0);buildLevel(lv,false);};
