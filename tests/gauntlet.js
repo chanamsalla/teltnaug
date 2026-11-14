@@ -419,17 +419,24 @@ const ETYPES={
   spider:  {hp:12,spd:135,r:7, dmg:5, shoot:false,poison:true},
   imp:     {hp:20,spd:110,r:10,dmg:8, shoot:false,expl:true},
 };
+const THEMES=[
+  {name:'CRYPT',         floorA:'#3b2a1e', floorB:'#33241a', wallA:'#4a3826', wallB:'#443222', edge:'#6d5540', shade:'#241a12', door:'#6e4322', doorDk:'#4a2c14', ghostW:0.20, dragonW:0.08},
+  {name:'CATACOMBS',     floorA:'#26391e', floorB:'#1f3119', wallA:'#395126', wallB:'#314621', edge:'#567c40', shade:'#132410', door:'#466b2c', doorDk:'#2d4a1a', ghostW:0.34, dragonW:0.04},
+  {name:"DRAGON'S LAIR", floorA:'#40291e', floorB:'#38221a', wallA:'#5c2f22', wallB:'#522921', edge:'#8c4b39', shade:'#2b110d', door:'#803b22', doorDk:'#5b2513', ghostW:0.08, dragonW:0.22},
+];
+function themeAt(l){return THEMES[Math.floor((l-1)/3)%THEMES.length];}
 function spawnEnemy(){
-  const L=G.level;
+  const L=G.level, th=themeAt(L);
   if(G.enemies.length>=Math.min(30,8+L*3)) return;
   const roll=rand();
+  const dW=L>=3?th.dragonW:0, gW=L>=2?th.ghostW:0.2;
   let type='skeleton';
-  if(L>=3&&roll<0.14)type='dragon';
-  else if(L>=2&&roll<0.22)type='knight';
-  else if(L>=2&&roll<0.32)type='mage';
-  else if(L>=2&&roll<0.42)type='imp';
-  else if(L>=2&&roll<0.58)type='spider';
-  else if(L>=2&&roll<0.78)type='ghost';
+  if(roll<dW)type='dragon';
+  else if(roll<dW+0.08&&L>=2)type='knight';
+  else if(roll<dW+0.16&&L>=2)type='mage';
+  else if(roll<dW+0.24&&L>=2)type='imp';
+  else if(roll<dW+0.36&&L>=2)type='spider';
+  else if(L>=2&&roll<dW+0.36+gW)type='ghost';
   const b=ETYPES[type];
   for(let tries=0;tries<25;tries++){
     const room=G.rooms[rand()*G.rooms.length|0];
@@ -698,7 +705,7 @@ function update(dt){
 
   if(G.state==='trans'){
     G.transT-=dt;
-    if(G.transT<=0){ buildLevel(G.level+1,true); const p=G.player; p.hp=Math.min(p.maxhp,p.hp+25); }
+    if(G.transT<=0){ buildLevel(G.level+1,true); const p=G.player; p.hp=Math.min(p.maxhp,p.hp+25); floater('LEVEL '+G.level+' \u2014 '+themeAt(G.level).name+'!',p.x,p.y-44,'#ffe28a'); }
     return;
   }
   if(G.state==='cards')return;
@@ -932,22 +939,22 @@ function drawMap(){
   for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
     if(!inMap(tx,ty))continue;
     const t=G.map[ty*MW+tx], sx=tx*T-cam.x, sy=ty*T-cam.y+HW;
-    const h=tileHash(tx,ty);
+    const h=tileHash(tx,ty), th=themeAt(G.level);
     if(t===F){
-      ctx.fillStyle=h%5===0?'#3b2a1e':'#33241a';
+      ctx.fillStyle=h%5===0?th.floorA:th.floorB;
       ctx.fillRect(sx,sy,T,T);
       ctx.strokeStyle='rgba(0,0,0,.25)';ctx.strokeRect(sx+.5,sy+.5,T-1,T-1);
       if(h%11===0){ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(sx+6+(h%12),sy+8+(h%10),10,2);}
     }else if(t===W_T){
       ctx.fillStyle='#120c08'; ctx.fillRect(sx,sy,T,T);
-      ctx.fillStyle=h%3?'#4a3826':'#443222'; ctx.fillRect(sx+1,sy+1,T-2,T-2);
-      ctx.fillStyle='#6d5540'; ctx.fillRect(sx+1,sy+1,T-2,3);
-      ctx.fillStyle='#241a12'; ctx.fillRect(sx+1,sy+T-4,T-2,3);
+      ctx.fillStyle=h%3?th.wallA:th.wallB; ctx.fillRect(sx+1,sy+1,T-2,T-2);
+      ctx.fillStyle=th.edge; ctx.fillRect(sx+1,sy+1,T-2,3);
+      ctx.fillStyle=th.shade; ctx.fillRect(sx+1,sy+T-4,T-2,3);
       ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(sx+(h%2?T/2:6),sy+4,2,T-8);
     }else{
-      ctx.fillStyle='#33241a'; ctx.fillRect(sx,sy,T,T);
-      ctx.fillStyle='#6e4322'; ctx.fillRect(sx+2,sy+2,T-4,T-4);
-      ctx.fillStyle='#4a2c14'; ctx.fillRect(sx+2,sy+8,T-4,3); ctx.fillRect(sx+2,sy+T-13,T-4,3);
+      ctx.fillStyle=th.floorB; ctx.fillRect(sx,sy,T,T);
+      ctx.fillStyle=th.door; ctx.fillRect(sx+2,sy+2,T-4,T-4);
+      ctx.fillStyle=th.doorDk; ctx.fillRect(sx+2,sy+8,T-4,3); ctx.fillRect(sx+2,sy+T-13,T-4,3);
       if(t===LDOOR){ctx.fillStyle='#d8a838';ctx.fillRect(sx+T/2-3,sy+T/2-3,6,6);ctx.fillStyle='#241a12';ctx.fillRect(sx+T/2-1,sy+T/2-1,2,2);}
       else{ctx.fillStyle='#9a7a4a';ctx.fillRect(sx+T-9,sy+T/2-2,4,4);}
     }
@@ -1140,7 +1147,7 @@ function drawHUD(){
   ctx.fillStyle='#0c0a08';ctx.fillRect(0,0,VW,HW);
   ctx.fillStyle='#3a2a1a';ctx.fillRect(0,HW-2,VW,2);
   ctx.textBaseline='middle';ctx.font='bold 16px monospace';
-  ctx.fillStyle='#ffd85a';ctx.fillText('LEVEL '+G.level,16,24);
+  ctx.fillStyle='#ffd85a';ctx.fillText('LEVEL '+G.level+' \u2014 '+themeAt(G.level).name,16,24);
   ctx.fillStyle='#ffd83a';ctx.beginPath();ctx.arc(150,24,6,0,7);ctx.fill();
   ctx.fillStyle='#ffe88a';ctx.fillText(String(G.player.gold),164,24);
   ctx.fillStyle='#ffd83a'; // key count
@@ -1460,6 +1467,8 @@ globalThis.__unlock=id=>!!UNLOCKS[id];
 globalThis.__setSouls=n=>{SOULS=n;soulsSave();};
 globalThis.__buy=id=>buyUnlock(id);
 globalThis.__metaReload=metaLoad;
+globalThis.__theme=themeAt;
+globalThis.__spawn=spawnEnemy;
 globalThis.__metaReset=()=>{try{localStorage.removeItem(SOULS_KEY);localStorage.removeItem(UNLOCK_KEY);}catch(e){} delete _metaMem[SOULS_KEY]; delete _metaMem[UNLOCK_KEY]; SOULS=0; Object.keys(UNLOCKS).forEach(k=>{UNLOCKS[k]=false;});};
 globalThis.__hsReset=()=>{ try{localStorage.removeItem(HS_KEY);}catch(e){} delete hsMem[HS_KEY]; hsLoad(); };
 globalThis.__build=lv=>{if(G.state==='title')G.player=newPlayer(0);buildLevel(lv,false);};
