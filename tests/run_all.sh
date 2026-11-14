@@ -40,6 +40,7 @@ run xp       xpprobe.js       ALL_XP_TESTS_PASS
 run tiers    probtiers.js     ALL_TIER_TESTS_PASS
 run meta     metaprobe.js     ALL_META_TESTS_PASS
 run theme    themeprobe.js    ALL_THEME_TESTS_PASS
+run rooms    roomsprobe.js    ALL_ROOMS_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
 exit $overall

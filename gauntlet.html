@@ -155,7 +155,7 @@ function newPlayer(clsIdx){
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
           mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
           mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0,proj:0,shred:0,king:0},
-          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0, xp:0, xpLvl:1, wTier:1, shockT:8};
+          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0, xp:0, xpLvl:1, wTier:1, shockT:8, tpLock:0};
 }
 
 /* ---------------- dungeon generation ---------------- */
@@ -262,6 +262,7 @@ function buildLevel(level, keepPlayer){
   const ng={
     state:'play', level, map, dg, doors, rooms, start, grailRoom, keyRoom,
     items:[], enemies:[], projs:[], parts:[], floaters:[], spawnT:1.5, paused:false,
+    traps:[], vaultRoom:null, trapRoom:null, teleRooms:null, secret:null,
     player: keepPlayer? G.player : newPlayer(G.player? G.player.cls : 0),
   };
   G=ng;
@@ -271,6 +272,13 @@ function buildLevel(level, keepPlayer){
   const unrev=G.rooms.filter(r=>!r.revealed); // exactly one weapon upgrade per level, in an unrevealed room
   if(unrev.length)G.weaponRoom=unrev[rand()*unrev.length|0];
   else addItem(G.rooms[rand()*G.rooms.length|0],'weapon');
+  // room metas: vault, trap room, teleporter pair, secret wall (never start/grail/weapon)
+  const pool=G.rooms.filter(r=>!r.revealed&&r!==G.weaponRoom&&r!==G.grailRoom&&r!==G.start);
+  const takeR=()=>pool.length?pool.splice(rand()*pool.length|0,1)[0]:null;
+  G.vaultRoom=takeR(); G.trapRoom=takeR();
+  const tp1=takeR(), tp2=takeR();
+  G.teleRooms=(tp1&&tp2)?[tp1,tp2]:null;
+  placeSecret();
 }
 
 function placePlayerAtStart(){
@@ -314,6 +322,25 @@ function revealRoom(room){
     }
   }
   if(room===G.weaponRoom){addItem(room,'weapon');G.weaponRoom=null;} // guaranteed weapon per level
+  if(G.vaultRoom===room){ // treasure vault: corner gold + gargoyle guardians on entry
+    G.vaultRoom=null;
+    for(const [dx,dy] of [[1,1],[room.w-2,1],[1,room.h-2],[room.w-2,room.h-2]])
+      G.items.push({x:(room.x+dx+0.5)*T,y:(room.y+dy+0.5)*T,type:'gold',v:55+(rand()*45|0)});
+    spawnAt('gargoyle',(room.x+room.w/2)*T+16,(room.y+1.2)*T);
+    spawnAt('gargoyle',(room.x+room.w/2)*T,(room.y+room.h-1.2)*T);
+    floater('TREASURE VAULT!',(room.x+room.w/2)*T,(room.y+room.h/2)*T,'#ffd83a');
+  }
+  if(G.trapRoom===room){ // dart trap lines + extra treasure
+    G.trapRoom=null;
+    for(const dy of [2,Math.max(3,room.h-3)])G.traps.push({y:(room.y+dy)*T+16,x1:(room.x+1)*T,x2:(room.x+room.w-1)*T,ph:rand()*1.5,on:false});
+    addItem(room,'gold',{v:70+(rand()*60|0)});
+    addItem(room,'potion',{sub:'red'});
+  }
+  if(G.teleRooms&&(room===G.teleRooms[0]||room===G.teleRooms[1])){ // teleporter pad, twin in the paired room
+    const twin=room===G.teleRooms[0]?G.teleRooms[1]:G.teleRooms[0];
+    G.items.push({x:(room.x+room.w/2)*T+16,y:(room.y+room.h/2)*T+16,type:'tpad',
+      tx:(twin.x+twin.w/2)*T+16,ty:(twin.y+twin.h/2)*T+16});
+  }
   const rp=rand();
   if(rp<0.07) addItem(room,'wings');
   else if(rp<0.13) addItem(room,'cloak');
@@ -431,13 +458,38 @@ const ETYPES={
   mage:    {hp:24,spd:60, r:11,dmg:8, shoot:true, orb:true, tp:true},
   spider:  {hp:12,spd:135,r:7, dmg:5, shoot:false,poison:true},
   imp:     {hp:20,spd:110,r:10,dmg:8, shoot:false,expl:true},
+  gargoyle:{hp:44,spd:95, r:11,dmg:10,shoot:true,orb:true},
 };
+function spawnAt(type,x,y){ // spawn a typed enemy at exact world coords (vault guardians)
+  const b=ETYPES[type], L=G.level;
+  G.enemies.push({type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:!!b.shoot,orb:!!b.orb,
+    shield:!!b.shield,guard:b.shield?3:0,face:0,tp:!!b.tp,tpCd:0,poison:!!b.poison,expl:!!b.expl,
+    hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}});
+}
 const THEMES=[
   {name:'CRYPT',         floorA:'#3b2a1e', floorB:'#33241a', wallA:'#4a3826', wallB:'#443222', edge:'#6d5540', shade:'#241a12', door:'#6e4322', doorDk:'#4a2c14', ghostW:0.20, dragonW:0.08},
   {name:'CATACOMBS',     floorA:'#26391e', floorB:'#1f3119', wallA:'#395126', wallB:'#314621', edge:'#567c40', shade:'#132410', door:'#466b2c', doorDk:'#2d4a1a', ghostW:0.34, dragonW:0.04},
   {name:"DRAGON'S LAIR", floorA:'#40291e', floorB:'#38221a', wallA:'#5c2f22', wallB:'#522921', edge:'#8c4b39', shade:'#2b110d', door:'#803b22', doorDk:'#5b2513', ghostW:0.08, dragonW:0.22},
 ];
 function themeAt(l){return THEMES[Math.floor((l-1)/3)%THEMES.length];}
+function fCount(tx,ty){let n=0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=tx+dx,ny=ty+dy;if(inMap(nx,ny)&&G.map[ny*MW+nx]===F)n++;}return n;}
+function placeSecret(){ // one hidden alcove per level: wall tile + dead-end pocket behind it
+  for(let tries=0;tries<120;tries++){
+    const room=G.rooms[rand()*G.rooms.length|0];
+    if(room===G.grailRoom||room===G.start)continue;
+    const side=rand()*4|0;
+    let wx,wy,bx,by;
+    if(side===0){wx=room.x+1+(rand()*Math.max(1,room.w-2)|0); wy=room.y-1; bx=wx; by=wy-1;}
+    else if(side===1){wx=room.x+1+(rand()*Math.max(1,room.w-2)|0); wy=room.y+room.h; bx=wx; by=wy+1;}
+    else if(side===2){wx=room.x-1; wy=room.y+1+(rand()*Math.max(1,room.h-2)|0); bx=wx-1; by=wy;}
+    else{wx=room.x+room.w; wy=room.y+1+(rand()*Math.max(1,room.h-2)|0); bx=wx+1; by=wy;}
+    if(!inMap(bx,by)||!inMap(wx,wy))continue;
+    if(G.map[wy*MW+wx]!==W_T||G.map[by*MW+bx]!==W_T)continue;
+    if(fCount(wx,wy)!==1||fCount(bx,by)!==0)continue; // must open into exactly one room, pocket must be a true dead end
+    G.secret={x:bx,y:by,dx:wx,dy:wy,room,opened:false};
+    return;
+  }
+}
 function spawnEnemy(){
   const L=G.level, th=themeAt(L);
   if(G.enemies.length>=Math.min(30,8+L*3)) return;
@@ -733,6 +785,27 @@ function update(dt){
   if(p.flyT>0)p.flyT-=dt;
   if(p.cloakT>0)p.cloakT-=dt;
   if(p.regenT>0){p.regenT-=dt; p.hp=Math.min(p.maxhp,p.hp+6*dt);}
+  if(p.tpLock>0)p.tpLock-=dt;
+  if(G.tpFrom&&dist(p.x,p.y,G.tpFrom.x,G.tpFrom.y)>48)G.tpFrom=null;
+  for(const tr of G.traps){ // dart trap lines: brief lethal sweeps, telegraphed
+    tr.ph+=dt;
+    tr.on=(tr.ph%1.5)<0.18;
+    if(tr.on&&Math.abs(p.y-tr.y)<12&&p.x>tr.x1-10&&p.x<tr.x2+10)damagePlayer(8,p.x,tr.y);
+  }
+  { // secret wall: bumping the cracky tile opens a hidden alcove
+    const sec=G.secret;
+    if(sec&&!sec.opened){
+      const sx=(sec.dx+0.5)*T, sy=(sec.dy+0.5)*T;
+      if(Math.abs(p.x-sx)<30&&Math.abs(p.y-sy)<30){
+        sec.opened=true;
+        G.map[sec.dy*MW+sec.dx]=F; G.map[sec.y*MW+sec.x]=F;
+        G.items.push({x:(sec.x+0.5)*T,y:(sec.y+0.5)*T,type:'gold',v:120+(rand()*90|0)});
+        if(rand()<0.5)G.items.push({x:(sec.x+0.5)*T,y:(sec.y+0.5)*T-6,type:'potion',sub:rand()<0.5?'orange':'blue'});
+        for(let i=0;i<14;i++)G.parts.push({x:sx,y:sy,vx:(rand()-0.5)*220,vy:(rand()-0.5)*220,life:.6,col:'#8a7a5a',size:3});
+        SND.door(); floater('SECRET DOOR!',p.x,p.y-34,'#ffe28a');
+      }
+    }
+  }
   if(p.cls===4){ // PALADIN: innate shockwave every 8s
     p.shockT-=dt;
     if(p.shockT<=0){
@@ -925,6 +998,15 @@ function update(dt){
         it.sub==='gold'?SND.life():SND.potion(); take(); break;
       case 'grail':
         G.state='cards'; G.cardKind='boon'; G.cardChoices=pickCards(p); p.gold+=500; SND.grail(); take(); break;
+      case 'tpad': // teleporter pad: swap with the twin pad in the paired room
+        if(p.tpLock>0)break;
+        if(G.tpFrom&&dist(it.x,it.y,G.tpFrom.x,G.tpFrom.y)<24)break; // arrived here just now: don't bounce
+        p.tpLock=0.9;
+        p.x=it.tx; p.y=it.ty;
+        G.tpFrom={x:it.tx,y:it.ty};
+        SND.potion(); floater('WHOOSH!',p.x,p.y-30,'#9ab8ff');
+        for(let i=0;i<12;i++)G.parts.push({x:p.x,y:p.y,vx:(rand()-0.5)*260,vy:(rand()-0.5)*260,life:.4,col:'#9ab8ff',size:3});
+        break;
       case 'weapon':
         if(p.wTier<3){
           p.wTier++; SND.life();
@@ -1018,6 +1100,13 @@ function drawItem(it){
       ctx.fillStyle='#cfe8ff';ctx.fillRect(x-2,y-7,4,5);
       ctx.fillStyle='#8a5a2a';ctx.fillRect(x-3,y-9,6,2);
       ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(x-3,y-1,2,7);break;}
+    case 'tpad':{
+      const gl=0.5+0.5*Math.sin(Date.now()/220+it.v);
+      ctx.strokeStyle=`rgba(154,184,255,${0.5+0.4*gl})`;ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.stroke();
+      ctx.beginPath();ctx.arc(x,y,4+3*gl,0,7);ctx.stroke();
+      ctx.fillStyle='rgba(154,184,255,.6)';ctx.fillRect(x-1,y-15,2,4);ctx.fillRect(x-1,y+11,2,4);
+      break;}
     case 'weapon':{ // glowing blade
       const gl=0.5+0.3*Math.sin(Date.now()/250+it.v);
       ctx.strokeStyle=`rgba(200,210,235,${0.8+0.2*gl})`;ctx.lineWidth=2.5;
@@ -1083,6 +1172,12 @@ function drawEnemy(e){
     ctx.fillStyle='#ffe870';ctx.fillRect(x-3,y,2,2);ctx.fillRect(x+1,y,2,2);
     const bl=1+Math.sin(Date.now()/120+e.x)*0.5;
     ctx.fillStyle=`rgba(255,140,60,${0.25*bl})`;ctx.beginPath();ctx.arc(x,y+2,10+bl*2,0,7);ctx.fill();
+  }else if(e.type==='gargoyle'){
+    ctx.fillStyle='#8a8a96';ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.fill();
+    ctx.fillStyle='#66666f';
+    ctx.beginPath();ctx.moveTo(x-6,y-3);ctx.lineTo(x-17,y-13);ctx.lineTo(x-4,y-9);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(x+6,y-3);ctx.lineTo(x+17,y-13);ctx.lineTo(x+4,y-9);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ff7a4a';ctx.fillRect(x-4,y-3,3,3);ctx.fillRect(x+2,y-3,3,3);
   }else if(e.type==='knight'){
     ctx.fillStyle=flash?'#fff':'#5a5a6e';
     ctx.beginPath();ctx.ellipse(x,y+2,10,11,0,0,7);ctx.fill();
@@ -1238,6 +1333,28 @@ function draw(){
   updCam();
   ctx.save();ctx.beginPath();ctx.rect(0,HW,VW,VH);ctx.clip();
   drawMap();
+  // dart traps + secret-wall crack
+  for(const tr of G.traps){
+    ctx.fillStyle='rgba(15,10,6,.55)';
+    ctx.fillRect(tr.x1-4-cam.x,tr.y-2-cam.y+HW,tr.x2-tr.x1+8,1);
+    if(tr.on){
+      ctx.fillStyle='rgba(255,140,50,.85)';
+      ctx.fillRect(tr.x1-cam.x,tr.y-3-cam.y+HW,tr.x2-tr.x1,6);
+      ctx.fillStyle='rgba(255,230,140,.9)';
+      ctx.fillRect(tr.x1-cam.x,tr.y-1-cam.y+HW,tr.x2-tr.x1,2);
+    }
+  }
+  {
+    const sec=G.secret;
+    if(sec&&!sec.opened&&G.player){
+      const wx=(sec.dx+0.5)*T, wy=(sec.dy+0.5)*T;
+      if(dist(G.player.x,G.player.y,wx,wy)<T*3.2){
+        const sx=wx-cam.x, sy=wy-cam.y+HW;
+        ctx.strokeStyle='rgba(8,6,4,.8)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(sx-6,sy-11);ctx.lineTo(sx+2,sy-2);ctx.lineTo(sx-3,sy+6);ctx.lineTo(sx+5,sy+12);ctx.stroke();
+      }
+    }
+  }
   for(const it of G.items)drawItem(it);
   for(const e of G.enemies)drawEnemy(e);
   drawPlayer();
