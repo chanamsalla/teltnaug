@@ -310,15 +310,21 @@ const ETYPES={
   ghost:   {hp:26,spd:66, r:11,dmg:8, shoot:true, orb:true},
   dragon:  {hp:78,spd:128,r:14,dmg:15,shoot:true},
   knight:  {hp:55,spd:85, r:12,dmg:12,shoot:false,shield:true},
+  mage:    {hp:24,spd:60, r:11,dmg:8, shoot:true, orb:true, tp:true},
+  spider:  {hp:12,spd:135,r:7, dmg:5, shoot:false,poison:true},
+  imp:     {hp:20,spd:110,r:10,dmg:8, shoot:false,expl:true},
 };
 function spawnEnemy(){
   const L=G.level;
   if(G.enemies.length>=Math.min(30,8+L*3)) return;
   const roll=rand();
   let type='skeleton';
-  if(L>=3&&roll<0.16)type='dragon';
-  else if(L>=2&&roll>0.86)type='knight';
-  else if(L>=2&&roll<0.52)type='ghost';
+  if(L>=3&&roll<0.14)type='dragon';
+  else if(L>=2&&roll<0.22)type='knight';
+  else if(L>=2&&roll<0.32)type='mage';
+  else if(L>=2&&roll<0.42)type='imp';
+  else if(L>=2&&roll<0.58)type='spider';
+  else if(L>=2&&roll<0.78)type='ghost';
   const b=ETYPES[type];
   for(let tries=0;tries<25;tries++){
     const room=G.rooms[rand()*G.rooms.length|0];
@@ -330,7 +336,17 @@ function spawnEnemy(){
     if(dist(x,y,G.player.x,G.player.y)<330) continue;
     G.enemies.push({type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:b.shoot,orb:!!b.orb,
       shield:!!b.shield,guard:b.shield?3:0,face:Math.atan2(G.player.y-y,G.player.x-x),
+      tp:!!b.tp,tpCd:0,poison:!!b.poison,expl:!!b.expl,
       hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}});
+    if(type==='spider'){ // spiders come in packs of 4
+      for(let i=1;i<4;i++){
+        const a=rand()*6.28,d2=14+rand()*16,sx=x+Math.cos(a)*d2,sy=y+Math.sin(a)*d2;
+        if(!hitWall(sx,sy,b.r))
+        G.enemies.push({type,x:sx,y:sy,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:false,orb:false,
+          shield:false,guard:0,face:0,tp:false,tpCd:0,poison:true,expl:false,
+          hp:b.hp+L*6,sc:1+rand()*1.5,wx:rand()*6.28,wt:1,kbx:0,kby:0,hit:0,ang:0,status:{}});
+      }
+    }
     return;
   }
 }
@@ -366,6 +382,11 @@ function damageEnemy(e,dmg,mul,opts){
     if(G.player.cls===1){ // VALKYRIE berserker: kills heal and quicken
       G.player.hp=Math.min(G.player.maxhp,G.player.hp+2);
       G.player.frenzyT=2;
+    }
+    if(e.expl&&dist(G.player.x,G.player.y,e.x,e.y)<140){ // imp chain-detonates near the player
+      shake=Math.max(shake||0,6);SND.door();
+      for(let i=0;i<20;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*380,vy:(rand()-0.5)*380,life:.5,col:rand()<.5?'#ff5a3a':'#ffae42',size:4});
+      if(dist(G.player.x,G.player.y,e.x,e.y)<50+G.player.r)damagePlayer(12,e.x,e.y);
     }
     G.enemies.splice(G.enemies.indexOf(e),1);
   }
@@ -595,8 +616,19 @@ function update(dt){
     const dx=p.x-e.x, dy=p.y-e.y, d=Math.hypot(dx,dy)||1;
     e.ang=Math.atan2(dy,dx);
     const cloaked=p.cloakT>0;
+    if(e.tpCd>0)e.tpCd-=dt;
     let vx=0,vy=0;
     if(e.stunT>0){ e.stunT-=dt; if(e.stunT<=0&&e.shield)e.guard=3; }
+    else if(e.tp&&!cloaked&&d<70&&e.tpCd<=0){ // mage blinks away from melee
+      for(let i=0;i<30;i++){
+        const dd=200+rand()*120,a0=rand()*6.28,tx=e.x+Math.cos(a0)*dd,ty=e.y+Math.sin(a0)*dd;
+        if(!hitWall(tx,ty,e.r)&&dist(tx,ty,p.x,p.y)>150){
+          for(let q=0;q<10;q++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*200,vy:(rand()-0.5)*200,life:.4,col:'#b87aff',size:3});
+          for(let q=0;q<10;q++)G.parts.push({x:tx,y:ty,vx:(rand()-0.5)*200,vy:(rand()-0.5)*200,life:.4,col:'#b87aff',size:3});
+          e.x=tx;e.y=ty;e.tpCd=2.5;SND.potion();break;
+        }
+      }
+    }
     else if(cloaked){
       e.wt-=dt; if(e.wt<=0){e.wx=rand()*6.28;e.wt=1+rand()*2;}
       vx=Math.cos(e.wx)*e.spd*0.4; vy=Math.sin(e.wx)*e.spd*0.4;
@@ -624,9 +656,13 @@ function update(dt){
         dmg:e.type==='dragon'?14:8,kind:e.orb?'orb':'fire',life:3,from:'e'});
     }
     if(d<p.r+e.r&&!(e.stunT>0)){
-      damagePlayer(e.dmg,e.x,e.y);
-      if(e.type==='dragon')applyStatus(p,'burn',3);
-      if(e.type==='ghost')applyStatus(p,'chill',2);
+      if(e.expl){ damageEnemy(e,9999,0.5,{quiet:true}); } // imp detonates: unified death path
+      else{
+        damagePlayer(e.dmg,e.x,e.y);
+        if(e.type==='dragon')applyStatus(p,'burn',3);
+        if(e.type==='ghost')applyStatus(p,'chill',2);
+        if(e.poison)applyStatus(p,'poison',3);
+      }
     }
   }
 
@@ -793,6 +829,28 @@ function drawEnemy(e){
     ctx.fillStyle=flash?'#fff':'#d86830';
     ctx.beginPath();ctx.arc(hx,hy,6,0,7);ctx.fill();
     ctx.fillStyle='#ffdf60';ctx.fillRect(hx-1,hy-3,2,2);
+  }else if(e.type==='mage'){
+    ctx.fillStyle=flash?'#fff':'#6a4a9a';
+    ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+9,y+12);ctx.lineTo(x-9,y+12);ctx.closePath();ctx.fill();
+    ctx.fillStyle=flash?'#fff':'#8a6aba';
+    ctx.beginPath();ctx.moveTo(x-6,y-6);ctx.lineTo(x+6,y-6);ctx.lineTo(x,y-17);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#e8d8ff';ctx.fillRect(x-3,y-7,6,2);
+  }else if(e.type==='spider'){
+    ctx.strokeStyle=flash?'#fff':'#20161a';ctx.lineWidth=1.5;
+    for(let i=0;i<4;i++){const lx=(i-1.5)*4;
+      ctx.beginPath();ctx.moveTo(x+lx*.5,y);ctx.lineTo(x+lx-2,y+7);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x+lx*.5,y);ctx.lineTo(x-lx+2,y+7);ctx.stroke();}
+    ctx.fillStyle=flash?'#fff':'#4a2a3a';ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();
+    ctx.fillStyle='#ff4040';ctx.fillRect(x-2,y-2,1.5,1.5);ctx.fillRect(x+1,y-2,1.5,1.5);
+  }else if(e.type==='imp'){
+    ctx.fillStyle=flash?'#fff':'#c03a2a';
+    ctx.beginPath();ctx.arc(x,y+2,7,0,7);ctx.fill();
+    ctx.fillStyle=flash?'#fff':'#e05a3a';
+    ctx.beginPath();ctx.moveTo(x-5,y-3);ctx.lineTo(x-8,y-9);ctx.lineTo(x-2,y-5);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(x+5,y-3);ctx.lineTo(x+8,y-9);ctx.lineTo(x+2,y-5);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffe870';ctx.fillRect(x-3,y,2,2);ctx.fillRect(x+1,y,2,2);
+    const bl=1+Math.sin(Date.now()/120+e.x)*0.5;
+    ctx.fillStyle=`rgba(255,140,60,${0.25*bl})`;ctx.beginPath();ctx.arc(x,y+2,10+bl*2,0,7);ctx.fill();
   }else if(e.type==='knight'){
     ctx.fillStyle=flash?'#fff':'#5a5a6e';
     ctx.beginPath();ctx.ellipse(x,y+2,10,11,0,0,7);ctx.fill();
