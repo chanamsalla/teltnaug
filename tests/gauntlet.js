@@ -136,6 +136,7 @@ const ACH_DEFS=[
  {id:'victor',n:'SABBRA-BANE',d:'defeat Sabbra-Man'},
  {id:'coop',n:'BROTHERHOOD',d:'finish a co-op run'},
  {id:'daily',n:'DAILY DEVOTEE',d:'finish a daily challenge run'},
+ {id:'rush',n:'GAUNTLET PURIST',d:'survive to wave 4 in boss rush'},
 ];
 let ACH={},BEST={};
 function achLoad(){try{ACH=JSON.parse(metaGet(ACH_KEY)||'{}')||{};}catch(e){ACH={};}try{BEST=JSON.parse(metaGet(BEST_KEY)||'{}')||{};}catch(e){BEST={};}}
@@ -153,6 +154,16 @@ function bestiaryKill(e){
 }
 achLoad();
 const assistCount=()=>(OPTS.drain?1:0)+(OPTS.gentle?1:0)+(OPTS.noboss?1:0);
+/* boss rush (Task 26): endless waves of mini-bosses in an arena, lifetime board */
+const RKEY='gauntlet_rush_v1';
+function rushLoad(){let o=null;try{o=JSON.parse(metaGet(RKEY)||'null');}catch(e){}if(!o||typeof o!=='object'||!Array.isArray(o.rows))o={rows:[]};return o;}
+function rushAdd(name,gold,wave,cls,assist,c2){
+  const o=rushLoad();
+  const e={n:name.slice(0,3),s:gold,l:wave,c:cls}; if(assist)e.a=1; if(c2!==undefined)e.c2=c2;
+  o.rows.push(e); o.rows.sort((a,b)=>b.s-a.s); o.rows=o.rows.slice(0,8);
+  metaSet(RKEY,JSON.stringify(o));
+  return {rank:o.rows.indexOf(e)};
+}
 /* daily challenge (Task 24): date-seeded run, private leaderboard, streak */
 const DKEY='gauntlet_daily_v1';
 const _d2=n=>String(n).padStart(2,'0');
@@ -221,6 +232,7 @@ function applyStartUnlocks(){
 function startRun(cls){
   const armed=G.pendingP2; // co-op arming survives the start; cleared once consumed or on fresh solo start
   setSeed(G.dailyMode?dailySeed():0); // daily challenge: same maze for everyone today (Task 24)
+  if(G.rushMode){ buildRushWave(cls); applyStartUnlocks(); G.pendingP2=!!armed; return; } // boss rush arena (Task 26)
   G.player2=null; G.pendingP2=false; G.p2pick=false;
   G.player=newPlayer(cls); G.hitStop=0; buildLevel(1,false); applyStartUnlocks(); // after buildLevel: it re-creates the player
   G.pendingP2=!!armed; // if armed at the title, P2 can still join with ENTER
@@ -748,6 +760,37 @@ function spawnBoss(){
   floater(giant?'THE GIANT GUARDS THE GRAIL!':'THE RED DRAKE GUARDS THE GRAIL!',x,y-40,'#ff5a3a');
   shake=10; SND.bossRoar();
 }
+function spawnRushBoss(wave){ // boss rush arena wave: alternating Giant / Red Drake, escalating (Task 26)
+  const giant=(wave%2)===1;
+  const x=(MW>>1)*T+(wave%4<2?48:-48), y=(MH>>1)*T+((wave%2)?32:-32);
+  const hp=Math.round((giant?(30+wave*10)*3:(78+wave*10)*2.5));
+  G.enemies.push({type:giant?'skeleton':'dragon',x,y,r:giant?17:15,
+    spd:(giant?78:95)*(1+wave*0.03),dmg:giant?16:18,shoot:false,orb:false,
+    shield:false,guard:0,face:Math.atan2(G.player.y-y,G.player.x-x),
+    tp:false,tpCd:0,poison:false,expl:false,
+    boss:true,name:giant?'THE GIANT':'THE RED DRAKE',scale:giant?1.75:1.5,hpMax:hp,
+    chargeT:2.5,dashT:0,dashX:0,dashY:0,
+    hp,sc:99,wx:rand()*6.28,wt:1,kbx:0,kby:0,hit:0,ang:0,status:{}});
+  floater('WAVE '+wave+': '+(giant?'THE GIANT':'THE RED DRAKE')+'!',x,y-40,'#ff5a3a');
+  shake=10; SND.bossRoar();
+}
+function buildRushWave(cls){ // open arena with one boss; no maze, no grail, no adds
+  const map=new Uint8Array(MW*MH);
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)map[y*MW+x]=(x===0||y===0||x===MW-1||y===MH-1)?W_T:F;
+  const start={x:5,y:(MH>>1)-1,w:4,h:4};
+  const arena={x:(MW>>1)-6,y:(MH>>1)-5,w:12,h:10};
+  const dg=new Int16Array(MW*MH).fill(-1);
+  const ng={state:'play',level:1,map,dg,doors:[],rooms:[start,arena],start,grailRoom:arena,keyRoom:null,
+    items:[],enemies:[],projs:[],parts:[],floaters:[],spawnT:9e9,paused:false,
+    traps:[],crumbs:{},vaultRoom:null,trapRoom:null,teleRooms:null,secret:null,
+    player:newPlayer(cls),player2:null,
+    dailyMode:G&&G.dailyMode||false,rushMode:true,rushT:0};
+  G=ng;
+  G.players=[G.player];
+  placePlayerAtStart();
+  revealRoom(start);
+  spawnRushBoss(1);
+}
 function damageEnemy(e,dmg,mul,opts){
   opts=opts||{};
   const att=opts.att||G.player; // damage attribution: credits, lifesteal and knockback origin follow the hero who swung (Task 23)
@@ -870,10 +913,10 @@ function killPlayer(pk){
   if(p.lives<0){
     p.dead=true; // body stays where it fell — a teammate can revive it (Task 23)
     if(!G.players.filter(q=>!q.dead).length){ // whole team down: the run ends
-      if(!G.dailyMode)bankSouls(); // daily challenge runs feed the daily board, not the meta (Task 24)
+      if(!G.dailyMode&&!G.rushMode)bankSouls(); // daily/boss-rush runs feed their own boards, not the meta (Task 24/26)
       // made the board? capture the score now (gold is the score) and prompt for initials
-      if(G.dailyMode||hsQualifies(G.player.gold)){
-        G.pending={score:G.player.gold, level:G.level, cls:G.player.cls, cls2:G.player2?G.player2.cls:undefined, coop:!!G.player2, daily:!!G.dailyMode};
+      if(G.dailyMode||G.rushMode||hsQualifies(G.player.gold)){
+        G.pending={score:G.player.gold, level:G.level, cls:G.player.cls, cls2:G.player2?G.player2.cls:undefined, coop:!!G.player2, daily:!!G.dailyMode, rush:!!G.rushMode};
         G.entry={chars:[2,2,2], pos:2};   // start at "CCC", cursor on last slot
         G.state='entry';
       }else{
@@ -982,6 +1025,16 @@ function update(dt){
   {const al=G.players.filter(q=>!q.dead);
    G.lowHp=al.length>0&&Math.min.apply(null,al.map(q=>q.hp/q.maxhp))<0.25;}
   updateWorld(dt);
+  if(G.rushMode&&G.state==='play'&&!G.enemies.length){ // boss rush: two beats of quiet, then the next wave rolls in (Task 26)
+    G.rushT=(G.rushT||0)+dt;
+    if(G.rushT>=2){
+      G.level++; G.rushT=0;
+      for(const q of G.players) if(!q.dead) q.hp=Math.min(q.maxhp,q.hp+25);
+      if(G.level>=4)ach('rush');
+      spawnRushBoss(G.level);
+      if(G.level>=4)floater('WAVE '+G.level+'!',G.players[0].x,G.players[0].y-60,'#ff8a5a');
+    }
+  }
 }
 function reviveTick(dt){
   if(!G.player2){G.revT=0;return;}
@@ -1649,7 +1702,8 @@ function drawHUD(){
     ctx.fillText('P2 '+cq.name+(q.dead?' DOWN':' \u2665'+Math.max(0,q.lives)),bx,50);
     ctx.font='18px monospace';
   }
-  if(G.dailyMode){ctx.fillStyle='#7ae8a8';ctx.font='bold 12px monospace';ctx.fillText('DAILY '+dailySeed(),bx,78);ctx.font='18px monospace';}
+  if(G.rushMode){ctx.fillStyle='#ff8a5a';ctx.font='bold 12px monospace';ctx.fillText('RUSH WAVE '+G.level,bx,78);ctx.font='18px monospace';}
+  else if(G.dailyMode){ctx.fillStyle='#7ae8a8';ctx.font='bold 12px monospace';ctx.fillText('DAILY '+dailySeed(),bx,78);ctx.font='18px monospace';}
 }
 function drawOverlayMsg(txt,sub,col){
   ctx.textAlign='center';
@@ -1814,14 +1868,15 @@ function drawAch(){
   ctx.textAlign='left';
 }
 function drawScores(){
-  const daily=G.boardMode==='daily', o=daily?dailyLoad():null;
-  const rows=daily?o.rows:HS;
+  const rush=G.boardMode==='rush', daily=G.boardMode==='daily', o=daily?dailyLoad():rush?rushLoad():null;
+  const rows=rush?o.rows:daily?o.rows:HS;
   ctx.textAlign='center';
   ctx.fillStyle='#e83a3a';ctx.font='bold 46px monospace';
-  const head=daily?'DAILY — '+o.d:'HIGH SCORES';
+  const head=rush?'BOSS RUSH':daily?'DAILY — '+o.d:'HIGH SCORES';
   ctx.fillText(head,VW/2+4,114+4);
-  ctx.fillStyle=daily?'#7ae8a8':'#ffd85a';ctx.fillText(head,VW/2,114);
+  ctx.fillStyle=rush?'#ff8a5a':daily?'#7ae8a8':'#ffd85a';ctx.fillText(head,VW/2,114);
   if(daily){ctx.font='bold 14px monospace';ctx.fillStyle='#7ae8a8';ctx.fillText('STREAK: '+o.streak+(o.streak===1?' DAY':' DAYS')+'   seed '+dailySeed(),VW/2,142);}
+  if(rush){ctx.font='bold 14px monospace';ctx.fillStyle='#ff8a5a';ctx.fillText('LIFETIME — lvl column = wave survived',VW/2,142);}
   ctx.font='bold 18px monospace';
   const y0=170;
   if(!rows.length){ctx.fillStyle='#a89878';ctx.fillText('— none yet —',VW/2,y0);}
@@ -1889,9 +1944,9 @@ function drawTitle(){
   ctx.fillText(G.pendingP2?'CO-OP ARMED — START, P2 JOINS WITH ENTER':'PRESS 1-5 TO ENTER THE MAZE',VW/2,590);
   {const o=dailyLoad();
    ctx.font='bold 13px monospace';
-   ctx.fillStyle=G.dailyMode?'#7ae8a8':'#8a7a5a';
-   ctx.fillText(G.dailyMode?('DAILY CHALLENGE ON — seed '+dailySeed()+' · no souls banked'):'[D] daily challenge — same maze for everyone today',VW/2,614);
-   if(o.rows.length){ctx.fillStyle='#a89878';ctx.font='12px monospace';ctx.fillText('best today: '+o.rows[0].s+' gold    streak: '+o.streak+(o.streak===1?' day':' days'),VW/2,632);}}
+   ctx.fillStyle=G.rushMode?'#ff8a5a':G.dailyMode?'#7ae8a8':'#8a7a5a';
+   ctx.fillText(G.rushMode?'BOSS RUSH ARMED — endless waves · no souls':G.dailyMode?('DAILY CHALLENGE ON — seed '+dailySeed()+' · no souls banked'):'[D] daily   [R] boss rush',VW/2,614);
+   if(!G.rushMode&&o.rows.length){ctx.fillStyle='#a89878';ctx.font='12px monospace';ctx.fillText('best today: '+o.rows[0].s+' gold    streak: '+o.streak+(o.streak===1?' day':' days'),VW/2,632);}}
   ctx.textAlign='left';
 }
 
@@ -1969,6 +2024,7 @@ function onKeyDown(e){
     else if(k==='o'||k==='O'){G.state='opts';G.optSel=0;G.optCap=false;SND.key();}
     else if(k==='c'||k==='C'){G.pendingP2=!G.pendingP2;SND.key();} // co-op: arm mid-run join, then P2 presses ENTER
     else if(k==='d'||k==='D'){G.dailyMode=!G.dailyMode;SND.key();} // daily challenge: seed = today's date, no souls
+    else if(k==='r'||k==='R'){G.rushMode=!G.rushMode;SND.key();} // boss rush: endless mini-boss waves (Task 26)
     else if(k==='a'||k==='A'){G.state='ach';SND.key();} // achievements + bestiary (Task 25)
   }else if(G.state==='opts'){
     if(G.optCap){ // waiting for a new binding
@@ -2004,7 +2060,11 @@ function onKeyDown(e){
       const name=en.chars.map(c=>LET[c]).join('');
       const mul=assistCount()?Math.pow(0.6,assistCount()):1;
       const scr=Math.max(1,Math.round(G.pending.score*mul)), afl=assistCount()>0;
-      if(G.pending.daily){ // daily challenge: private date board instead of the global hiscores
+      if(G.pending.rush){ // boss rush: lifetime waves board
+        const r=rushAdd(name,scr,G.pending.level,G.pending.cls,afl,G.pending.cls2);
+        G.lastRank=r.rank; G.boardMode='rush';
+        if(G.pending.coop)rushAdd(name,scr,G.pending.level,G.pending.cls2,afl,G.pending.cls);
+      }else if(G.pending.daily){ // daily challenge: private date board instead of the global hiscores
         ach('daily');
         const r=dailyAdd(name,scr,G.pending.level,G.pending.cls,!!G.pending.win,afl,G.pending.cls2);
         G.lastRank=r.rank; G.boardMode='daily';
@@ -2090,6 +2150,7 @@ globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
 globalThis.__daily=()=>dailyLoad();
 globalThis.__ach=()=>({a:ACH,b:BEST});
+globalThis.__rush=()=>rushLoad();
 globalThis.__snd=SND;
 globalThis.__music=music;
 globalThis.__muted=()=>MUTED;
