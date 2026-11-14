@@ -27,6 +27,7 @@ for(let i=0;i<400 && g.items.includes(grail);i++){
 }
 for(const k of held) up(k);
 console.log('grail picked:',!g.items.includes(grail),'state',g.state,'gold',g.player.gold);
+if(g.state==='cards'){down('1');up('1');step(2);} // pick a boon to resume the descent
 step(220);
 g=globalThis.__dbg();
 console.log('after transition: state',g.state,'level',g.level,'gold',g.player.gold,'lives',g.player.lives);

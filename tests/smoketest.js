@@ -89,6 +89,7 @@ for (let i = 0; i < 400 && grail && g.items.includes(grail); i++) {
 }
 for (const k of heldK) release(k);
 results.push(['grail touched', Object.assign(snap(), {picked: !g.items.includes(grail)})]);
+if (g.state === 'cards') { press('1'); step(2); } // pick a boon, then the descent resumes
 step(220); // wait out transition (2.6s)
 const s4 = snap();
 results.push(['level 2', s4]);

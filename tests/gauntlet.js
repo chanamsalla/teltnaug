@@ -98,7 +98,7 @@ function newPlayer(clsIdx){
   return {cls:clsIdx, x:0,y:0, r:11, hp:c.hp, maxhp:c.hp, gold:0, lives:3, keys:0,
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
           mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
-          mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0},
+          mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0,proj:0,shred:0,king:0},
           combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0};
 }
 
@@ -274,6 +274,35 @@ const FLAVOR={
 };
 function pick(a){return a[rand()*a.length|0];}
 function comboMul(p){return (1+Math.min(12,p.combo||0)*0.1)*(p.mods?(p.mods.goldMul||1):1);}
+/* ---- upgrade cards (Task 11): pick 1 of 3 after each grail ---- */
+const CARDS=[
+  {n:'WIDE SWING',  d:'swing arc +30%',    k:['arc'],       f:p=>p.mods.arc*=1.3},
+  {n:'MIGHTY BLOW', d:'damage +20%',       k:['dmg'],       f:p=>p.mods.dmg*=1.2},
+  {n:'VIGOR',       d:'max HP +25 & heal', k:[],            f:p=>{p.maxhp+=25;p.hp=Math.min(p.maxhp,p.hp+25);}},
+  {n:'SWIFT BOOTS', d:'speed +12%',        k:['spd'],       f:p=>p.mods.spd*=1.12},
+  {n:'VAMPIRE FANG',d:'lifesteal +1/hit',  k:['lifesteal'], f:p=>p.mods.lifesteal=(p.mods.lifesteal||0)+1},
+  {n:'THORNS',      d:'8 dmg on contact',  k:['thorns'],    f:p=>p.mods.thorns=(p.mods.thorns||0)+1},
+  {n:'GOLD RUSH',   d:'gold +25%',         k:['goldMul'],   f:p=>p.mods.goldMul*=1.25},
+  {n:'MANA WELL',   d:'mana cap +40',      k:['maxMana'],   cls:[3], f:p=>{p.maxMana+=40;p.mana+=40;}},
+  {n:'HYDROMANCER', d:'mana regen x2',     k:['manaRegen'], cls:[3], f:p=>p.mods.manaRegen*=2},
+  {n:'IRONBLOOD',   d:'HP drain x0.7',     k:['drain'],     f:p=>p.mods.drain*=0.7},
+  {n:'LUCKY CHARM', d:'crit cadence +1',   k:['lucky'],     f:p=>p.mods.lucky=(p.mods.lucky||0)+1},
+  {n:'ARROWSTORM',  d:'+1 spell projectile',k:['proj'],     f:p=>p.mods.proj=(p.mods.proj||0)+1},
+  {n:'SHIELDBREAKER',d:'shatters guard',   k:['shred'],     f:p=>p.mods.shred=(p.mods.shred||0)+1},
+  {n:'COMBO KING',  d:'kill gold x2',      k:['king'],      f:p=>p.mods.king=(p.mods.king||0)+1},
+];
+function pickCards(p){
+  const pool=CARDS.filter(c=>!c.cls||!p||c.cls.includes(p.cls)); // never offer dead cards (mana boons to melee)
+  const out=[];
+  for(let i=0;i<3&&pool.length;i++)out.push(pool.splice(rand()*pool.length|0,1)[0]);
+  return out;
+}
+function chooseCard(i){
+  const cd=(G.cardChoices||[])[i]; if(!cd)return;
+  cd.f(G.player); SND.potion();
+  floater(cd.n+'!',G.player.x,G.player.y-30,'#b87aff');
+  G.cardChoices=null; G.state='trans'; G.transT=1.6;
+}
 
 /* ---------------- status effects ---------------- */
 const STATUS_DEFS={
@@ -397,7 +426,7 @@ function spawnBoss(){
 }
 function damageEnemy(e,dmg,mul,opts){
   opts=opts||{};
-  if(e.shield&&e.guard>0&&!opts.quiet){
+  if(e.shield&&e.guard>0&&!opts.quiet&&!(G.player.mods.shred>0)){
     let fa=Math.atan2(G.player.y-e.y,G.player.x-e.x)-e.face;
     while(fa>Math.PI)fa-=Math.PI*2; while(fa<-Math.PI)fa+=Math.PI*2;
     if(Math.abs(fa)<1.22){ // shielded front: chip damage only
@@ -412,6 +441,10 @@ function damageEnemy(e,dmg,mul,opts){
     if(pl.critCount%every===0){dmg*=2;opts.critHit=true;}
   }
   e.hp-=dmg; e.hit=0.12; if(!opts.quiet)SND.hit();
+  if(!opts.quiet&&dmg>0){ // VAMPIRE FANG: lifesteal per landed hit
+    const ls=G.player.mods.lifesteal|0;
+    if(ls>0)G.player.hp=Math.min(G.player.maxhp,G.player.hp+ls);
+  }
   if(!opts.quiet)floater((opts.critHit?'CRIT -':'-')+Math.round(dmg),e.x,e.y-14,opts.critHit?'#ffce2a':'#ff9a6a');
   const a=Math.atan2(e.y-G.player.y,e.x-G.player.x);
   e.kbx+=Math.cos(a)*230*(mul||1); e.kby+=Math.sin(a)*230*(mul||1);
@@ -421,7 +454,7 @@ function damageEnemy(e,dmg,mul,opts){
     for(let i=0;i<10;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*180,vy:(rand()-0.5)*180,life:.5,col:e.type==='ghost'?'#9ac8ff':'#e8e0c8',size:3});
     if(rand()<0.32)G.items.push({x:e.x,y:e.y,type:'gold',v:3+(rand()*17|0)});
     else if(rand()<0.04)G.items.push({x:e.x,y:e.y,type:'wings'});
-    G.player.gold+=Math.max(1,Math.round(comboMul(G.player))); // kills themselves are worth a coin
+    G.player.gold+=Math.max(1,Math.round(comboMul(G.player)*(1+(G.player.mods.king|0)))); // kills themselves are worth a coin
     G.player.combo++; G.player.comboT=3;
     if(G.player.combo>=2){floater('x'+G.player.combo+'!',e.x,e.y-30,'#ffae42'); SND.tick(G.player.combo);}
     if(G.player.cls===1){ // VALKYRIE berserker: kills heal and quicken
@@ -480,6 +513,11 @@ function damagePlayer(n,fromX,fromY){
   const p=G.player;
   if(p.invuln>0||G.state!=='play')return;
   p.hp-=n; p.invuln=0.9; shake=6; SND.hurt(); p.combo=0; p.comboT=0;
+  { // THORNS card: contact attackers get zapped
+    const th=p.mods.thorns|0;
+    if(th>0)for(const e of G.enemies)
+      if(dist(p.x,p.y,e.x,e.y)<50+e.r&&e!==G.player)damageEnemy(e,8*th,0.6,{quiet:true});
+  }
   const a=Math.atan2(p.y-fromY,p.x-fromX);
   // knockback is collision-checked per axis — never shove the player into a wall
   const kx=Math.cos(a)*14, ky=Math.sin(a)*14;
@@ -526,6 +564,11 @@ function playerAttack(p,c){
       p.atkT=c.rate; p.atkFx=0.13; SND.shot();
       G.projs.push({x:p.x+Math.cos(p.ang)*16,y:p.y+Math.sin(p.ang)*16,
         vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul*curMul*p.mods.dmg,kind:'magic',life:1,from:'p'});
+      for(let i=0;i<(p.mods.proj|0);i++){ // ARROWSTORM card: extra bolts, fanned
+        const off=((i%2)?-1:1)*0.16*(1+(i>>1));
+        G.projs.push({x:p.x,y:p.y,vx:Math.cos(p.ang+off)*460,vy:Math.sin(p.ang+off)*460,
+          dmg:c.dmg*strMul*curMul*p.mods.dmg*0.6,kind:'magic',life:1,from:'p'});
+      }
     }else if(p.atkT<=0){
       p.atkT=.5; p.atkFx=0.1; SND.locked();
       G.projs.push({x:p.x+Math.cos(p.ang)*14,y:p.y+Math.sin(p.ang)*14,
@@ -581,6 +624,7 @@ function update(dt){
     if(G.transT<=0){ buildLevel(G.level+1,true); const p=G.player; p.hp=Math.min(p.maxhp,p.hp+25); }
     return;
   }
+  if(G.state==='cards')return;
   if(G.state!=='play'||G.paused)return;
 
   const p=G.player, c=CLASSES[p.cls];
@@ -774,7 +818,7 @@ function update(dt){
         else if(it.sub==='amber'){p.status={};p.dotAcc=0;floater(pick(FLAVOR.amber),it.x,it.y-14,'#ffce54');}
         it.sub==='gold'?SND.life():SND.potion(); take(); break;
       case 'grail':
-        G.state='trans'; G.transT=2.6; p.gold+=500; SND.grail(); take(); break;
+        G.state='cards'; G.cardChoices=pickCards(p); p.gold+=500; SND.grail(); take(); break;
     }
   }
 }
@@ -1094,6 +1138,7 @@ function draw(){
   }
   if(G.paused)drawOverlayMsg('PAUSED','press P to resume','#ffe28a');
   if(G.state==='trans')drawOverlayMsg('THE GRAIL!','descend to level '+(G.level+1)+'...','#ffd85a');
+  if(G.state==='cards')drawCards();
   if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+' — press ENTER','#ff5a5a');
   if(G.state==='entry')drawEntry();
 }
@@ -1173,6 +1218,11 @@ window.addEventListener('keydown',e=>{
   ac(); // unlock audio on first gesture
   const k=e.key;
   keys[k.length===1?k.toLowerCase():k]=true;
+  if(G.state==='cards'){
+    const ci={'1':0,'2':1,'3':2}[k];
+    if(ci!==undefined)chooseCard(ci);
+    return;
+  }
 
   if(G.state==='title'){
     const n=parseInt(k);
@@ -1216,6 +1266,42 @@ function frame(t){
 hsLoad();
 requestAnimationFrame(frame);
 globalThis.__dbg=()=>G;
+globalThis.__cards=CARDS;
+globalThis.__pick=pickCards;
+let mouseCard=-1;
+function cardHit(e){
+  const r=cvs.getBoundingClientRect();
+  const x=(e.clientX-r.left)*VW/r.width, y=(e.clientY-r.top)*VH/r.height;
+  if(G.state!=='cards')return -1;
+  let hit=-1;
+  (G.cardChoices||[]).forEach((cd,i)=>{
+    if(Math.abs(x-(VW/2+(i-1)*230))<100&&y>VH/2-100&&y<VH/2+120)hit=i;
+  });
+  return hit;
+}
+cvs.addEventListener('mousemove',e=>{mouseCard=cardHit(e);});
+cvs.addEventListener('click',e=>{const i=cardHit(e); if(i>=0)chooseCard(i);});
+function drawCards(){
+  ctx.fillStyle='rgba(8,6,14,.8)';ctx.fillRect(0,0,VW,VH);
+  ctx.textAlign='center';
+  ctx.fillStyle='#ffd85a';ctx.font='26px monospace';
+  ctx.fillText('CHOOSE A BOON',VW/2,VH/2-150);
+  (G.cardChoices||[]).forEach((cd,i)=>{
+    const cx=VW/2+(i-1)*230, y=VH/2-100, w=200, h=220;
+    const hov=mouseCard===i;
+    ctx.fillStyle=hov?'#2a1e3e':'#1c1428';ctx.fillRect(cx-w/2,y,w,h);
+    ctx.strokeStyle=hov?'#c8a8ff':'#8a6aba';ctx.lineWidth=hov?3:2;ctx.strokeRect(cx-w/2,y,w,h);
+    ctx.fillStyle='#e8d8ff';ctx.font='15px monospace';
+    ctx.fillText(cd.n,cx,y+46);
+    ctx.fillStyle='#9a90a8';ctx.font='12px monospace';
+    ctx.fillText(cd.d,cx,y+80);
+    ctx.fillStyle='#ffd83a';ctx.font='20px monospace';
+    ctx.fillText('['+(i+1)+']',cx,y+h-24);
+  });
+  ctx.fillStyle='#7a7090';ctx.font='13px monospace';
+  ctx.fillText('press 1, 2 or 3',VW/2,VH/2+150);
+  ctx.textAlign='left';ctx.font='18px monospace';
+}
 globalThis.__hs=()=>HS;
 globalThis.__hsReload=hsLoad;
 globalThis.__hsReset=()=>{ try{localStorage.removeItem(HS_KEY);}catch(e){} delete hsMem[HS_KEY]; hsLoad(); };
