@@ -1379,7 +1379,8 @@ const cam={x:0,y:0};
 function updCam(){
   const al=G.players.filter(q=>!q.dead);
   const ps=al.length?al:[G.player];
-  const mx=ps.reduce((s,q)=>s+q.x,0)/ps.length, my=ps.reduce((s,q)=>s+q.y,0)/ps.length; // co-op: camera frames both heroes
+  let mx=ps.reduce((s,q)=>s+q.x,0)/ps.length, my=ps.reduce((s,q)=>s+q.y,0)/ps.length; // co-op: camera frames both heroes
+  if(!isFinite(mx))mx=cam.x+VW/2; if(!isFinite(my))my=cam.y+VH/2; // NaN position must never poison the canvas transform (blank-screen freeze)
   cam.x=clamp(mx-VW/2,0,MW*T-VW);
   cam.y=clamp(my-VH/2,0,MH*T-VH);
 }
@@ -1728,6 +1729,11 @@ function drawOverlayMsg(txt,sub,col){
 }
 function draw(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,VW,cvs.height);
+  if(window.__gErr){ // a frame threw earlier but the loop survived — surface it, don't hide a real bug
+    ctx.fillStyle='rgba(120,10,10,.85)';ctx.fillRect(0,cvs.height-26,VW,26);
+    ctx.fillStyle='#ffd0d0';ctx.font='12px monospace';ctx.textAlign='left';
+    ctx.fillText('\u26a0 glitch x'+window.__gErr+' (recovered): '+(window.__gErrMsg||'').slice(0,90),8,cvs.height-9);
+  }
   if(G.state==='title'){drawTitle();return;}
   if(G.state==='ach'){drawAch();return;}
   if(G.state==='merchant'){drawMerchant();return;}
@@ -2148,13 +2154,18 @@ function pollGamepad(){
 }
 
 function frame(t){
+  requestAnimationFrame(frame);            // reschedule FIRST: a single bad frame can never end the loop (freeze-proof)
   const dt=Math.min(0.033,(t-lastT)/1000)||0;
   lastT=t;
-  pollGamepad();
-  musicTick(G.state==='play'&&!G.paused?dt:0);
-  if(G.state!=='title'&&G.state!=='merchant')update(dt);
-  draw();
-  requestAnimationFrame(frame);
+  try{
+    pollGamepad();
+    musicTick(G.state==='play'&&!G.paused?dt:0);
+    if(G.state!=='title'&&G.state!=='merchant')update(dt);
+    draw();
+  }catch(err){ // survive any transient error (browser canvas/audio edge case) instead of locking up
+    window.__gErr=(window.__gErr||0)+1; window.__gErrMsg=String(err&&err.message||err);
+    if(window.__gErr===1)console.error('Gauntlet frame error (loop kept alive):',err);
+  }
 }
 hsLoad();
 requestAnimationFrame(frame);

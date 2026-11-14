@@ -51,6 +51,7 @@ run coop     coprobep.js      ALL_COOP_TESTS_PASS
 run daily    dailyprobe.js    ALL_DAILY_TESTS_PASS
 run ach      achprobe.js      ALL_ACH_TESTS_PASS
 run rush     rushprobe.js     ALL_RUSH_TESTS_PASS
+run loop     loopprobe.js     ALL_LOOP_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
 exit $overall
