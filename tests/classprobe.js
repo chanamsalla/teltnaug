@@ -57,17 +57,18 @@ function putEnemy(g,dx,dy,hp){ g.enemies.push({type:'skeleton',x:g.player.x+dx,y
 // ---- 4. ELF dash: triggers, cd, invuln; and out-covers walking IN THE SAME MAP
 {
   const g=start(2);
-  const wx0=g.player.x;
+  for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Shift',' '])up(k); // clear any stuck keys from prior blocks
+  const wx0=g.player.x, wy0=g.player.y;
   down('ArrowRight'); step(11); up('ArrowRight');
-  const walkDist=g.player.x-wx0;
+  const walkDist=Math.hypot(g.player.x-wx0,g.player.y-wy0);
   // return to same x, now dash
-  g.player.x=wx0; g.player.dashT=0; g.player.dashCd=0;
+  g.player.x=wx0; g.player.y=wy0; g.player.dashT=0; g.player.dashCd=0;
   down('ArrowRight'); step(1);
-  const bx=g.player.x;
+  const bx=g.player.x, by0=g.player.y;
   down('Shift'); step(1); up('Shift');
   const dashing=g.player.dashT>0, cd=g.player.dashCd, inv=g.player.invuln;
   step(9); up('ArrowRight');
-  const dashDist=g.player.x-bx;
+  const dashDist=Math.hypot(g.player.x-bx,g.player.y-by0);
   ok('elf dash triggers', dashing && cd>1 && inv>0, 'cd='+cd.toFixed(2)+' inv='+inv.toFixed(2));
   ok('dash covers > walk', dashDist>walkDist*1.5, 'dash='+dashDist.toFixed(0)+'px walk='+walkDist.toFixed(0)+'px');
 }
