@@ -921,8 +921,8 @@ function update(dt){
   if(p.hp<=0){p.hp=0;killPlayer();return;}
 
   // movement (ELF dash overrides with a fast burst along facing)
-  let mx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
-  let my=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+  let mx=(keys.ArrowRight||keys.d||keys.padR?1:0)-(keys.ArrowLeft||keys.a||keys.padL?1:0);
+  let my=(keys.ArrowDown||keys.s||keys.padD?1:0)-(keys.ArrowUp||keys.w||keys.padU?1:0);
   if(p.dashT>0){
     const dsp=520, nx=p.x+p.dirx*dsp*dt, ny=p.y+p.diry*dsp*dt;
     if(!hitWall(nx,p.y,p.r))p.x=nx;
@@ -960,7 +960,7 @@ function update(dt){
     }
     if(out){p.x=out[0];p.y=out[1]; p.wasInGeom=false;}
   }
-  if(keys[' ']&&p.atkT<=0)playerAttack(p,c);
+  if((keys[' ']||keys.padA)&&p.atkT<=0)playerAttack(p,c);
 
   // reveal rooms on entry
   const room=roomOf(p.x,p.y);
@@ -1672,7 +1672,7 @@ function drawMerchant(){
 }
 
 /* ---------------- input + main loop ---------------- */
-window.addEventListener('keydown',e=>{
+function onKeyDown(e){
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Backspace'].includes(e.key))e.preventDefault();
   ac(); // unlock audio on first gesture
   const k=e.key;
@@ -1743,12 +1743,41 @@ window.addEventListener('keydown',e=>{
     if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
   }
-});
+}
+window.addEventListener('keydown',onKeyDown);
 window.addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false;});
+
+/* ---- gamepad (Task 20): Gamepad API polled each frame, merged into the keys abstraction.
+   left stick / d-pad = move (deadzone 0.3), A = attack + menu confirm, X/B = dash,
+   Start = pause, right trigger = bomb. Class select stays on keyboard digits. ---- */
+const padPrev={};
+function padPressed(gp,i){const b=gp.buttons[i];return !!(b&&(b.pressed||b.value>0.5));}
+function padEdge(gp,i){const c=padPressed(gp,i);const e=c&&!padPrev[i];padPrev[i]=c;return e;}
+function pollGamepad(){
+  let gp=null;
+  try{const pads=navigator.getGamepads&&navigator.getGamepads();if(pads)for(const p0 of pads)if(p0&&p0.connected!==false){gp=p0;break;}}catch(e){}
+  if(!gp){keys.padL=keys.padR=keys.padU=keys.padD=keys.padA=false;padPrev[0]=padPrev[1]=padPrev[2]=padPrev[9]=padPrev[7]=false;return;}
+  const dz=v=>Math.abs(v)>0.3?v:0;
+  const ax=dz(gp.axes[0]||0), ay=dz(gp.axes[1]||0);
+  keys.padR=ax>0; keys.padL=ax<0; keys.padD=ay>0; keys.padU=ay<0;
+  if(padPressed(gp,14))keys.padL=true;
+  if(padPressed(gp,15))keys.padR=true;
+  if(padPressed(gp,12))keys.padU=true;
+  if(padPressed(gp,13))keys.padD=true;
+  keys.padA=padPressed(gp,0);
+  if(padEdge(gp,0)&&G.state!=='play'&&G.state!=='trans')onKeyDown({key:'Enter',preventDefault(){}}); // A confirms in every menu
+  if((padEdge(gp,2)||padEdge(gp,1))&&G.state==='play'&&!G.paused){
+    if(G.player.cls===2)elfDash(G.player);
+    else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
+  }
+  if(padEdge(gp,9)&&(G.state==='play'||G.state==='trans'))G.paused=!G.paused;
+  if(padEdge(gp,7)&&G.state==='play'&&!G.paused)bombAtPlayer();
+}
 
 function frame(t){
   const dt=Math.min(0.033,(t-lastT)/1000)||0;
   lastT=t;
+  pollGamepad();
   if(G.state!=='title'&&G.state!=='merchant')update(dt);
   draw();
   requestAnimationFrame(frame);
@@ -1756,6 +1785,8 @@ function frame(t){
 hsLoad();
 requestAnimationFrame(frame);
 globalThis.__dbg=()=>G;
+globalThis.__pad=pollGamepad;
+globalThis.__keys=keys;
 globalThis.__hurt=(e,d,m,o)=>damageEnemy(e,d,m,o);
 globalThis.__cards=CARDS;
 globalThis.__xpcards=XP_CARDS;
