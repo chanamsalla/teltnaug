@@ -49,6 +49,7 @@ run opts     testopts.js      ALL_OPTS_TESTS_PASS
 run music    testmusic.js     ALL_MUSIC_TESTS_PASS
 run coop     coprobep.js      ALL_COOP_TESTS_PASS
 run daily    dailyprobe.js    ALL_DAILY_TESTS_PASS
+run ach      achprobe.js      ALL_ACH_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
 exit $overall

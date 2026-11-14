@@ -45,6 +45,7 @@ const snap=()=>{const gg=g();let h=0;const s=JSON.stringify([gg.map,gg.enemies.l
   down('Enter'); up('Enter');
   const o=globalThis.__daily();
   ok('daily row added (CCC 800)', o.rows.length===1&&o.rows[0].s===800&&o.rows[0].n==='CCC', JSON.stringify(o.rows));
+  ok('daily submit unlocks DAILY DEVOTEE', globalThis.__ach().a.daily===1, JSON.stringify(globalThis.__ach().a));
   ok('global hiscore untouched', globalThis.__hs().length===hsBase, 'hs='+globalThis.__hs().length+' base='+hsBase);
   ok('souls not banked from daily', store['gauntlet_souls_v1']==='100', 'souls='+store['gauntlet_souls_v1']);
   ok('scores screen shows daily board', gg.state==='scores'&&gg.boardMode==='daily', 'mode='+gg.boardMode);

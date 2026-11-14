@@ -122,6 +122,36 @@ let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
 function optsLoad(){let s=null;try{s=localStorage.getItem(OPTS_KEY);}catch(e){}if(s===null)s=_optsMem;if(s)try{Object.assign(OPTS,JSON.parse(s));}catch(e){}}
 optsLoad();
+/* achievements & bestiary (Task 25): lifetime unlocks, persisted; 'A' on title */
+const ACH_KEY='gauntlet_ach_v1', BEST_KEY='gauntlet_bestiary_v1';
+const ACH_DEFS=[
+ {id:'first',n:'FIRST BLOOD',d:'slay your first foe'},
+ {id:'exterminator',n:'EXTERMINATOR',d:'100 lifetime kills'},
+ {id:'grail',n:'GRAIL HUNTER',d:'recover the Grail'},
+ {id:'deep',n:'DEEP DIVER',d:'reach level 5'},
+ {id:'dragon',n:'DRAGONSLAYER',d:'slay a dragon'},
+ {id:'guard',n:'GUARD BREAKER',d:'shatter a knight guard'},
+ {id:'combo',n:'COMBO KING',d:'chain a x10 kill streak'},
+ {id:'hoard',n:'GOLD HOARDER',d:'carry 2000 gold at once'},
+ {id:'victor',n:'SABBRA-BANE',d:'defeat Sabbra-Man'},
+ {id:'coop',n:'BROTHERHOOD',d:'finish a co-op run'},
+ {id:'daily',n:'DAILY DEVOTEE',d:'finish a daily challenge run'},
+];
+let ACH={},BEST={};
+function achLoad(){try{ACH=JSON.parse(metaGet(ACH_KEY)||'{}')||{};}catch(e){ACH={};}try{BEST=JSON.parse(metaGet(BEST_KEY)||'{}')||{};}catch(e){BEST={};}}
+function ach(id){
+  if(ACH[id])return; ACH[id]=1; metaSet(ACH_KEY,JSON.stringify(ACH));
+  const d=ACH_DEFS.find(x=>x.id===id);
+  if(G&&G.state==='play'&&G.player&&!G.player.dead){floater('ACHIEVEMENT: '+d.n,G.player.x,G.player.y-44,'#ffd85a'); SND.grail();}
+}
+function bestiaryKill(e){
+  BEST[e.type]=(BEST[e.type]||0)+1; metaSet(BEST_KEY,JSON.stringify(BEST));
+  ach('first');
+  if(Object.values(BEST).reduce((a,b)=>a+b,0)>=100)ach('exterminator');
+  if(e.type==='dragon')ach('dragon');
+  if(e.type==='sabbra')ach('victor');
+}
+achLoad();
 const assistCount=()=>(OPTS.drain?1:0)+(OPTS.gentle?1:0)+(OPTS.noboss?1:0);
 /* daily challenge (Task 24): date-seeded run, private leaderboard, streak */
 const DKEY='gauntlet_daily_v1';
@@ -336,6 +366,7 @@ function buildLevel(level, keepPlayer){
   };
   G=ng;
   G.players=[G.player]; if(G.player2)G.players.push(G.player2); // co-op roster (Task 23)
+  if(level>=5)ach('deep'); // DEEP DIVER (Task 25)
   placePlayerAtStart();
   if(G.player2)placePlayerAtStart(G.player2);
   revealRoom(start);
@@ -726,7 +757,7 @@ function damageEnemy(e,dmg,mul,opts){
     if(Math.abs(fa)<1.22){ // shielded front: chip damage only
       dmg*=0.2; e.guard--;
       floater('CLANG!',e.x,e.y-22,'#c8d8ff');
-      if(e.guard<=0){e.stunT=3;floater('GUARD BROKEN!',e.x,e.y-34,'#ffe870');}
+      if(e.guard<=0){e.stunT=3;floater('GUARD BROKEN!',e.x,e.y-34,'#ffe870');ach('guard');}
     }
   }
   if(opts.crit===true){
@@ -744,6 +775,7 @@ function damageEnemy(e,dmg,mul,opts){
   e.kbx+=Math.cos(a)*230*(mul||1); e.kby+=Math.sin(a)*230*(mul||1);
   if(e.hp<=0){
     SND.kill();
+    bestiaryKill(e); // lifetime counts + achievements (Task 25)
     G.hitStop=Math.max(G.hitStop||0,0.033);
     for(let i=0;i<10;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*180,vy:(rand()-0.5)*180,life:.5,col:e.type==='ghost'?'#9ac8ff':'#e8e0c8',size:3});
     if(rand()<0.32)G.items.push({x:e.x,y:e.y,type:'gold',v:3+(rand()*17|0)});
@@ -753,6 +785,8 @@ function damageEnemy(e,dmg,mul,opts){
     att.combo++; att.comboT=3;
     checkXp(); // XP: kills level you up (Task 12)
     if(att.combo>=2){floater('x'+att.combo+'!',e.x,e.y-30,'#ffae42'); SND.tick(att.combo);}
+    if(att.combo>=10)ach('combo');
+    if(att.gold>=2000)ach('hoard');
     if(att.cls===1){ // VALKYRIE berserker: kills heal and quicken
       att.hp=Math.min(att.maxhp,att.hp+2);
       att.frenzyT=2;
@@ -1247,7 +1281,7 @@ function updateWorld(dt){
         else if(it.sub==='amber'){p.status={};p.dotAcc=0;floater(pick(FLAVOR.amber),it.x,it.y-14,'#ffce54');}
         it.sub==='gold'?SND.life():SND.potion(); take(); break;
       case 'grail':
-        G.player.gold+=500; SND.grail();
+        G.player.gold+=500; SND.grail(); ach('grail');
         if(G.level%2===0){ G.state='shop'; G.shopStock=shopStock(); } // even levels: merchant; odd: cards
         else{ G.state='cards'; G.cardKind='boon'; G.cardChoices=pickCards(G.player); }
         take(); break;
@@ -1628,6 +1662,7 @@ function drawOverlayMsg(txt,sub,col){
 function draw(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,VW,cvs.height);
   if(G.state==='title'){drawTitle();return;}
+  if(G.state==='ach'){drawAch();return;}
   if(G.state==='merchant'){drawMerchant();return;}
   if(G.state==='scores'){drawScores();return;}
   if(G.state==='opts'){drawOpts();return;}
@@ -1752,6 +1787,32 @@ function drawOpts(){
   ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,190+OPT_ROWS.length*38+68);
   ctx.textAlign='left';
 }
+function drawAch(){
+  ctx.fillStyle='#0a0608';ctx.fillRect(0,0,VW,VH+HW);
+  ctx.textAlign='center';
+  ctx.fillStyle='#ffd85a';ctx.font='bold 30px monospace';
+  ctx.fillText('ACHIEVEMENTS  &  BESTIARY',VW/2,72);
+  ctx.font='bold 14px monospace';
+  const y0=112;
+  ACH_DEFS.forEach((d,i)=>{
+    ctx.fillStyle=ACH[d.id]?'#ffe88a':'#5f4f3f';
+    ctx.fillText((ACH[d.id]?'\u2605 ':'\u00b7 ')+d.n+' \u2014 '+d.d,VW/2,y0+i*24);
+  });
+  const y1=y0+ACH_DEFS.length*24+26;
+  ctx.fillStyle='#9ac8ff';ctx.font='bold 15px monospace';
+  const total=Object.values(BEST).reduce((a,b)=>a+b,0);
+  ctx.fillText('BESTIARY \u2014 lifetime kills: '+total,VW/2,y1);
+  const types=Object.keys(ETYPES);
+  ctx.font='13px monospace';
+  types.forEach((tp,i)=>{
+    const col=i%3,row=(i/3)|0;
+    ctx.fillStyle=BEST[tp]?'#c8b888':'#4a3c30';
+    ctx.fillText(((BEST[tp]||0)+'').padStart(5,' ')+'  '+tp.toUpperCase(),VW/2-220+col*220,y1+26+row*22);
+  });
+  ctx.fillStyle='#a89878';ctx.font='14px monospace';
+  ctx.fillText('ENTER / A \u2014 back to title',VW/2,VH-30);
+  ctx.textAlign='left';
+}
 function drawScores(){
   const daily=G.boardMode==='daily', o=daily?dailyLoad():null;
   const rows=daily?o.rows:HS;
@@ -1823,7 +1884,7 @@ function drawTitle(){
   ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,525);
   ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,550);
   ctx.fillStyle='#9ac8ff';ctx.font='14px monospace';
-  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options',VW/2,570);
+  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options     [A] achievements',VW/2,570);
   ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
   ctx.fillText(G.pendingP2?'CO-OP ARMED — START, P2 JOINS WITH ENTER':'PRESS 1-5 TO ENTER THE MAZE',VW/2,590);
   {const o=dailyLoad();
@@ -1908,6 +1969,7 @@ function onKeyDown(e){
     else if(k==='o'||k==='O'){G.state='opts';G.optSel=0;G.optCap=false;SND.key();}
     else if(k==='c'||k==='C'){G.pendingP2=!G.pendingP2;SND.key();} // co-op: arm mid-run join, then P2 presses ENTER
     else if(k==='d'||k==='D'){G.dailyMode=!G.dailyMode;SND.key();} // daily challenge: seed = today's date, no souls
+    else if(k==='a'||k==='A'){G.state='ach';SND.key();} // achievements + bestiary (Task 25)
   }else if(G.state==='opts'){
     if(G.optCap){ // waiting for a new binding
       if(k==='Escape')SND.locked();
@@ -1943,11 +2005,13 @@ function onKeyDown(e){
       const mul=assistCount()?Math.pow(0.6,assistCount()):1;
       const scr=Math.max(1,Math.round(G.pending.score*mul)), afl=assistCount()>0;
       if(G.pending.daily){ // daily challenge: private date board instead of the global hiscores
+        ach('daily');
         const r=dailyAdd(name,scr,G.pending.level,G.pending.cls,!!G.pending.win,afl,G.pending.cls2);
         G.lastRank=r.rank; G.boardMode='daily';
-        if(G.pending.coop)dailyAdd(name,scr,G.pending.level,G.pending.cls2,!!G.pending.win,afl,G.pending.cls);
+        if(G.pending.coop){ach('coop');dailyAdd(name,scr,G.pending.level,G.pending.cls2,!!G.pending.win,afl,G.pending.cls);}
       }else{
         G.boardMode='global';
+        if(G.pending.coop)ach('coop');
         G.lastRank=hsAdd(name,scr,G.pending.level,G.pending.cls,!!G.pending.win,afl,G.pending.cls2);
         if(G.pending.coop)hsAdd(name,scr,G.pending.level,G.pending.cls2,!!G.pending.win,afl,G.pending.cls); // partner gets their own row, same team score
       }
@@ -1964,6 +2028,8 @@ function onKeyDown(e){
     }else if(k==='e'||k==='E'){ G.state='trans'; G.transT=1.6; SND.key(); } // endless mode: keep descending
   }else if(G.state==='scores'){
     if(k==='Enter'||k==='Escape'||k==='h'||k==='H') G={state:'title'};
+  }else if(G.state==='ach'){
+    if(k==='Enter'||k==='Escape'||k==='h'||k==='H'||k==='a'||k==='A') G.state='title';
   }else if(G.state==='over'){
     if(k==='Enter') G={state:'title'};
   }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')){
@@ -2023,6 +2089,7 @@ globalThis.__dbg=()=>G;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
 globalThis.__daily=()=>dailyLoad();
+globalThis.__ach=()=>({a:ACH,b:BEST});
 globalThis.__snd=SND;
 globalThis.__music=music;
 globalThis.__muted=()=>MUTED;

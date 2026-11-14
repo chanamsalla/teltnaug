@@ -92,6 +92,7 @@ const T=32;
   down('Enter'); up('Enter');
   const rows=globalThis.__hs().filter(e=>e.s===1000);
   ok('two hiscore rows, same score, paired classes', rows.length===2&&rows[0].c!==rows[1].c&&rows[0].c2!==undefined, JSON.stringify(rows));
+  ok('co-op submit unlocks BROTHERHOOD', globalThis.__ach().a.coop===1, JSON.stringify(globalThis.__ach().a));
 }
 // 8. solo runs never see any of this
 {
