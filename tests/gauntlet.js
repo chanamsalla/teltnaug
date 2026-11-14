@@ -69,8 +69,26 @@ function hsQualifies(gold){
   if(gold<=0)return false;
   return HS.length<HS_MAX || gold>HS[HS.length-1].s;
 }
-function hsAdd(name,gold,level,cls,win){
-  const e={n:name.slice(0,3),s:gold,l:level,c:cls}; if(win)e.w=1;
+/* ---- options (Task 21): key remaps + assists, persisted. Assists flag hiscore rows * and x0.6 each ---- */
+const OPTS_KEY='gauntle…s.v1';
+const OPT_ROWS=[
+  {id:'attack',label:'ATTACK KEY',key:true},
+  {id:'dash',  label:'DASH KEY',  key:true},
+  {id:'pause', label:'PAUSE KEY', key:true},
+  {id:'drain', label:'ASSIST: HALF LIFE DRAIN',assist:true},
+  {id:'gentle',label:'ASSIST: GENTLE SPAWN RATE',assist:true},
+  {id:'noboss',label:'ASSIST: NO BOSSES',assist:true},
+];
+let OPTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false};
+let _optsMem=null;
+function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
+function optsLoad(){let s=null;try{s=localStorage.getItem(OPTS_KEY);}catch(e){}if(s===null)s=_optsMem;if(s)try{Object.assign(OPTS,JSON.parse(s));}catch(e){}}
+optsLoad();
+const assistCount=()=>(OPTS.drain?1:0)+(OPTS.gentle?1:0)+(OPTS.noboss?1:0);
+const keyHit=(k,bind)=>k.length===1?(bind.length===1&&k.toLowerCase()===bind.toLowerCase()):k===bind;
+const keySlot=bind=>bind.length===1?bind.toLowerCase():bind;
+function hsAdd(name,gold,level,cls,win,assist){
+  const e={n:name.slice(0,3),s:gold,l:level,c:cls}; if(win)e.w=1; if(assist)e.a=1;
   HS.push(e); hsSort(); hsSetRaw(JSON.stringify(HS));
   return HS.indexOf(e);
 }
@@ -255,8 +273,8 @@ function buildLevel(level, keepPlayer){
   G=ng;
   placePlayerAtStart();
   revealRoom(start);
-  if(level%3===0&&level!==9) spawnBoss();
-  if(level===9) spawnSabbra();
+  if(level%3===0&&level!==9&&!OPTS.noboss) spawnBoss();
+  if(level===9&&!OPTS.noboss) spawnSabbra();
   const unrev=G.rooms.filter(r=>!r.revealed); // exactly one weapon upgrade per level, in an unrevealed room
   if(unrev.length)G.weaponRoom=unrev[rand()*unrev.length|0];
   else addItem(G.rooms[rand()*G.rooms.length|0],'weapon');
@@ -897,7 +915,7 @@ function update(dt){
   if(c.mana&&p.mana<p.maxMana)p.mana=Math.min(p.maxMana,p.mana+12*p.mods.manaRegen*dt);
 
   // health drains slowly at a per-class rate, like the original
-  p.hp-=c.drain*p.mods.drain*dt;
+  p.hp-=c.drain*p.mods.drain*dt*(OPTS.drain?0.5:1);
   const pDot=tickStatuses(p,dt);
   if(pDot>0){
     p.hp-=pDot;
@@ -947,7 +965,7 @@ function update(dt){
     }
     if(out){p.x=out[0];p.y=out[1]; p.wasInGeom=false;}
   }
-  if((keys[' ']||keys.padA)&&p.atkT<=0)playerAttack(p,c);
+  if((keys[keySlot(OPTS.attack)]||keys.padA)&&p.atkT<=0)playerAttack(p,c);
 
   // reveal rooms on entry
   const room=roomOf(p.x,p.y);
@@ -955,7 +973,7 @@ function update(dt){
 
   // spawns
   G.spawnT-=dt;
-  if(G.spawnT<=0){spawnEnemy();G.spawnT=Math.max(0.7,2.3-G.level*0.15);}
+  if(G.spawnT<=0){spawnEnemy();G.spawnT=Math.max(0.7,2.3-G.level*0.15)*(OPTS.gentle?1.6:1);}
 
   // enemies
   for(const e of G.enemies.slice()){
@@ -1471,6 +1489,7 @@ function draw(){
   if(G.state==='title'){drawTitle();return;}
   if(G.state==='merchant'){drawMerchant();return;}
   if(G.state==='scores'){drawScores();return;}
+  if(G.state==='opts'){drawOpts();return;}
   if(shake>0){ctx.save();ctx.translate((rand()-0.5)*shake,(rand()-0.5)*shake);}
   updCam();
   ctx.save();ctx.beginPath();ctx.rect(0,HW,VW,VH);ctx.clip();
@@ -1564,6 +1583,26 @@ function drawShop(){
   ctx.fillText('1-4 TO BUY    ENTER TO DESCEND',VW/2,VH/2+150);
   ctx.textAlign='left';
 }
+function drawOpts(){
+  ctx.fillStyle='rgba(6,4,10,.94)';ctx.fillRect(0,0,VW,cvs.height);
+  ctx.textAlign='center';
+  ctx.fillStyle='#7ad0ff';ctx.font='bold 34px monospace';
+  ctx.fillText('OPTIONS',VW/2,110);
+  OPT_ROWS.forEach((r,i)=>{
+    const sel=i===(G.optSel||0);
+    ctx.font='bold 17px monospace';
+    ctx.fillStyle=sel?(r.assist?'#ff9a7a':'#ffe88a'):(r.assist?'#7a6a5a':'#8a7a6a');
+    const val=r.key
+      ?(G.optCap&&sel?'PRESS A KEY...':(OPTS[r.id]===' '?'SPACE':OPTS[r.id]))
+      :(OPTS[r.id]?'ON':'OFF');
+    ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,190+i*38);
+  });
+  ctx.fillStyle='#a86a5a';ctx.font='13px monospace';
+  ctx.fillText('assists flag your hiscore (*) and multiply the score by 0.6 each',VW/2,190+OPT_ROWS.length*38+34);
+  ctx.fillStyle='#ffe28a';ctx.font='15px monospace';
+  ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,190+OPT_ROWS.length*38+68);
+  ctx.textAlign='left';
+}
 function drawScores(){
   ctx.textAlign='center';
   ctx.fillStyle='#e83a3a';ctx.font='bold 46px monospace';
@@ -1576,7 +1615,7 @@ function drawScores(){
     const hot=G.lastRank===i;
     ctx.fillStyle=hot?'#ffe88a':'#c8b888';
     const c=CLASSES[e.c]||CLASSES[0];
-    const row=(i+1)+'.  '+e.n+'    '+String(e.s).padStart(6,' ')+' gold    lvl '+e.l+'    '+c.name+(e.w?'  ★WIN':'');
+    const row=(i+1)+'.  '+e.n+'    '+String(e.s).padStart(6,' ')+' gold    lvl '+e.l+'    '+c.name+(e.w?'  ★WIN':'')+(e.a?' *':'');
     ctx.fillText(row,VW/2,y0+i*34);
     if(hot){ctx.fillStyle='#ffd85a';ctx.fillText('◄ NEW',VW/2+230,y0+i*34);}
   });
@@ -1631,7 +1670,7 @@ function drawTitle(){
   ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,525);
   ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,550);
   ctx.fillStyle='#9ac8ff';ctx.font='14px monospace';
-  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons',VW/2,570);
+  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options',VW/2,570);
   ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
   ctx.fillText('PRESS 1-5 TO ENTER THE MAZE',VW/2,590);
   ctx.textAlign='left';
@@ -1691,6 +1730,23 @@ function onKeyDown(e){
     }
     else if(k==='h'||k==='H'||k==='Enter') G.state='scores';
     else if(k==='m'||k==='M') G.state='merchant';
+    else if(k==='o'||k==='O'){G.state='opts';G.optSel=0;G.optCap=false;SND.key();}
+  }else if(G.state==='opts'){
+    if(G.optCap){ // waiting for a new binding
+      if(k==='Escape')SND.locked();
+      else if(k.length===1&&!'12345hm'.includes(k)){OPTS[OPT_ROWS[G.optSel].id]=k.toLowerCase();optsSave();SND.key();}
+      else if(k.length>1){OPTS[OPT_ROWS[G.optSel].id]=k;optsSave();SND.key();}
+      else SND.locked();
+      G.optCap=false;return;
+    }
+    const row=OPT_ROWS[G.optSel||0];
+    if(k==='Escape'){G.state='title';return;}
+    if(k==='ArrowUp'){G.optSel=((G.optSel||0)+OPT_ROWS.length-1)%OPT_ROWS.length;SND.tick();}
+    else if(k==='ArrowDown'){G.optSel=((G.optSel||0)+1)%OPT_ROWS.length;SND.tick();}
+    else if(k==='Enter'||k==='ArrowLeft'||k==='ArrowRight'){
+      if(row.key){G.optCap=true;SND.key();}
+      else{OPTS[row.id]=!OPTS[row.id];optsSave();SND.key();}
+    }
   }else if(G.state==='merchant'){
     if(k==='Escape'||k==='m'||k==='M'){G.state='title';return;}
     const n=parseInt(k);
@@ -1706,7 +1762,8 @@ function onKeyDown(e){
     else if(k==='Backspace'){ if(en.pos>0)en.pos--; }
     else if(k==='Enter'){
       const name=en.chars.map(c=>LET[c]).join('');
-      G.lastRank=hsAdd(name,G.pending.score,G.pending.level,G.pending.cls,!!G.pending.win);
+      const mul=assistCount()?Math.pow(0.6,assistCount()):1;
+      G.lastRank=hsAdd(name,Math.max(1,Math.round(G.pending.score*mul)),G.pending.level,G.pending.cls,!!G.pending.win,assistCount()>0);
       SND.grail();
       G.state='scores';
     }
@@ -1722,11 +1779,11 @@ function onKeyDown(e){
     if(k==='Enter'||k==='Escape'||k==='h'||k==='H') G={state:'title'};
   }else if(G.state==='over'){
     if(k==='Enter') G={state:'title'};
-  }else if((k==='p'||k==='P')&&(G.state==='play'||G.state==='trans')){
+  }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')){
     G.paused=!G.paused;
   }else if((k==='b'||k==='B')&&G.state==='play'&&!G.paused){
     bombAtPlayer();
-  }else if(k==='Shift'&&G.state==='play'&&!G.paused){
+  }else if(keyHit(k,OPTS.dash)&&G.state==='play'&&!G.paused){
     if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
   }
@@ -1772,6 +1829,10 @@ function frame(t){
 hsLoad();
 requestAnimationFrame(frame);
 globalThis.__dbg=()=>G;
+globalThis.__opts=()=>OPTS;
+globalThis.__setOpt=(k,v)=>{OPTS[k]=v;optsSave();};
+globalThis.__optsReload=optsLoad;
+globalThis.__optsReset=()=>{_optsMem=null;try{localStorage.removeItem(OPTS_KEY);}catch(e){}Object.assign(OPTS,{attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false});};
 globalThis.__pad=pollGamepad;
 globalThis.__keys=keys;
 globalThis.__hurt=(e,d,m,o)=>damageEnemy(e,d,m,o);
