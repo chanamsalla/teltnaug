@@ -211,6 +211,7 @@ function buildLevel(level, keepPlayer){
   G=ng;
   placePlayerAtStart();
   revealRoom(start);
+  if(level%3===0) spawnBoss();
 }
 
 function placePlayerAtStart(){
@@ -350,6 +351,50 @@ function spawnEnemy(){
     return;
   }
 }
+function spawnBoss(){
+  const gr=G.grailRoom, L=G.level;
+  // stand just outside the grail room's locked door (corridor side)
+  let sx=-1,sy=-1;
+  const MHv=MH, MWv=MW;
+  const cell=(X,Y)=>G.map[Y*MWv+X];
+  for(let y=1;y<MHv-1&&sx<0;y++)for(let x=1;x<MWv-1;x++){
+    if(cell(x,y)!==LDOOR)continue;
+    const inGr=(X,Y)=>X>=gr.x&&X<gr.x+gr.w&&Y>=gr.y&&Y<gr.y+gr.h;
+    let touches=false;
+    for(const [ox,oy] of [[1,0],[-1,0],[0,1],[0,-1]])if(inGr(x+ox,y+oy))touches=true;
+    if(!touches)continue; // only doors of the grail room
+    for(const [ox,oy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const X1=x+ox,Y1=y+oy,X=x+ox*2,Y=y+oy*2;
+      if(inGr(X,Y)||inGr(X1,Y1))continue;
+      if(!solidTile(cell(X1,Y1))){
+        if(!solidTile(cell(X,Y))){sx=X;sy=Y;}else{sx=X1;sy=Y1;}
+        break;
+      }
+    }
+  }
+  if(sx<0){ // pathological map: guard the farthest room from start instead
+    let far=null,fd=-1;
+    for(const r of G.rooms){
+      if(r===G.grailRoom||r===G.start)continue;
+      const d=dist((r.x+r.w/2)*T,(r.y+r.h/2)*T,(G.start.x+G.start.w/2)*T,(G.start.y+G.start.h/2)*T);
+      if(d>fd){fd=d;far=r;}
+    }
+    if(!far)return;
+    sx=far.x+(far.w>>1); sy=far.y+(far.h>>1);
+  }
+  const x=sx*T+16,y=sy*T+16;
+  const giant=((L/3)%2)===1;
+  const hp=Math.round((giant?(30+L*6)*3:(78+L*6)*2.5));
+  G.enemies.push({type:giant?'skeleton':'dragon',x,y,r:giant?17:15,
+    spd:giant?78:95,dmg:giant?16:18,shoot:false,orb:false,
+    shield:false,guard:0,face:Math.atan2(G.player.y-y,G.player.x-x),
+    tp:false,tpCd:0,poison:false,expl:false,
+    boss:true,name:giant?'THE GIANT':'THE RED DRAKE',scale:giant?1.75:1.5,hpMax:hp,
+    chargeT:2.5,dashT:0,dashX:0,dashY:0,
+    hp,sc:99,wx:rand()*6.28,wt:1,kbx:0,kby:0,hit:0,ang:0,status:{}});
+  floater(giant?'THE GIANT GUARDS THE GRAIL!':'THE RED DRAKE GUARDS THE GRAIL!',x,y-40,'#ff5a3a');
+  shake=10; SND.die();
+}
 function damageEnemy(e,dmg,mul,opts){
   opts=opts||{};
   if(e.shield&&e.guard>0&&!opts.quiet){
@@ -382,6 +427,12 @@ function damageEnemy(e,dmg,mul,opts){
     if(G.player.cls===1){ // VALKYRIE berserker: kills heal and quicken
       G.player.hp=Math.min(G.player.maxhp,G.player.hp+2);
       G.player.frenzyT=2;
+    }
+    if(e.boss){ // mini-boss treasure
+      G.items.push({x:e.x,y:e.y,type:'gold',v:150+(rand()*80|0)});
+      G.items.push({x:e.x-18,y:e.y+8,type:'gold',v:120+(rand()*60|0)});
+      G.items.push({x:e.x+18,y:e.y+8,type:'potion',sub:'red'});
+      floater('BOSS SLAIN! +TREASURE',e.x,e.y-46,'#ffd83a'); shake=12; SND.grail();
     }
     if(e.expl&&dist(G.player.x,G.player.y,e.x,e.y)<140){ // imp chain-detonates near the player
       shake=Math.max(shake||0,6);SND.door();
@@ -582,8 +633,11 @@ function update(dt){
       p.x=clamp(p.x,T,MW*T-T); p.y=clamp(p.y,T,MH*T-T);
     }
   }
-  // de-embed safety: if the hero ever ends up inside geometry (e.g. flight expired), snap to the nearest free spot
-  if(p.flyT<=0&&hitWall(p.x,p.y,p.r)){
+  // de-embed safety: if the hero ever ends up inside geometry (e.g. flight expired), snap to the nearest free spot.
+  // while airborne the hero may legally occupy blocked tiles (lava/walls) — but if flight ENDS there,
+  // remember it and finish the de-embed the instant the wings expire (otherwise: permanent soft-lock in walls).
+  if(hitWall(p.x,p.y,p.r)) p.wasInGeom=true;
+  if(p.flyT<=0&&(p.wasInGeom||hitWall(p.x,p.y,p.r))){
     let out=null,best=1e18;
     for(let ty=1;ty<MH-1;ty++)for(let tx=1;tx<MW-1;tx++){
       if(G.map[ty*MW+tx]!==F)continue;
@@ -591,7 +645,7 @@ function update(dt){
       const d=(nx-p.x)*(nx-p.x)+(ny-p.y)*(ny-p.y);
       if(d<best&&!hitWall(nx,ny,p.r)){best=d;out=[nx,ny];}
     }
-    if(out){p.x=out[0];p.y=out[1];}
+    if(out){p.x=out[0];p.y=out[1]; p.wasInGeom=false;}
   }
   if(keys[' ']&&p.atkT<=0)playerAttack(p,c);
 
@@ -619,6 +673,14 @@ function update(dt){
     if(e.tpCd>0)e.tpCd-=dt;
     let vx=0,vy=0;
     if(e.stunT>0){ e.stunT-=dt; if(e.stunT<=0&&e.shield)e.guard=3; }
+    else if(e.boss){
+      if(e.dashT>0){ e.dashT-=dt; vx=e.dashX*430; vy=e.dashY*430; }
+      else{
+        e.chargeT-=dt;
+        if(e.chargeT<=0&&d<430){ e.dashT=0.75; e.dashX=dx/d; e.dashY=dy/d; e.chargeT=3.5; SND.swing(); floater('CHARGE!',e.x,e.y-26,'#ff8a4a'); }
+        else if(d<560){ vx=dx/d*e.spd; vy=dy/d*e.spd; }
+      }
+    }
     else if(e.tp&&!cloaked&&d<70&&e.tpCd<=0){ // mage blinks away from melee
       for(let i=0;i<30;i++){
         const dd=200+rand()*120,a0=rand()*6.28,tx=e.x+Math.cos(a0)*dd,ty=e.y+Math.sin(a0)*dd;
@@ -810,6 +872,8 @@ function drawEnemy(e){
   const x=px(e.x), y=py(e.y);
   if(x<-40||y<HW-40||x>VW+40||y>VH+40)return;
   const flash=e.hit>0;
+  if(e.scale){ctx.save();ctx.translate(x,y);ctx.scale(e.scale,e.scale);ctx.translate(-x,-y);
+    ctx.fillStyle='rgba(255,80,40,.18)';ctx.beginPath();ctx.arc(x,y,e.r+8,0,7);ctx.fill();}
   if(e.type==='ghost'){
     ctx.globalAlpha=.72;
     ctx.fillStyle=flash?'#fff':'#6aa8e8';
@@ -866,6 +930,7 @@ function drawEnemy(e){
     ctx.strokeStyle='#9a907a';ctx.beginPath();ctx.moveTo(x+6,y+1);ctx.lineTo(x+12,y-5);ctx.stroke();
     ctx.strokeStyle='#fff';
   }
+  if(e.scale)ctx.restore();
   if(e.shield){
     if(e.guard>0){
       ctx.strokeStyle=['#6a6a80','#9a9ab0','#c8c8d8'][e.guard-1];
@@ -961,6 +1026,15 @@ function drawHUD(){
   if(p.flyT>0){ctx.fillStyle='#cfe8ff';ctx.fillText('FLY '+Math.ceil(p.flyT),700,48);}
   if(p.cloakT>0){ctx.fillStyle='#9ab8d8';ctx.fillText('INVIS '+Math.ceil(p.cloakT),700,64);}
   if(p.regenT>0){ctx.fillStyle='#7aff9a';ctx.fillText('REGEN',700,80);}
+  const boss=G.enemies.find(e=>e.boss);
+  if(boss){
+    const w=300,bx=VW/2-w/2,by=HW+10;
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(bx-3,by-3,w+6,16);
+    ctx.fillStyle='#701414';ctx.fillRect(bx,by,w,10);
+    ctx.fillStyle='#e8442a';ctx.fillRect(bx,by,w*Math.max(0,boss.hp/boss.hpMax),10);
+    ctx.fillStyle='#ffd8c8';ctx.font='11px monospace';ctx.textAlign='center';
+    ctx.fillText(boss.name,VW/2,by+24);ctx.textAlign='left';ctx.font='18px monospace';
+  }
   if(p.bombs>0){ctx.fillStyle='#c8c8d8';ctx.font='13px monospace';ctx.fillText('B\u00d7'+p.bombs+' [B]',520,40);ctx.font='18px monospace';}
   // health bar center-right
   const bw=180,bx=VW-220;

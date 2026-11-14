@@ -15,7 +15,7 @@ function start(cls){
   globalThis.__dbg().state='title';
   down(String(cls+1)); step(3);
   const g=globalThis.__dbg();
-  g.player.invuln=9999; g.enemies=[]; g.projs=[]; g.spawnT=9e9;
+  g.player.invuln=9999; g.enemies=[]; g.projs=[]; g.spawnT=9e9; g.player.strT=g.player.spdT=g.player.flyT=g.player.cloakT=g.player.regenT=0;
   g.player.ang=0; g.player.dirx=1; g.player.diry=0;
   return g;
 }

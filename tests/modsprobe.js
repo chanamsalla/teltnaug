@@ -15,6 +15,7 @@ function start(cls){
   globalThis.__dbg().state='title';
   down(String(cls+1)); step(3);
   const g=globalThis.__dbg();
+  g.player.strT=g.player.spdT=g.player.flyT=g.player.cloakT=g.player.regenT=0;
   run: for(let y=0;y<44;y++)for(let x=1;x<54;x++){
     let clear=true;
     for(let k=0;k<11;k++) if(g.map[y*64+x+k]!==0){clear=false;break;}
@@ -43,8 +44,9 @@ function putEnemy(g,dx,dy,hp){ g.enemies.push({type:'skeleton',x:g.player.x+dx,y
 // spd x2
 {
   const g=start(0); const p=g.player;
-  const x0=p.x; down('ArrowRight'); step(20); up('ArrowRight'); const base=p.x-x0;
-  const x1=p.x; p.mods.spd=2; down('ArrowRight'); step(20); up('ArrowRight'); const dbl=p.x-x1;
+  const x0=p.x; down('ArrowRight'); step(10); up('ArrowRight'); const base=p.x-x0;
+  p.x=x0; // re-walk from the SAME spot so neither walk clamps at the wall differently
+  const x1=p.x; p.mods.spd=2; down('ArrowRight'); step(10); up('ArrowRight'); const dbl=p.x-x1;
   ok('mods.spd doubles speed', Math.abs(dbl/base-2)<0.05, (dbl/base).toFixed(3));
 }
 // drain x0

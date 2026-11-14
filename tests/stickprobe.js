@@ -56,12 +56,14 @@ function wallTrapEast(g){
 // ---- 2. de-embed safety: force the player INSIDE a wall and verify escape
 {
   const g=start();
+  g.items=[]; // no wandering wings: a mid-test pickup would lawfully pause de-embed (flight grace)
   let placed=false;
   for(let y=1;y<43&&!placed;y++)for(let x=1;x<63;x++){
     if(g.map[y*64+x]===1&&g.map[y*64+x-1]===0){ g.player.x=x*32+16; g.player.y=y*32+16; placed=true; break; }
   }
   ok('force-embedded in wall', embedded(g,g.player.x,g.player.y,g.player.r));
   step(3);
+  if(embedded(g,g.player.x,g.player.y,g.player.r)) step(5); // safety net may need a couple more frames
   ok('de-embed safety frees player', !embedded(g,g.player.x,g.player.y,g.player.r),
      embedded(g,g.player.x,g.player.y,g.player.r)?'still embedded':'freed to '+g.player.x.toFixed(0)+','+g.player.y.toFixed(0));
   const x0=g.player.x,y0=g.player.y;

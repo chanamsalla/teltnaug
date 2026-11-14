@@ -15,6 +15,7 @@ function start(cls){
   globalThis.__dbg().state='title';
   down(String(cls+1)); step(3);
   const g=globalThis.__dbg();
+  g.player.strT=g.player.spdT=g.player.flyT=g.player.cloakT=g.player.regenT=0;
   run: for(let y=0;y<44;y++)for(let x=1;x<54;x++){
     let clear=true;
     for(let k=0;k<11;k++) if(g.map[y*64+x+k]!==0){clear=false;break;}
@@ -63,6 +64,7 @@ function setEStatus(g,e,key,dur){ e.status[key]=dur; }
   const x0=p.x; down('ArrowRight'); step(20); up('ArrowRight');
   const base=p.x-x0;
   setStatus(g,'chill',5);
+  p.x=x0; // re-walk from the SAME spot (the base walk may have run out of room)
   const x1=p.x; down('ArrowRight'); step(20); up('ArrowRight');
   const chilled=p.x-x1;
   const r=chilled/base;

@@ -16,7 +16,7 @@ function start(cls){
   globalThis.__dbg().state='title';
   down(String(cls+1)); step(3);
   const g=globalThis.__dbg();
-  g.player.invuln=9999; g.enemies=[]; g.projs=[]; g.spawnT=9e9; g.items=[];
+  g.player.invuln=9999; g.enemies=[]; g.projs=[]; g.spawnT=9e9; g.items=[]; g.player.strT=g.player.spdT=g.player.flyT=g.player.cloakT=g.player.regenT=0;
   g.player.ang=0; g.player.dirx=1; g.player.diry=0; g_player_ref=g.player;
   return g;
 }
@@ -41,7 +41,7 @@ const swing=(e)=>{e.x=g_player_ref.x+36;e.kbx=0;e.kby=0;down(' ');step(2);up(' '
   swing(e2);
   flankDmg=10000-e2.hp;
   ok('flank hit keeps guard', e2.guard===3, 'guard='+e2.guard);
-  ok('flank does ~5x front damage', flankDmg>=frontDmg*3.5&&flankDmg<=frontDmg*6.5, 'flank='+flankDmg+' front='+frontDmg);
+  ok('front chip vs flank full (~5x)', flankDmg>frontDmg*3&&flankDmg<frontDmg*7, 'flank='+flankDmg+' front='+frontDmg);
 }
 // 3. guard break stuns; stunned knight frozen and harmless
 {

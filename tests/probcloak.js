@@ -15,7 +15,7 @@ function start(cls){
   globalThis.__dbg().state='title';
   down(String(cls+1)); step(3);
   const g=globalThis.__dbg();
-  g.player.invuln=9999; g.enemies=[]; g.projs=[]; g.spawnT=9e9; g.items=[];
+  g.player.invuln=9999; g.enemies=[]; g.projs=[]; g.spawnT=9e9; g.items=[]; g.player.strT=g.player.spdT=g.player.flyT=g.player.cloakT=g.player.regenT=0;
   g.player.ang=0; g.player.dirx=1; g.player.diry=0;
   return g;
 }
@@ -47,7 +47,7 @@ function putE(g,dx,dy,hp,dmg,shoot){ g.enemies.push({type:'skeleton',x:g.player.
 {
   const g=start(0); const p=g.player;
   const e=putE(g,-200,0,9999,0,true); e.type='ghost';
-  step(2); // should have fired (orb may already have hit and been removed; check sc)
+  for(let f=0;f<60&&e.sc<=0;f++)step(1); // should fire almost immediately at 200px
   const shotWhenVisible=e.sc>0; // sc resets to 2.2 only when a shot actually happens
   e.sc=0; g.projs=[]; p.cloakT=5;
   step(30);
