@@ -112,7 +112,7 @@ function newPlayer(clsIdx){
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
           mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
           mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0,proj:0,shred:0,king:0},
-          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0, xp:0, xpLvl:1};
+          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0, xp:0, xpLvl:1, wTier:1};
 }
 
 /* ---------------- dungeon generation ---------------- */
@@ -225,6 +225,9 @@ function buildLevel(level, keepPlayer){
   placePlayerAtStart();
   revealRoom(start);
   if(level%3===0) spawnBoss();
+  const unrev=G.rooms.filter(r=>!r.revealed); // exactly one weapon upgrade per level, in an unrevealed room
+  if(unrev.length)G.weaponRoom=unrev[rand()*unrev.length|0];
+  else addItem(G.rooms[rand()*G.rooms.length|0],'weapon');
 }
 
 function placePlayerAtStart(){
@@ -267,6 +270,7 @@ function revealRoom(room){
       addItem(room,'potion',{sub:subs[rand()*subs.length|0]});
     }
   }
+  if(room===G.weaponRoom){addItem(room,'weapon');G.weaponRoom=null;} // guaranteed weapon per level
   const rp=rand();
   if(rp<0.07) addItem(room,'wings');
   else if(rp<0.13) addItem(room,'cloak');
@@ -312,6 +316,12 @@ function pickCards(p){
 }
 /* ---- XP run level-ups (Task 12): reuses the card picker ---- */
 function xpNeed(l){return Math.round(20*Math.pow(l,1.4));}
+const WEAPON_TIERS=[
+  ['SWORD','AXE','FLAMEBLADE'],
+  ['SPEAR','LANCE','STORMPIKE'],
+  ['DAGGER','BLADE','SHADOWFANG'],
+  ['WAND','STAFF','ARCANE ROD'],
+];
 const XP_CARDS=[
   {n:'VITALITY',d:'max HP +5', k:[],        f:p=>{p.maxhp+=5;p.hp=Math.min(p.maxhp,p.hp+5);}},
   {n:'POWER',   d:'damage +10%',k:['dmg'],  f:p=>p.mods.dmg*=1.1},
@@ -591,7 +601,7 @@ function playerAttack(p,c){
       if(d>p.r+c.range+e.r)continue;
       let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;
       while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
-      if(Math.abs(da)<c.arc*p.mods.arc/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg,c.kb||1,{crit:true});
+      if(Math.abs(da)<c.arc*p.mods.arc*(1+0.25*(p.wTier-1))/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg*(1+0.35*(p.wTier-1)),c.kb||1,{crit:true}); // weapon tiers: wider swing, sharper steel
     }
   }else{
     // WIZARD: spells cost mana; at 0 mana only a weak zap
@@ -599,8 +609,8 @@ function playerAttack(p,c){
       p.mana-=c.manaCost;
       p.atkT=c.rate; p.atkFx=0.13; SND.shot();
       G.projs.push({x:p.x+Math.cos(p.ang)*16,y:p.y+Math.sin(p.ang)*16,
-        vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul*curMul*p.mods.dmg,kind:'magic',life:1,from:'p'});
-      for(let i=0;i<(p.mods.proj|0);i++){ // ARROWSTORM card: extra bolts, fanned
+        vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul*curMul*p.mods.dmg*(1+0.30*(p.wTier-1)),kind:'magic',life:1,from:'p'});
+      for(let i=0;i<(p.mods.proj|0)+(p.wTier>=3?1:0);i++){ // ARROWSTORM card + FLAME-tier weapon: extra bolts, fanned
         const off=((i%2)?-1:1)*0.16*(1+(i>>1));
         G.projs.push({x:p.x,y:p.y,vx:Math.cos(p.ang+off)*460,vy:Math.sin(p.ang+off)*460,
           dmg:c.dmg*strMul*curMul*p.mods.dmg*0.6,kind:'magic',life:1,from:'p'});
@@ -855,6 +865,15 @@ function update(dt){
         it.sub==='gold'?SND.life():SND.potion(); take(); break;
       case 'grail':
         G.state='cards'; G.cardKind='boon'; G.cardChoices=pickCards(p); p.gold+=500; SND.grail(); take(); break;
+      case 'weapon':
+        if(p.wTier<3){
+          p.wTier++; SND.life();
+          const ns=WEAPON_TIERS[p.cls];
+          floater(ns[p.wTier-2]+' \u2192 '+ns[p.wTier-1]+'!',it.x,it.y-14,'#ffd83a');
+        }else{
+          p.gold+=80; SND.gold(); floater('+80 GOLD (BLADE MASTERED)',it.x,it.y-14,'#ffd85a');
+        }
+        take(); break;
     }
   }
 }
@@ -939,6 +958,15 @@ function drawItem(it){
       ctx.fillStyle='#cfe8ff';ctx.fillRect(x-2,y-7,4,5);
       ctx.fillStyle='#8a5a2a';ctx.fillRect(x-3,y-9,6,2);
       ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(x-3,y-1,2,7);break;}
+    case 'weapon':{ // glowing blade
+      const gl=0.5+0.3*Math.sin(gt*4+it.v);
+      ctx.strokeStyle=`rgba(200,210,235,${0.8+0.2*gl})`;ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(x-5,y+7);ctx.lineTo(x+5,y-7);ctx.stroke();
+      ctx.strokeStyle='#8a6a3a';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(x-7,y+3);ctx.lineTo(x-2,y+8);ctx.stroke();
+      ctx.fillStyle=`rgba(255,230,140,${0.3+0.2*gl})`;
+      ctx.beginPath();ctx.arc(x+5,y-7,3,0,7);ctx.fill();
+      break;}
     case 'grail':{
       const pulse=1+Math.sin(Date.now()/200)*0.15;
       ctx.fillStyle='rgba(255,220,90,.18)';
