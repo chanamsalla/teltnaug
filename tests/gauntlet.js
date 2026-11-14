@@ -5,7 +5,10 @@
 const cvs=document.getElementById('c'), ctx=cvs.getContext('2d');
 const T=32, MW=64, MH=44, HW=48, VW=cvs.width, VH=cvs.height-HW;
 const W_T=1, F=0, DOOR=2, LDOOR=3, LAVA=4, CRMB=5, HOLE=6;
-const rand=Math.random;
+let _rng=Math.random;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function setSeed(s){_rng=(s>>>0)?mulberry32(s>>>0):Math.random;} // 0 restores true randomness
+const rand=()=>_rng();
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist=(x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rand()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -120,6 +123,26 @@ function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_
 function optsLoad(){let s=null;try{s=localStorage.getItem(OPTS_KEY);}catch(e){}if(s===null)s=_optsMem;if(s)try{Object.assign(OPTS,JSON.parse(s));}catch(e){}}
 optsLoad();
 const assistCount=()=>(OPTS.drain?1:0)+(OPTS.gentle?1:0)+(OPTS.noboss?1:0);
+/* daily challenge (Task 24): date-seeded run, private leaderboard, streak */
+const DKEY='gauntlet_daily_v1';
+const _d2=n=>String(n).padStart(2,'0');
+const dayStr=d=>d.getFullYear()+'-'+_d2(d.getMonth()+1)+'-'+_d2(d.getDate());
+const dailySeed=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
+function dailyLoad(){ // today's board; rows reset when the date rolls, streak persists
+  let o=null; try{o=JSON.parse(metaGet(DKEY)||'null');}catch(e){}
+  if(!o||typeof o!=='object'||!Array.isArray(o.rows))o={d:'',rows:[],streak:0,last:''};
+  if(o.d!==dayStr(new Date())){o.d=dayStr(new Date());o.rows=[];}
+  return o;
+}
+function dailyAdd(name,gold,level,cls,win,assist,c2){
+  const o=dailyLoad(), today=dayStr(new Date());
+  const y=new Date(); y.setDate(y.getDate()-1);
+  o.streak=o.last===today?(o.streak||1):o.last===dayStr(y)?(o.streak||0)+1:1; o.last=today;
+  const e={n:name.slice(0,3),s:gold,l:level,c:cls}; if(win)e.w=1; if(assist)e.a=1; if(c2!==undefined)e.c2=c2;
+  o.rows.push(e); o.rows.sort((a,b)=>b.s-a.s); o.rows=o.rows.slice(0,8);
+  metaSet(DKEY,JSON.stringify(o));
+  return {rank:o.rows.indexOf(e),streak:o.streak};
+}
 const keyHit=(k,bind)=>k.length===1?(bind.length===1&&k.toLowerCase()===bind.toLowerCase()):k===bind;
 const keySlot=bind=>bind.length===1?bind.toLowerCase():bind;
 function hsAdd(name,gold,level,cls,win,assist,c2){
@@ -167,6 +190,7 @@ function applyStartUnlocks(){
 }
 function startRun(cls){
   const armed=G.pendingP2; // co-op arming survives the start; cleared once consumed or on fresh solo start
+  setSeed(G.dailyMode?dailySeed():0); // daily challenge: same maze for everyone today (Task 24)
   G.player2=null; G.pendingP2=false; G.p2pick=false;
   G.player=newPlayer(cls); G.hitStop=0; buildLevel(1,false); applyStartUnlocks(); // after buildLevel: it re-creates the player
   G.pendingP2=!!armed; // if armed at the title, P2 can still join with ENTER
@@ -308,6 +332,7 @@ function buildLevel(level, keepPlayer){
     traps:[], crumbs:{}, vaultRoom:null, trapRoom:null, teleRooms:null, secret:null,
     player: keepPlayer? G.player : newPlayer(G.player? G.player.cls : 0),
     player2: G&&G.player2||null,
+    dailyMode: G&&G.dailyMode||false, // daily challenge flag survives every level rebuild
   };
   G=ng;
   G.players=[G.player]; if(G.player2)G.players.push(G.player2); // co-op roster (Task 23)
@@ -740,7 +765,7 @@ function damageEnemy(e,dmg,mul,opts){
     }
     if(e.final){
       const bonus=Math.max(3,Math.floor(G.player.gold/500)*3); // souls x3 victory bonus
-      SOULS+=bonus; soulsSave();
+      if(!G.dailyMode){SOULS+=bonus; soulsSave();} // daily wins don't feed the meta
       G.winSouls=bonus;
       shake=18; SND.winFanfare();
       floater('SABBRA-MAN FALLS!',e.x,e.y-60,'#ffd85a');
@@ -811,10 +836,10 @@ function killPlayer(pk){
   if(p.lives<0){
     p.dead=true; // body stays where it fell — a teammate can revive it (Task 23)
     if(!G.players.filter(q=>!q.dead).length){ // whole team down: the run ends
-      bankSouls(); // souls = floor(gold/500) banked per run (Task 14)
+      if(!G.dailyMode)bankSouls(); // daily challenge runs feed the daily board, not the meta (Task 24)
       // made the board? capture the score now (gold is the score) and prompt for initials
-      if(hsQualifies(G.player.gold)){
-        G.pending={score:G.player.gold, level:G.level, cls:G.player.cls, cls2:G.player2?G.player2.cls:undefined, coop:!!G.player2};
+      if(G.dailyMode||hsQualifies(G.player.gold)){
+        G.pending={score:G.player.gold, level:G.level, cls:G.player.cls, cls2:G.player2?G.player2.cls:undefined, coop:!!G.player2, daily:!!G.dailyMode};
         G.entry={chars:[2,2,2], pos:2};   // start at "CCC", cursor on last slot
         G.state='entry';
       }else{
@@ -1587,9 +1612,10 @@ function drawHUD(){
     ctx.fillRect(bx+2,54,(bw-4)*pq,10);
     ctx.strokeStyle='#6a5a3a';ctx.strokeRect(bx+.5,52.5,bw,14);
     ctx.fillStyle=cq.col;ctx.font='bold 11px monospace';
-    ctx.fillText('P2 '+cq.name+(q.dead?' DOWN':' \\u2665'+Math.max(0,q.lives)),bx,50);
+    ctx.fillText('P2 '+cq.name+(q.dead?' DOWN':' \u2665'+Math.max(0,q.lives)),bx,50);
     ctx.font='18px monospace';
   }
+  if(G.dailyMode){ctx.fillStyle='#7ae8a8';ctx.font='bold 12px monospace';ctx.fillText('DAILY '+dailySeed(),bx,78);ctx.font='18px monospace';}
 }
 function drawOverlayMsg(txt,sub,col){
   ctx.textAlign='center';
@@ -1727,14 +1753,18 @@ function drawOpts(){
   ctx.textAlign='left';
 }
 function drawScores(){
+  const daily=G.boardMode==='daily', o=daily?dailyLoad():null;
+  const rows=daily?o.rows:HS;
   ctx.textAlign='center';
   ctx.fillStyle='#e83a3a';ctx.font='bold 46px monospace';
-  ctx.fillText('HIGH SCORES',VW/2+4,114+4);
-  ctx.fillStyle='#ffd85a';ctx.fillText('HIGH SCORES',VW/2,114);
+  const head=daily?'DAILY — '+o.d:'HIGH SCORES';
+  ctx.fillText(head,VW/2+4,114+4);
+  ctx.fillStyle=daily?'#7ae8a8':'#ffd85a';ctx.fillText(head,VW/2,114);
+  if(daily){ctx.font='bold 14px monospace';ctx.fillStyle='#7ae8a8';ctx.fillText('STREAK: '+o.streak+(o.streak===1?' DAY':' DAYS')+'   seed '+dailySeed(),VW/2,142);}
   ctx.font='bold 18px monospace';
   const y0=170;
-  if(!HS.length){ctx.fillStyle='#a89878';ctx.fillText('— none yet —',VW/2,y0);}
-  HS.forEach((e,i)=>{
+  if(!rows.length){ctx.fillStyle='#a89878';ctx.fillText('— none yet —',VW/2,y0);}
+  rows.forEach((e,i)=>{
     const hot=G.lastRank===i;
     ctx.fillStyle=hot?'#ffe88a':'#c8b888';
     const c=CLASSES[e.c]||CLASSES[0];
@@ -1743,7 +1773,7 @@ function drawScores(){
     if(hot){ctx.fillStyle='#ffd85a';ctx.fillText('◄ NEW',VW/2+230,y0+i*34);}
   });
   ctx.fillStyle='#a89878';ctx.font='15px monospace';
-  ctx.fillText('ENTER or H — back to title',VW/2,y0+HS.length*34+44);
+  ctx.fillText('ENTER or H — back to title',VW/2,y0+rows.length*34+44);
   ctx.textAlign='left';
 }
 function drawEntry(){
@@ -1796,6 +1826,11 @@ function drawTitle(){
   ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options',VW/2,570);
   ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
   ctx.fillText(G.pendingP2?'CO-OP ARMED — START, P2 JOINS WITH ENTER':'PRESS 1-5 TO ENTER THE MAZE',VW/2,590);
+  {const o=dailyLoad();
+   ctx.font='bold 13px monospace';
+   ctx.fillStyle=G.dailyMode?'#7ae8a8':'#8a7a5a';
+   ctx.fillText(G.dailyMode?('DAILY CHALLENGE ON — seed '+dailySeed()+' · no souls banked'):'[D] daily challenge — same maze for everyone today',VW/2,614);
+   if(o.rows.length){ctx.fillStyle='#a89878';ctx.font='12px monospace';ctx.fillText('best today: '+o.rows[0].s+' gold    streak: '+o.streak+(o.streak===1?' day':' days'),VW/2,632);}}
   ctx.textAlign='left';
 }
 
@@ -1872,6 +1907,7 @@ function onKeyDown(e){
     else if(k==='m'||k==='M') G.state='merchant';
     else if(k==='o'||k==='O'){G.state='opts';G.optSel=0;G.optCap=false;SND.key();}
     else if(k==='c'||k==='C'){G.pendingP2=!G.pendingP2;SND.key();} // co-op: arm mid-run join, then P2 presses ENTER
+    else if(k==='d'||k==='D'){G.dailyMode=!G.dailyMode;SND.key();} // daily challenge: seed = today's date, no souls
   }else if(G.state==='opts'){
     if(G.optCap){ // waiting for a new binding
       if(k==='Escape')SND.locked();
@@ -1906,8 +1942,15 @@ function onKeyDown(e){
       const name=en.chars.map(c=>LET[c]).join('');
       const mul=assistCount()?Math.pow(0.6,assistCount()):1;
       const scr=Math.max(1,Math.round(G.pending.score*mul)), afl=assistCount()>0;
-      G.lastRank=hsAdd(name,scr,G.pending.level,G.pending.cls,!!G.pending.win,afl,G.pending.cls2);
-      if(G.pending.coop)hsAdd(name,scr,G.pending.level,G.pending.cls2,!!G.pending.win,afl,G.pending.cls); // partner gets their own row, same team score
+      if(G.pending.daily){ // daily challenge: private date board instead of the global hiscores
+        const r=dailyAdd(name,scr,G.pending.level,G.pending.cls,!!G.pending.win,afl,G.pending.cls2);
+        G.lastRank=r.rank; G.boardMode='daily';
+        if(G.pending.coop)dailyAdd(name,scr,G.pending.level,G.pending.cls2,!!G.pending.win,afl,G.pending.cls);
+      }else{
+        G.boardMode='global';
+        G.lastRank=hsAdd(name,scr,G.pending.level,G.pending.cls,!!G.pending.win,afl,G.pending.cls2);
+        if(G.pending.coop)hsAdd(name,scr,G.pending.level,G.pending.cls2,!!G.pending.win,afl,G.pending.cls); // partner gets their own row, same team score
+      }
       SND.grail();
       G.state='scores';
     }
@@ -1978,6 +2021,8 @@ hsLoad();
 requestAnimationFrame(frame);
 globalThis.__dbg=()=>G;
 globalThis.__cam=cam;
+globalThis.__setSeed=s=>setSeed(s);
+globalThis.__daily=()=>dailyLoad();
 globalThis.__snd=SND;
 globalThis.__music=music;
 globalThis.__muted=()=>MUTED;
