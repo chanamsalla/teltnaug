@@ -32,6 +32,7 @@ run juice    juiceprobe.js    ALL_JUICE_TESTS_PASS
 run fly      probfly.js       ALL_FLY_TESTS_PASS
 run cloak    probcloak.js     ALL_CLOAK_TESTS_PASS
 run powers   testpowers.js    ALL_POWERS_TESTS_PASS
+run knight   knightprobe.js   ALL_KNIGHT_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
 exit $overall

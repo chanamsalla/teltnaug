@@ -309,6 +309,7 @@ const ETYPES={
   skeleton:{hp:30,spd:95, r:11,dmg:9, shoot:false},
   ghost:   {hp:26,spd:66, r:11,dmg:8, shoot:true, orb:true},
   dragon:  {hp:78,spd:128,r:14,dmg:15,shoot:true},
+  knight:  {hp:55,spd:85, r:12,dmg:12,shoot:false,shield:true},
 };
 function spawnEnemy(){
   const L=G.level;
@@ -316,6 +317,7 @@ function spawnEnemy(){
   const roll=rand();
   let type='skeleton';
   if(L>=3&&roll<0.16)type='dragon';
+  else if(L>=2&&roll>0.86)type='knight';
   else if(L>=2&&roll<0.52)type='ghost';
   const b=ETYPES[type];
   for(let tries=0;tries<25;tries++){
@@ -327,12 +329,22 @@ function spawnEnemy(){
     const x=tx*T+16, y=ty*T+16;
     if(dist(x,y,G.player.x,G.player.y)<330) continue;
     G.enemies.push({type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:b.shoot,orb:!!b.orb,
+      shield:!!b.shield,guard:b.shield?3:0,face:Math.atan2(G.player.y-y,G.player.x-x),
       hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}});
     return;
   }
 }
 function damageEnemy(e,dmg,mul,opts){
   opts=opts||{};
+  if(e.shield&&e.guard>0&&!opts.quiet){
+    let fa=Math.atan2(G.player.y-e.y,G.player.x-e.x)-e.face;
+    while(fa>Math.PI)fa-=Math.PI*2; while(fa<-Math.PI)fa+=Math.PI*2;
+    if(Math.abs(fa)<1.22){ // shielded front: chip damage only
+      dmg*=0.2; e.guard--;
+      floater('CLANG!',e.x,e.y-22,'#c8d8ff');
+      if(e.guard<=0){e.stunT=3;floater('GUARD BROKEN!',e.x,e.y-34,'#ffe870');}
+    }
+  }
   if(opts.crit===true){
     const pl=G.player; pl.critCount=(pl.critCount||0)+1;
     const every=Math.max(5,8-(pl.mods.lucky|0));
@@ -583,8 +595,9 @@ function update(dt){
     const dx=p.x-e.x, dy=p.y-e.y, d=Math.hypot(dx,dy)||1;
     e.ang=Math.atan2(dy,dx);
     const cloaked=p.cloakT>0;
-    let vx,vy;
-    if(cloaked){
+    let vx=0,vy=0;
+    if(e.stunT>0){ e.stunT-=dt; if(e.stunT<=0&&e.shield)e.guard=3; }
+    else if(cloaked){
       e.wt-=dt; if(e.wt<=0){e.wx=rand()*6.28;e.wt=1+rand()*2;}
       vx=Math.cos(e.wx)*e.spd*0.4; vy=Math.sin(e.wx)*e.spd*0.4;
     }
@@ -594,6 +607,7 @@ function update(dt){
       e.wt-=dt; if(e.wt<=0){e.wx=rand()*6.28;e.wt=1+rand()*2;}
       vx=Math.cos(e.wx)*e.spd*0.5; vy=Math.sin(e.wx)*e.spd*0.5;
     }
+    if(e.shield&&(vx||vy))e.face=Math.atan2(vy,vx); // knight's shield tracks where he walks
     if(e.type!=='ghost'){
       const nx=e.x+vx*dt;
       if(!hitWall(nx,e.y,e.r))e.x=nx;
@@ -604,12 +618,12 @@ function update(dt){
     const ekx=e.kbx*dt, eky=e.kby*dt; // knockback, collision-checked (ghosts ignore walls anyway)
     if(e.type==='ghost'||!hitWall(e.x+ekx,e.y,e.r))e.x+=ekx;
     if(e.type==='ghost'||!hitWall(e.x,e.y+eky,e.r))e.y+=eky;
-    if(e.shoot&&e.sc<=0&&d<430&&!cloaked){
+    if(e.shoot&&e.sc<=0&&d<430&&!cloaked&&!(e.stunT>0)){
       e.sc=e.type==='dragon'?1.7:2.2; SND.shot();
       G.projs.push({x:e.x,y:e.y,vx:dx/d*(e.type==='dragon'?220:150),vy:dy/d*(e.type==='dragon'?220:150),
         dmg:e.type==='dragon'?14:8,kind:e.orb?'orb':'fire',life:3,from:'e'});
     }
-    if(d<p.r+e.r){
+    if(d<p.r+e.r&&!(e.stunT>0)){
       damagePlayer(e.dmg,e.x,e.y);
       if(e.type==='dragon')applyStatus(p,'burn',3);
       if(e.type==='ghost')applyStatus(p,'chill',2);
@@ -779,6 +793,12 @@ function drawEnemy(e){
     ctx.fillStyle=flash?'#fff':'#d86830';
     ctx.beginPath();ctx.arc(hx,hy,6,0,7);ctx.fill();
     ctx.fillStyle='#ffdf60';ctx.fillRect(hx-1,hy-3,2,2);
+  }else if(e.type==='knight'){
+    ctx.fillStyle=flash?'#fff':'#5a5a6e';
+    ctx.beginPath();ctx.ellipse(x,y+2,10,11,0,0,7);ctx.fill();
+    ctx.fillStyle=flash?'#fff':'#8a8aa0';
+    ctx.beginPath();ctx.arc(x,y-9,6,0,7);ctx.fill();
+    ctx.fillStyle='#20202c';ctx.fillRect(x-4,y-10.5,8,3);
   }else{ // skeleton
     ctx.strokeStyle=flash?'#fff':'#dcd4c0';ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(x,y-8,5,0,7);ctx.stroke();
@@ -787,6 +807,18 @@ function drawEnemy(e){
     ctx.moveTo(x-4,y+14);ctx.lineTo(x,y+6);ctx.lineTo(x+4,y+14);ctx.stroke();
     ctx.strokeStyle='#9a907a';ctx.beginPath();ctx.moveTo(x+6,y+1);ctx.lineTo(x+12,y-5);ctx.stroke();
     ctx.strokeStyle='#fff';
+  }
+  if(e.shield){
+    if(e.guard>0){
+      ctx.strokeStyle=['#6a6a80','#9a9ab0','#c8c8d8'][e.guard-1];
+      ctx.lineWidth=3.5;
+      ctx.beginPath();ctx.arc(x,y,17,e.face-1.1,e.face+1.1);ctx.stroke();
+      ctx.lineWidth=1;
+    }else if(e.stunT>0){
+      ctx.fillStyle='#ffe870';
+      const t=Date.now()/150;
+      for(let i=0;i<3;i++){const a=t+i*2.09;ctx.beginPath();ctx.arc(x+Math.cos(a)*12,y-16+Math.sin(a)*4,2,0,7);ctx.fill();}
+    }
   }
 }
 function drawPlayer(){
