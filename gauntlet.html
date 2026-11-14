@@ -959,7 +959,7 @@ function drawItem(it){
       ctx.fillStyle='#8a5a2a';ctx.fillRect(x-3,y-9,6,2);
       ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(x-3,y-1,2,7);break;}
     case 'weapon':{ // glowing blade
-      const gl=0.5+0.3*Math.sin(gt*4+it.v);
+      const gl=0.5+0.3*Math.sin(Date.now()/250+it.v);
       ctx.strokeStyle=`rgba(200,210,235,${0.8+0.2*gl})`;ctx.lineWidth=2.5;
       ctx.beginPath();ctx.moveTo(x-5,y+7);ctx.lineTo(x+5,y-7);ctx.stroke();
       ctx.strokeStyle='#8a6a3a';ctx.lineWidth=3;
