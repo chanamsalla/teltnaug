@@ -29,6 +29,7 @@ run statusef statuseffects.js ALL_STATUSEFFECTS_TESTS_PASS
 run mods     modsprobe.js     ALL_MODS_TESTS_PASS
 run combo    probcombo.js     ALL_COMBO_TESTS_PASS
 run juice    juiceprobe.js    ALL_JUICE_TESTS_PASS
+run fly      probfly.js       ALL_FLY_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
 exit $overall

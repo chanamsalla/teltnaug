@@ -99,7 +99,7 @@ function newPlayer(clsIdx){
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
           mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
           mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0},
-          combo:0, comboT:0};
+          combo:0, comboT:0, flyT:0};
 }
 
 /* ---------------- dungeon generation ---------------- */
@@ -217,7 +217,7 @@ function placePlayerAtStart(){
   const p=G.player, r=G.start;
   p.x=(r.x+r.w/2)*T; p.y=(r.y+r.h/2)*T;
   p.invuln=2; p.dirx=0; p.diry=1; p.ang=Math.PI/2;
-  p.dashCd=0; p.dashT=0; p.frenzyT=0; p.status={}; p.combo=0; p.comboT=0;
+  p.dashCd=0; p.dashT=0; p.frenzyT=0; p.status={}; p.combo=0; p.comboT=0; p.flyT=0;
 }
 
 /* ---------------- items ---------------- */
@@ -253,6 +253,7 @@ function revealRoom(room){
       addItem(room,'potion',{sub:subs[rand()*subs.length|0]});
     }
   }
+  if(rand()<0.07) addItem(room,'wings');
 }
 function floater(txt,x,y,col){ G.floaters.push({txt,x,y,life:1.3,col:col||'#ffe28a'}); }
 const FLAVOR={
@@ -338,9 +339,10 @@ function damageEnemy(e,dmg,mul,opts){
   e.kbx+=Math.cos(a)*230*(mul||1); e.kby+=Math.sin(a)*230*(mul||1);
   if(e.hp<=0){
     SND.kill();
-    G.hitStop=Math.max(G.hitStop||0,0.045);
+    G.hitStop=Math.max(G.hitStop||0,0.033);
     for(let i=0;i<10;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*180,vy:(rand()-0.5)*180,life:.5,col:e.type==='ghost'?'#9ac8ff':'#e8e0c8',size:3});
     if(rand()<0.32)G.items.push({x:e.x,y:e.y,type:'gold',v:3+(rand()*17|0)});
+    else if(rand()<0.04)G.items.push({x:e.x,y:e.y,type:'wings'});
     G.player.gold+=Math.max(1,Math.round(comboMul(G.player))); // kills themselves are worth a coin
     G.player.combo++; G.player.comboT=3;
     if(G.player.combo>=2){floater('x'+G.player.combo+'!',e.x,e.y-30,'#ffae42'); SND.tick(G.player.combo);}
@@ -412,7 +414,7 @@ function killPlayer(){
     return;
   }
   G.enemies=[]; G.projs=[];
-  p.hp=p.maxhp;
+  p.hp=p.maxhp; G.hitStop=0;
   placePlayerAtStart();
   floater(p.lives+' LIVES LEFT',p.x,p.y-30,'#ff8a8a');
 }
@@ -471,6 +473,7 @@ function update(dt){
   if(p.dashCd>0)p.dashCd-=dt; if(p.dashT>0)p.dashT-=dt;
   if(p.frenzyT>0)p.frenzyT-=dt;
   if(p.comboT>0){p.comboT-=dt; if(p.comboT<=0){p.comboT=0;p.combo=0;}}
+  if(p.flyT>0)p.flyT-=dt;
   if(p.strT>0)p.strT-=dt; if(p.spdT>0)p.spdT-=dt;
   // WIZARD mana regen
   if(c.mana&&p.mana<p.maxMana)p.mana=Math.min(p.maxMana,p.mana+12*p.mods.manaRegen*dt);
@@ -501,20 +504,26 @@ function update(dt){
     let sp=c.spd*p.mods.spd*statusMul(p,'spdMul');
     if(p.spdT>0)sp*=1.35;
     if(p.frenzyT>0)sp*=1.25; // VALKYRIE berserker quicken
-    const nx=p.x+mx*sp*dt;
-    if(!hitWall(nx,p.y,p.r))p.x=nx; else if(mx)bumpDoor(p,mx>0?1:-1,0);
-    const ny=p.y+my*sp*dt;
-    if(!hitWall(p.x,ny,p.r))p.y=ny; else if(my)bumpDoor(p,0,my>0?1:-1);
-    p.x=clamp(p.x,T,MW*T-T); p.y=clamp(p.y,T,MH*T-T);
+    if(p.flyT>0){
+      p.x=clamp(p.x+mx*sp*dt,T+2,MW*T-T-2);
+      p.y=clamp(p.y+my*sp*dt,T+2,MH*T-T-2);
+    }else{
+      const nx=p.x+mx*sp*dt;
+      if(!hitWall(nx,p.y,p.r))p.x=nx; else if(mx)bumpDoor(p,mx>0?1:-1,0);
+      const ny=p.y+my*sp*dt;
+      if(!hitWall(p.x,ny,p.r))p.y=ny; else if(my)bumpDoor(p,0,my>0?1:-1);
+      p.x=clamp(p.x,T,MW*T-T); p.y=clamp(p.y,T,MH*T-T);
+    }
   }
-  // de-embed safety: if the hero ever ends up inside geometry, snap to the nearest free spot
-  if(hitWall(p.x,p.y,p.r)){
-    let out=null;
-    scan: for(let d=4;d<=44&&!out;d+=4)
-      for(let ang=0;ang<Math.PI*2-0.0001;ang+=Math.PI/12){
-        const nx=p.x+Math.cos(ang)*d, ny=p.y+Math.sin(ang)*d;
-        if(nx>T&&ny>T&&nx<MW*T-T&&ny<MH*T-T&&!hitWall(nx,ny,p.r)){out=[nx,ny];break scan;}
-      }
+  // de-embed safety: if the hero ever ends up inside geometry (e.g. flight expired), snap to the nearest free spot
+  if(p.flyT<=0&&hitWall(p.x,p.y,p.r)){
+    let out=null,best=1e18;
+    for(let ty=1;ty<MH-1;ty++)for(let tx=1;tx<MW-1;tx++){
+      if(G.map[ty*MW+tx]!==F)continue;
+      const nx=tx*T+16, ny=ty*T+16;
+      const d=(nx-p.x)*(nx-p.x)+(ny-p.y)*(ny-p.y);
+      if(d<best&&!hitWall(nx,ny,p.r)){best=d;out=[nx,ny];}
+    }
     if(out){p.x=out[0];p.y=out[1];}
   }
   if(keys[' ']&&p.atkT<=0)playerAttack(p,c);
@@ -595,6 +604,7 @@ function update(dt){
       case 'gold': {const gg=Math.max(1,Math.round(it.v*comboMul(p))); p.gold+=gg; SND.gold(); floater('+'+gg+' '+(rand()<0.4?pick(FLAVOR.gold):'GOLD')+(p.combo>=2?' x'+p.combo:''),it.x,it.y-14,'#ffd85a'); take(); break;}
       case 'food': p.hp=Math.min(p.maxhp,p.hp+15); SND.food(); floater(pick(FLAVOR.food),it.x,it.y-14,'#ffb07a'); take(); break;
       case 'key':  p.keys++; SND.key(); floater(pick(FLAVOR.key),it.x,it.y-14,'#ffe88a'); take(); break;
+      case 'wings': p.flyT=8; SND.potion(); floater('WINGS OF FLIGHT!',it.x,it.y-14,'#cfe8ff'); take(); break;
       case 'potion':
         if(it.sub==='red'){p.hp=Math.min(p.maxhp,p.hp+40);floater('+'+pick(FLAVOR.red),it.x,it.y-14,'#ff7a7a');}
         else if(it.sub==='orange'){p.strT=15;floater(pick(FLAVOR.orange),it.x,it.y-14,'#ffa040');}
@@ -661,6 +671,11 @@ function drawItem(it){
       ctx.strokeStyle='#ffd83a';ctx.lineWidth=3;
       ctx.beginPath();ctx.arc(x-4,y-3,4,0,7);ctx.moveTo(x-1,y);ctx.lineTo(x+7,y+6);ctx.moveTo(x+4,y+7);ctx.lineTo(x+7,y+3);ctx.stroke();
       ctx.strokeStyle='#fff';break;
+    case 'wings':{
+      ctx.fillStyle='rgba(240,248,255,.9)';
+      ctx.beginPath();ctx.moveTo(x-2,y);ctx.lineTo(x-12,y-8);ctx.lineTo(x-5,y+4);ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.moveTo(x+2,y);ctx.lineTo(x+12,y-8);ctx.lineTo(x+5,y+4);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#ffe88a';ctx.beginPath();ctx.arc(x,y+1,2.5,0,7);ctx.fill();break;}
     case 'potion':{
       const col={red:'#e83a3a',orange:'#ff9a3a',blue:'#3a8ae8',gold:'#ffd83a',amber:'#ffb84a'}[it.sub]||'#fff';
       ctx.fillStyle=col;ctx.fillRect(x-4,y-2,8,10);
@@ -713,6 +728,13 @@ function drawPlayer(){
   const p=G.player, c=CLASSES[p.cls];
   if(p.invuln>0&&Math.floor(Date.now()/90)%2)return;
   const x=px(p.x), y=py(p.y);
+  if(p.flyT>0){
+    const f=Math.sin(Date.now()/90)*4;
+    ctx.fillStyle='rgba(240,248,255,.85)';
+    ctx.beginPath();ctx.moveTo(x-4,y-2);ctx.lineTo(x-17,y-11-f);ctx.lineTo(x-8,y+4);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(x+4,y-2);ctx.lineTo(x+17,y-11-f);ctx.lineTo(x+8,y+4);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(160,200,255,.25)';ctx.beginPath();ctx.ellipse(x,y+12,10,3,0,0,7);ctx.fill();
+  }
   // weapon (class-specific)
   if(p.cls===3){ // wizard staff with glowing gem
     ctx.strokeStyle='#8a6a3a';ctx.lineWidth=3;
@@ -779,6 +801,7 @@ function drawHUD(){
   ctx.font='12px monospace';
   if(p.strT>0){ctx.fillStyle='#ffa040';ctx.fillText('STR '+Math.ceil(p.strT),700,16);}
   if(p.spdT>0){ctx.fillStyle='#7ac8ff';ctx.fillText('SPD '+Math.ceil(p.spdT),700,32);}
+  if(p.flyT>0){ctx.fillStyle='#cfe8ff';ctx.fillText('FLY '+Math.ceil(p.flyT),700,48);}
   // health bar center-right
   const bw=180,bx=VW-220;
   ctx.fillStyle='#201010';ctx.fillRect(bx,14,bw,20);
@@ -919,7 +942,7 @@ window.addEventListener('keydown',e=>{
 
   if(G.state==='title'){
     const n=parseInt(k);
-    if(n>=1&&n<=4){ G.player=newPlayer(n-1); buildLevel(1,false); }
+    if(n>=1&&n<=4){ G.player=newPlayer(n-1); G.hitStop=0; buildLevel(1,false); }
     else if(k==='h'||k==='H'||k==='Enter') G.state='scores';
   }else if(G.state==='entry'){
     const en=G.entry;

@@ -15,15 +15,19 @@ const results=[];
 const ok=(name,cond,detail)=>{results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));};
 
 function dieWith(gold){
-  // fresh run, set gold, kill the player once per life (respawn clears enemies, so re-spawn the killer each life)
+  // fresh run, set gold, keep dying until state says so (robust vs any missed contact frame)
   globalThis.__dbg().state='title';
   key('1'); step(3);
   const g=globalThis.__dbg();
   g.player.gold=gold;
-  for(let i=0;i<4;i++){
-    g.enemies.push({type:'skeleton',x:g.player.x,y:g.player.y,r:11,spd:0,dmg:999,hp:9999,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0});
+  g.items=[]; g.spawnT=9e9;   // no random pickups and no spawns
+  let diag='';
+  for(let i=0;i<10&&g.state==='play';i++){
+    g.enemies.push({type:'skeleton',x:g.player.x,y:g.player.y,r:11,spd:0,dmg:999,hp:9999,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0,status:{}});
     g.player.invuln=0; step(2);   // 999 dmg kill
+    diag+=`|i${i}:st=${g.state},lv=${g.player.lives}`;
   }
+  if(g.state!=='entry'&&g.state!=='over') g.__dieDiag=diag;
   return globalThis.__dbg();
 }
 
@@ -35,8 +39,8 @@ function dieWith(gold){
 // ---- 2. qualifying death -> initials entry
 {
   const g=dieWith(3000);
-  ok('qualifying death -> entry state', g.state==='entry', 'state='+g.state);
-  ok('entry starts at CCC pos2', JSON.stringify(g.entry.chars)==='[2,2,2]'&&g.entry.pos===2);
+  ok('qualifying death -> entry state', g.state==='entry', 'state='+g.state+(g.__dieDiag?' diag:'+g.__dieDiag:''));
+  ok('entry starts at CCC pos2', !!g.entry&&JSON.stringify(g.entry.chars)==='[2,2,2]'&&g.entry.pos===2, g.entry?JSON.stringify(g.entry):'entry undefined, state='+g.state+(g.__dieDiag?' diag:'+g.__dieDiag:''));
   ok('pending score captured', g.pending.score===3000&&g.pending.cls===0);
 }
 // ---- 3. navigate initials, confirm; board updates + persists sorted

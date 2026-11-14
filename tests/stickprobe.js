@@ -88,13 +88,15 @@ function wallTrapEast(g){
   const spot=wallTrapEast(g);
   if(spot){ g.player.x=spot.x*32+16; g.player.y=spot.y*32+16; }
   g.player.hp=1e6; g.player.maxhp=1e6;
+  g.items=[]; g.spawnT=9e9;
   const DIRS=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
   let held=null, embeddedFrames=0;
   for(let f=0;f<240;f++){
+    g.items=[]; // wings pickups would let the hero legally fly into walls — keep fuzz about collision
     putEnemy(g, g.player.x+(Math.random()*30-15), g.player.y+(Math.random()*30-15), 5); // constant contact
     if(f%7===0){ if(held)up(held); held=DIRS[Math.random()*4|0]; key(held); }
     step(1);
-    if(embedded(g,g.player.x,g.player.y,g.player.r)) embeddedFrames++;
+    if(embedded(g,g.player.x,g.player.y,g.player.r)&&g.player.flyT<=0) embeddedFrames++;
     g.player.invuln=0;  // force damage to land every frame
   }
   if(held)up(held);
