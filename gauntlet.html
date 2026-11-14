@@ -82,8 +82,8 @@ function hsQualifies(gold){
   if(gold<=0)return false;
   return HS.length<HS_MAX || gold>HS[HS.length-1].s;
 }
-function hsAdd(name,gold,level,cls){
-  const e={n:name.slice(0,3),s:gold,l:level,c:cls};
+function hsAdd(name,gold,level,cls,win){
+  const e={n:name.slice(0,3),s:gold,l:level,c:cls}; if(win)e.w=1;
   HS.push(e); hsSort(); hsSetRaw(JSON.stringify(HS));
   return HS.indexOf(e);
 }
@@ -268,7 +268,8 @@ function buildLevel(level, keepPlayer){
   G=ng;
   placePlayerAtStart();
   revealRoom(start);
-  if(level%3===0) spawnBoss();
+  if(level%3===0&&level!==9) spawnBoss();
+  if(level===9) spawnSabbra();
   const unrev=G.rooms.filter(r=>!r.revealed); // exactly one weapon upgrade per level, in an unrevealed room
   if(unrev.length)G.weaponRoom=unrev[rand()*unrev.length|0];
   else addItem(G.rooms[rand()*G.rooms.length|0],'weapon');
@@ -344,7 +345,7 @@ function revealRoom(room){
   if(room.revealed) return;
   room.revealed=true;
   if(room===G.grailRoom){
-    addItem(room,'grail');
+    if(G.level!==9) addItem(room,'grail'); // level 9: the boss IS the prize
     addItem(room,'gold',{v:25+(rand()*30|0)});
     addItem(room,'potion',{sub:'red'});
     return;
@@ -516,12 +517,20 @@ const ETYPES={
   spider:  {hp:12,spd:135,r:7, dmg:5, shoot:false,poison:true},
   imp:     {hp:20,spd:110,r:10,dmg:8, shoot:false,expl:true},
   gargoyle:{hp:44,spd:95, r:11,dmg:10,shoot:true,orb:true},
+  sabbra:  {hp:600,spd:78, r:20,dmg:18,shoot:false},
 };
-function spawnAt(type,x,y){ // spawn a typed enemy at exact world coords (vault guardians)
+function spawnAt(type,x,y){ // spawn a typed enemy at exact world coords; returns the enemy
   const b=ETYPES[type], L=G.level;
-  G.enemies.push({type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:!!b.shoot,orb:!!b.orb,
+  const en={type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:!!b.shoot,orb:!!b.orb,
     shield:!!b.shield,guard:b.shield?3:0,face:0,tp:!!b.tp,tpCd:0,poison:!!b.poison,expl:!!b.expl,
-    hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}});
+    hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}};
+  G.enemies.push(en);
+  return en;
+}
+function spawnSabbra(){ // the final boss holds the grail room on level 9
+  const gr=G.grailRoom;
+  const e=spawnAt('sabbra',(gr.x+gr.w/2)*T,(gr.y+gr.h/2)*T);
+  e.hp=600; e.hpMax=600; e.boss=true; e.final=true; e.chargeT=2; e.sc=1;
 }
 const THEMES=[
   {name:'CRYPT',         floorA:'#3b2a1e', floorB:'#33241a', wallA:'#4a3826', wallB:'#443222', edge:'#6d5540', shade:'#241a12', door:'#6e4322', doorDk:'#4a2c14', ghostW:0.20, dragonW:0.08},
@@ -671,6 +680,14 @@ function damageEnemy(e,dmg,mul,opts){
       G.items.push({x:e.x-18,y:e.y+8,type:'gold',v:120+(rand()*60|0)});
       G.items.push({x:e.x+18,y:e.y+8,type:'potion',sub:'red'});
       floater('BOSS SLAIN! +TREASURE',e.x,e.y-46,'#ffd83a'); shake=12; SND.grail();
+    }
+    if(e.final){
+      const bonus=Math.max(3,Math.floor(G.player.gold/500)*3); // souls x3 victory bonus
+      SOULS+=bonus; soulsSave();
+      G.winSouls=bonus;
+      shake=18; SND.grail();
+      floater('SABBRA-MAN FALLS!',e.x,e.y-60,'#ffd85a');
+      G.state='win';
     }
     if(e.expl&&dist(G.player.x,G.player.y,e.x,e.y)<140){ // imp chain-detonates near the player
       shake=Math.max(shake||0,6);SND.door();
@@ -977,6 +994,37 @@ function update(dt){
     if(e.tpCd>0)e.tpCd-=dt;
     let vx=0,vy=0;
     if(e.stunT>0){ e.stunT-=dt; if(e.stunT<=0&&e.shield)e.guard=3; }
+    else if(e.final){
+      // Sabbra-Man: three phases — dark bolts, raising the dead, charge frenzy
+      if(e.hp>400){
+        if(e.sc<=0&&d<620){
+          e.sc=1.5; SND.shot(); floater('SABBRA: DARKNESS!',e.x,e.y-36,'#b87aff');
+          for(const off of [-0.28,0,0.28]){
+            const px=dx/d*280, py=dy/d*280;
+            G.projs.push({x:e.x,y:e.y,vx:px*Math.cos(off)-py*Math.sin(off),vy:px*Math.sin(off)+py*Math.cos(off),dmg:12,kind:'dark',life:3,from:'e'});
+          }
+        }
+        if(d<280){vx=-dx/d*e.spd*0.5;vy=-dy/d*e.spd*0.5;}
+      }else if(e.hp>200){
+        if(e.tpCd<=0&&G.enemies.length<26){
+          e.tpCd=3.5; SND.die(); floater('RISE, MY LEGIONS!',e.x,e.y-38,'#b87aff');
+          for(let i=0;i<3;i++){
+            const a=rand()*6.28,sx=e.x+Math.cos(a)*48,sy=e.y+Math.sin(a)*48;
+            if(!hitWall(sx,sy,11))spawnAt('skeleton',sx,sy);
+          }
+        }
+        vx=dx/d*e.spd*0.5; vy=dy/d*e.spd*0.5;
+      }else{
+        if(e.dashT>0){ e.dashT-=dt; vx=e.dashX*470; vy=e.dashY*470; }
+        else{
+          e.chargeT-=dt;
+          if(e.chargeT<=0&&d<460){
+            e.dashT=0.6; e.dashX=dx/d; e.dashY=dy/d; e.chargeT=1.5;
+            SND.swing(); floater('SABBRA-MAN CHARGES!',e.x,e.y-32,'#ff5a5a');
+          }else if(d<560){vx=dx/d*e.spd*1.1;vy=dy/d*e.spd*1.1;}
+        }
+      }
+    }
     else if(e.boss){
       if(e.dashT>0){ e.dashT-=dt; vx=e.dashX*430; vy=e.dashY*430; }
       else{
@@ -1276,6 +1324,15 @@ function drawEnemy(e){
     ctx.beginPath();ctx.moveTo(x-6,y-3);ctx.lineTo(x-17,y-13);ctx.lineTo(x-4,y-9);ctx.closePath();ctx.fill();
     ctx.beginPath();ctx.moveTo(x+6,y-3);ctx.lineTo(x+17,y-13);ctx.lineTo(x+4,y-9);ctx.closePath();ctx.fill();
     ctx.fillStyle='#ff7a4a';ctx.fillRect(x-4,y-3,3,3);ctx.fillRect(x+2,y-3,3,3);
+  }else if(e.type==='sabbra'){
+    const fl=1+Math.sin(Date.now()/90+e.x)*0.3;
+    ctx.fillStyle=`rgba(184,122,255,${0.22*fl})`;ctx.beginPath();ctx.arc(x,y,26+fl*5,0,7);ctx.fill();
+    ctx.fillStyle=flash?'#fff':'#5a2a6a';ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.fill();
+    ctx.fillStyle='#3a1a4a';
+    ctx.beginPath();ctx.moveTo(x-11,y-12);ctx.lineTo(x-20,y-27);ctx.lineTo(x-5,y-16);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(x+11,y-12);ctx.lineTo(x+20,y-27);ctx.lineTo(x+5,y-16);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffd83a';ctx.fillRect(x-7,y-4,4,4);ctx.fillRect(x+3,y-4,4,4);
+    ctx.fillStyle='#ff5a3a';ctx.fillRect(x-5,y+6,10,3);
   }else if(e.type==='knight'){
     ctx.fillStyle=flash?'#fff':'#5a5a6e';
     ctx.beginPath();ctx.ellipse(x,y+2,10,11,0,0,7);ctx.fill();
@@ -1465,7 +1522,7 @@ function draw(){
   }
   for(const q of G.projs){
     const x=px(q.x), y=py(q.y);
-    const col=q.kind==='magic'?'#9ab8ff':q.kind==='orb'?'#7ad0ff':q.kind==='zap'?'#ffe870':'#ff8030';
+    const col=q.kind==='magic'?'#9ab8ff':q.kind==='orb'?'#7ad0ff':q.kind==='zap'?'#ffe870':q.kind==='dark'?'#b87aff':'#ff8030';
     ctx.fillStyle=col;
     ctx.beginPath();ctx.arc(x,y,q.kind==='fire'?6:q.kind==='zap'?3:5,0,7);ctx.fill();
     ctx.fillStyle='rgba(255,255,255,.7)';ctx.beginPath();ctx.arc(x,y,2,0,7);ctx.fill();
@@ -1490,6 +1547,7 @@ function draw(){
   if(G.state==='cards')drawCards();
   if(G.state==='shop')drawShop();
   if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+'  (+'+Math.floor(G.player.gold/500)+' souls banked) — press ENTER','#ff5a5a');
+  if(G.state==='win')drawOverlayMsg('SABBRA-MAN FALLS!','+'+(G.winSouls||0)+' souls (x3 bonus) — ENTER: bank score   E: endless descent','#ffd85a');
   if(G.state==='entry')drawEntry();
 }
 function drawShop(){
@@ -1531,7 +1589,7 @@ function drawScores(){
     const hot=G.lastRank===i;
     ctx.fillStyle=hot?'#ffe88a':'#c8b888';
     const c=CLASSES[e.c]||CLASSES[0];
-    const row=(i+1)+'.  '+e.n+'    '+String(e.s).padStart(6,' ')+' gold    lvl '+e.l+'    '+c.name;
+    const row=(i+1)+'.  '+e.n+'    '+String(e.s).padStart(6,' ')+' gold    lvl '+e.l+'    '+c.name+(e.w?'  ★WIN':'');
     ctx.fillText(row,VW/2,y0+i*34);
     if(hot){ctx.fillStyle='#ffd85a';ctx.fillText('◄ NEW',VW/2+230,y0+i*34);}
   });
@@ -1661,10 +1719,18 @@ window.addEventListener('keydown',e=>{
     else if(k==='Backspace'){ if(en.pos>0)en.pos--; }
     else if(k==='Enter'){
       const name=en.chars.map(c=>LET[c]).join('');
-      G.lastRank=hsAdd(name,G.pending.score,G.pending.level,G.pending.cls);
+      G.lastRank=hsAdd(name,G.pending.score,G.pending.level,G.pending.cls,!!G.pending.win);
       SND.grail();
       G.state='scores';
     }
+  }else if(G.state==='win'){
+    if(k==='Enter'){
+      if(hsQualifies(G.player.gold)){
+        G.pending={score:G.player.gold, level:G.level, cls:G.player.cls, win:true};
+        G.entry={chars:[2,2,2], pos:2};
+        G.state='entry';
+      }else G.state='scores';
+    }else if(k==='e'||k==='E'){ G.state='trans'; G.transT=1.6; SND.key(); } // endless mode: keep descending
   }else if(G.state==='scores'){
     if(k==='Enter'||k==='Escape'||k==='h'||k==='H') G={state:'title'};
   }else if(G.state==='over'){
@@ -1690,6 +1756,7 @@ function frame(t){
 hsLoad();
 requestAnimationFrame(frame);
 globalThis.__dbg=()=>G;
+globalThis.__hurt=(e,d,m,o)=>damageEnemy(e,d,m,o);
 globalThis.__cards=CARDS;
 globalThis.__xpcards=XP_CARDS;
 globalThis.__xpneed=xpNeed;
