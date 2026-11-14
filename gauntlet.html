@@ -112,7 +112,7 @@ function newPlayer(clsIdx){
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
           mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
           mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0},
-          combo:0, comboT:0, flyT:0, cloakT:0};
+          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0};
 }
 
 /* ---------------- dungeon generation ---------------- */
@@ -230,7 +230,7 @@ function placePlayerAtStart(){
   const p=G.player, r=G.start;
   p.x=(r.x+r.w/2)*T; p.y=(r.y+r.h/2)*T;
   p.invuln=2; p.dirx=0; p.diry=1; p.ang=Math.PI/2;
-  p.dashCd=0; p.dashT=0; p.frenzyT=0; p.status={}; p.combo=0; p.comboT=0; p.flyT=0; p.cloakT=0;
+  p.dashCd=0; p.dashT=0; p.frenzyT=0; p.status={}; p.combo=0; p.comboT=0; p.flyT=0; p.cloakT=0; p.regenT=0;
 }
 
 /* ---------------- items ---------------- */
@@ -266,8 +266,12 @@ function revealRoom(room){
       addItem(room,'potion',{sub:subs[rand()*subs.length|0]});
     }
   }
-  if(rand()<0.07) addItem(room,'wings');
-  else if(rand()<0.08) addItem(room,'cloak');
+  const rp=rand();
+  if(rp<0.07) addItem(room,'wings');
+  else if(rp<0.13) addItem(room,'cloak');
+  else if(rp<0.19) addItem(room,'bomb');
+  else if(rp<0.22) addItem(room,'amulet');
+  else if(rp<0.26) addItem(room,'ring');
 }
 function floater(txt,x,y,col){ G.floaters.push({txt,x,y,life:1.3,col:col||'#ffe28a'}); }
 const FLAVOR={
@@ -464,6 +468,32 @@ function elfDash(p,c){
   p.invuln=Math.max(p.invuln,0.35);
   SND.door();
 }
+function wonderEffect(){
+  const p=G.player, roll=rand()*4|0;
+  if(roll===0){ // lightning: zaps everything nearby
+    floater('WONDER: LIGHTNING!',p.x,p.y-30,'#9ac8ff'); shake=8; SND.shot();
+    for(const e of G.enemies.slice()) if(dist(p.x,p.y,e.x,e.y)<300) damageEnemy(e,60,1.2,{});
+  }else if(roll===1){
+    p.hp=p.maxhp; floater('WONDER: FULL HEAL!',p.x,p.y-30,'#7aff9a'); SND.potion();
+  }else if(roll===2){
+    p.spdT=10; p.strT=10; floater('WONDER: HASTE & MIGHT!',p.x,p.y-30,'#ffe870'); SND.potion();
+  }else{
+    floater('WONDER: GOLD!',p.x,p.y-30,'#ffd85a'); SND.gold();
+    for(let i=0;i<8;i++){
+      const a=rand()*6.28,d=30+rand()*70;
+      if(!hitWall(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,4))
+        G.items.push({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d,type:'gold',v:10+(rand()*25|0)});
+    }
+  }
+}
+function bombAtPlayer(){
+  const p=G.player;
+  if(p.bombs<=0||G.state!=='play')return;
+  p.bombs--; shake=8; SND.door();
+  for(const e of G.enemies.slice())
+    if(dist(p.x,p.y,e.x,e.y)<70+e.r) damageEnemy(e,60,1.6,{});
+  for(let i=0;i<26;i++)G.parts.push({x:p.x,y:p.y,vx:(rand()-0.5)*420,vy:(rand()-0.5)*420,life:.6,col:rand()<.5?'#ffae42':'#ff6a2a',size:4});
+}
 
 /* ---------------- update ---------------- */
 function update(dt){
@@ -490,6 +520,7 @@ function update(dt){
   if(p.comboT>0){p.comboT-=dt; if(p.comboT<=0){p.comboT=0;p.combo=0;}}
   if(p.flyT>0)p.flyT-=dt;
   if(p.cloakT>0)p.cloakT-=dt;
+  if(p.regenT>0){p.regenT-=dt; p.hp=Math.min(p.maxhp,p.hp+6*dt);}
   if(p.strT>0)p.strT-=dt; if(p.spdT>0)p.spdT-=dt;
   // WIZARD mana regen
   if(c.mana&&p.mana<p.maxMana)p.mana=Math.min(p.maxMana,p.mana+12*p.mods.manaRegen*dt);
@@ -627,6 +658,12 @@ function update(dt){
       case 'key':  p.keys++; SND.key(); floater(pick(FLAVOR.key),it.x,it.y-14,'#ffe88a'); take(); break;
       case 'wings': p.flyT=8; SND.potion(); floater('WINGS OF FLIGHT!',it.x,it.y-14,'#cfe8ff'); take(); break;
       case 'cloak': p.cloakT=6; SND.potion(); floater('INVISIBILITY!',it.x,it.y-14,'#9ab8d8'); take(); break;
+      case 'ring': p.regenT=10; SND.potion(); floater('RING OF REGEN!',it.x,it.y-14,'#7aff9a'); take(); break;
+      case 'amulet': wonderEffect(); take(); break;
+      case 'bomb':
+        if(p.bombs<3){p.bombs++;SND.key();floater('BOMB! (press B)',it.x,it.y-14,'#c8c8d8');}
+        else{p.gold+=50;SND.gold();floater('+50 GOLD (BOMBS FULL)',it.x,it.y-14,'#ffd85a');}
+        take(); break;
       case 'potion':
         if(it.sub==='red'){p.hp=Math.min(p.maxhp,p.hp+40);floater('+'+pick(FLAVOR.red),it.x,it.y-14,'#ff7a7a');}
         else if(it.sub==='orange'){p.strT=15;floater(pick(FLAVOR.orange),it.x,it.y-14,'#ffa040');}
@@ -693,6 +730,20 @@ function drawItem(it){
       ctx.strokeStyle='#ffd83a';ctx.lineWidth=3;
       ctx.beginPath();ctx.arc(x-4,y-3,4,0,7);ctx.moveTo(x-1,y);ctx.lineTo(x+7,y+6);ctx.moveTo(x+4,y+7);ctx.lineTo(x+7,y+3);ctx.stroke();
       ctx.strokeStyle='#fff';break;
+    case 'ring':
+      ctx.strokeStyle='#ffd83a';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(x,y+1,6,0,7);ctx.stroke();
+      ctx.fillStyle='#7aff9a';ctx.beginPath();ctx.arc(x,y-6,2.5,0,7);ctx.fill();break;
+    case 'amulet':
+      ctx.strokeStyle='#9ab8ff';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(x,y+4,7,Math.PI*1.15,Math.PI*1.85);ctx.stroke();
+      ctx.fillStyle='#b87aff';ctx.beginPath();ctx.arc(x,y+1,4,0,7);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.arc(x-1.5,y-1,1.5,0,7);ctx.fill();break;
+    case 'bomb':
+      ctx.fillStyle='#30303a';ctx.beginPath();ctx.arc(x,y+2,6,0,7);ctx.fill();
+      ctx.strokeStyle='#c8a05a';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(x+3,y-3);ctx.quadraticCurveTo(x+7,y-8,x+4,y-10);ctx.stroke();
+      ctx.fillStyle='#ffae42';ctx.beginPath();ctx.arc(x+4,y-10,1.8,0,7);ctx.fill();break;
     case 'cloak':{
       ctx.fillStyle='rgba(150,170,210,.85)';
       ctx.beginPath();ctx.moveTo(x,y-8);ctx.quadraticCurveTo(x-8,y,x-6,y+7);ctx.lineTo(x+6,y+7);ctx.quadraticCurveTo(x+8,y,x,y-8);ctx.fill();
@@ -832,6 +883,8 @@ function drawHUD(){
   if(p.spdT>0){ctx.fillStyle='#7ac8ff';ctx.fillText('SPD '+Math.ceil(p.spdT),700,32);}
   if(p.flyT>0){ctx.fillStyle='#cfe8ff';ctx.fillText('FLY '+Math.ceil(p.flyT),700,48);}
   if(p.cloakT>0){ctx.fillStyle='#9ab8d8';ctx.fillText('INVIS '+Math.ceil(p.cloakT),700,64);}
+  if(p.regenT>0){ctx.fillStyle='#7aff9a';ctx.fillText('REGEN',700,80);}
+  if(p.bombs>0){ctx.fillStyle='#c8c8d8';ctx.font='13px monospace';ctx.fillText('B\u00d7'+p.bombs+' [B]',520,40);ctx.font='18px monospace';}
   // health bar center-right
   const bw=180,bx=VW-220;
   ctx.fillStyle='#201010';ctx.fillRect(bx,14,bw,20);
@@ -993,6 +1046,8 @@ window.addEventListener('keydown',e=>{
     if(k==='Enter') G={state:'title'};
   }else if((k==='p'||k==='P')&&(G.state==='play'||G.state==='trans')){
     G.paused=!G.paused;
+  }else if((k==='b'||k==='B')&&G.state==='play'&&!G.paused){
+    bombAtPlayer();
   }else if(k==='Shift'&&G.state==='play'&&!G.paused){
     if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
