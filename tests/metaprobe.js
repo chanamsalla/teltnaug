@@ -29,8 +29,9 @@ globalThis.__metaReset();
 {
   const g=start(0);
   g.player.gold=1200; g.player.lives=0;
-  g.player.invuln=0; g.player.hp=0; g.hpAcc=1e6; step(1);
-  ok('souls banked on death', globalThis.__souls()===2, 'souls='+globalThis.__souls());
+  g.player.invuln=0; g.player.hp=0; g.hpAcc=1e6;
+  for(let i=0;i<150&&['play','dead'].includes(globalThis.__dbg().state);i++)step(1); // let the death fully resolve
+  ok('souls banked on death', globalThis.__souls()===2, 'souls='+globalThis.__souls()+' state='+globalThis.__dbg().state);
   // clear the initials screen if it opened
   step(2);
   if(globalThis.__dbg().state==='entry'){down('Enter');step(2);}
