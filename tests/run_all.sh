@@ -36,6 +36,7 @@ run knight   knightprobe.js   ALL_KNIGHT_TESTS_PASS
 run enemies  enemiesprobe.js  ALL_ENEMIES_TESTS_PASS
 run boss     bossprobe.js     ALL_BOSS_TESTS_PASS
 run cards    cardsprobe.js    ALL_CARDS_TESTS_PASS
+run xp       xpprobe.js       ALL_XP_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'
 exit $overall

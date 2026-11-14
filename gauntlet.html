@@ -112,7 +112,7 @@ function newPlayer(clsIdx){
           strT:0, spdT:0, dirx:1, diry:0, ang:0, atkT:0, atkFx:0, invuln:2,
           mana:c.mana||0, maxMana:c.mana||0, dashCd:0, dashT:0, frenzyT:0, status:{},
           mods:{dmg:1,spd:1,arc:1,drain:1,goldMul:1,manaRegen:1,lifesteal:0,thorns:0,lucky:0,proj:0,shred:0,king:0},
-          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0};
+          combo:0, comboT:0, flyT:0, cloakT:0, regenT:0, bombs:0, xp:0, xpLvl:1};
 }
 
 /* ---------------- dungeon generation ---------------- */
@@ -310,11 +310,33 @@ function pickCards(p){
   for(let i=0;i<3&&pool.length;i++)out.push(pool.splice(rand()*pool.length|0,1)[0]);
   return out;
 }
+/* ---- XP run level-ups (Task 12): reuses the card picker ---- */
+function xpNeed(l){return Math.round(20*Math.pow(l,1.4));}
+const XP_CARDS=[
+  {n:'VITALITY',d:'max HP +5', k:[],        f:p=>{p.maxhp+=5;p.hp=Math.min(p.maxhp,p.hp+5);}},
+  {n:'POWER',   d:'damage +10%',k:['dmg'],  f:p=>p.mods.dmg*=1.1},
+  {n:'HASTE',   d:'speed +8%', k:['spd'],   f:p=>p.mods.spd*=1.08},
+];
+function triggerXpCards(){
+  G.state='cards'; G.cardKind='xp';
+  G.cardChoices=XP_CARDS.slice();
+  SND.grail();
+}
+function checkXp(){
+  if(G.state==='play'&&G.player&&G.player.xp>=xpNeed(G.player.xpLvl))triggerXpCards();
+}
 function chooseCard(i){
   const cd=(G.cardChoices||[])[i]; if(!cd)return;
   cd.f(G.player); SND.potion();
   floater(cd.n+'!',G.player.x,G.player.y-30,'#b87aff');
-  G.cardChoices=null; G.state='trans'; G.transT=1.6;
+  G.cardChoices=null;
+  if(G.cardKind==='xp'){ // level-up pick: consume one level, resume play, chain if multiple earned
+    G.player.xp-=xpNeed(G.player.xpLvl); G.player.xpLvl++;
+    G.cardKind=null; G.state='play';
+    checkXp();
+  }else{
+    G.state='trans'; G.transT=1.6;
+  }
 }
 
 /* ---------------- status effects ---------------- */
@@ -469,6 +491,7 @@ function damageEnemy(e,dmg,mul,opts){
     else if(rand()<0.04)G.items.push({x:e.x,y:e.y,type:'wings'});
     G.player.gold+=Math.max(1,Math.round(comboMul(G.player)*(1+(G.player.mods.king|0)))); // kills themselves are worth a coin
     G.player.combo++; G.player.comboT=3;
+    G.player.xp++; checkXp(); // XP: kills level you up (Task 12)
     if(G.player.combo>=2){floater('x'+G.player.combo+'!',e.x,e.y-30,'#ffae42'); SND.tick(G.player.combo);}
     if(G.player.cls===1){ // VALKYRIE berserker: kills heal and quicken
       G.player.hp=Math.min(G.player.maxhp,G.player.hp+2);
@@ -831,7 +854,7 @@ function update(dt){
         else if(it.sub==='amber'){p.status={};p.dotAcc=0;floater(pick(FLAVOR.amber),it.x,it.y-14,'#ffce54');}
         it.sub==='gold'?SND.life():SND.potion(); take(); break;
       case 'grail':
-        G.state='cards'; G.cardChoices=pickCards(p); p.gold+=500; SND.grail(); take(); break;
+        G.state='cards'; G.cardKind='boon'; G.cardChoices=pickCards(p); p.gold+=500; SND.grail(); take(); break;
     }
   }
 }
@@ -1100,6 +1123,15 @@ function drawHUD(){
   ctx.fillStyle=pct>.5?'#3ac84a':pct>.25?'#e8c83a':'#e83a3a';
   ctx.fillRect(bx+2,16,(bw-4)*pct,16);
   ctx.strokeStyle='#6a5a3a';ctx.strokeRect(bx+.5,14.5,bw,20);
+  // XP bar under health (Task 12)
+  {
+    const need=xpNeed(p.xpLvl), xpPct=clamp(p.xp/need,0,1);
+    ctx.fillStyle='#101826';ctx.fillRect(bx,38,bw,6);
+    ctx.fillStyle='#9ac8ff';ctx.fillRect(bx+1,39,(bw-2)*xpPct,4);
+    ctx.fillStyle='#7a90b8';ctx.font='10px monospace';
+    ctx.fillText('LV '+p.xpLvl,bx-42,44);
+    ctx.font='18px monospace';
+  }
 }
 function drawOverlayMsg(txt,sub,col){
   ctx.textAlign='center';
@@ -1280,6 +1312,8 @@ hsLoad();
 requestAnimationFrame(frame);
 globalThis.__dbg=()=>G;
 globalThis.__cards=CARDS;
+globalThis.__xpcards=XP_CARDS;
+globalThis.__xpneed=xpNeed;
 globalThis.__pick=pickCards;
 let mouseCard=-1;
 function cardHit(e){
@@ -1298,7 +1332,7 @@ function drawCards(){
   ctx.fillStyle='rgba(8,6,14,.8)';ctx.fillRect(0,0,VW,VH);
   ctx.textAlign='center';
   ctx.fillStyle='#ffd85a';ctx.font='26px monospace';
-  ctx.fillText('CHOOSE A BOON',VW/2,VH/2-150);
+  ctx.fillText(G.cardKind==='xp'?'LEVEL UP!  (kill #'+(G.player.xp)+')':'CHOOSE A BOON',VW/2,VH/2-150);
   (G.cardChoices||[]).forEach((cd,i)=>{
     const cx=VW/2+(i-1)*230, y=VH/2-100, w=200, h=220;
     const hov=mouseCard===i;
