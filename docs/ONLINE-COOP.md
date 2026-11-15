@@ -1,5 +1,8 @@
 # Online co-op (Gauntlet vs a friend, over the internet)
 
+**Play now: <https://erickorth.com/gauntlet/>** — publish a new build by copying `gauntlet.html` to
+`root@72.60.65.251:/var/www/html/gauntlet/index.html` (no container restart needed).
+
 Press **G** at the title → **H** to host (share the 4-letter room code) or **J** to join with a code.
 Host and guest each pick a class; then the dungeon is co-op — the host's machine simulates,
 the guest's screen mirrors it over `wss://erickorth.com/gauntlet-ws`.
