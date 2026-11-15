@@ -1972,7 +1972,7 @@ function drawTitle(){
   ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,525);
   ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,550);
   ctx.fillStyle='#9ac8ff';ctx.font='14px monospace';
-  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options     [A] achievements',VW/2,570);
+  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options     [A] achievements     [G] online co-op',VW/2,570);
   ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
   ctx.fillText(G.pendingP2?'CO-OP ARMED — START, P2 JOINS WITH ENTER':'PRESS 1-5 TO ENTER THE MAZE',VW/2,590);
   {const o=dailyLoad();
