@@ -21,6 +21,14 @@ const kd=k=>H.keydown({key:k,preventDefault(){}});
 const ku=k=>H.keyup({key:k,preventDefault(){}});
 const press=k=>{kd(k);ku(k);};
 let t=0;const frame=()=>{t+=16;rafCb(t);};
+// place P1 and P2 at their legal spawn points (arbitrary coords can embed in walls -> de-embed skews deltas)
+function placeAtStart(){
+  const G=g(); const T=32;
+  const r=G.start||{x:2,y:2,w:8,h:6};
+  G.player.x=(r.x+r.w/2)*T; G.player.y=(r.y+r.h/2)*T;
+  if(G.player2){G.player2.x=(r.x+r.w/2)*T+24;G.player2.y=(r.y+r.h/2)*T+24;}
+  G.player.invuln=2; if(G.player2)G.player2.invuln=2;
+}
 
 globalThis.__setNetFactory(url=>{const w={url,sent:[],readyState:1,
   send(d){w.sent.push(JSON.parse(d));},close(){w.readyState=3;w._closed=true;}};MOCK.last=w;return w;});
@@ -126,11 +134,12 @@ inbox({t:'cls',n:3});
 ok('host: guest cls creates player2 with right class', g().player2&&g().player2.cls===2, 'p2='+(g().player2&&g().player2.cls));
 ok('host: p2ok ack sent', MOCK.last.sent.some(s=>s.t==='p2ok'));
 ok('host: world unfrozen after pick', g().p2pick===false);
-// remote input moves P2 on the host
-g().player2.x=300; g().player2.kbx=0;g().player2.kby=0;
+// remote input moves P2 on the host (spawn at the legal start so de-embed can't confound the delta)
+placeAtStart();
+g().player2.kbx=0;g().player2.kby=0;
 inbox({t:'in',mx:1,my:0,atk:false});
 const x0=g().player2.x;
-for(let i=0;i<20;i++)frame();
+for(let i=0;i<12;i++)frame();
 ok('host: guest input drives P2 movement', g().player2.x>x0, 'dx='+(g().player2.x-x0).toFixed(1));
 inbox({t:'in',mx:0,my:0,atk:false});
 // disconnect mid-run: P2 dropped, host keeps playing

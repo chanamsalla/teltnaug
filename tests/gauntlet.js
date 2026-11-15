@@ -2183,7 +2183,8 @@ function frame(t){
   try{
     pollGamepad();
     musicTick(G.state==='play'&&!G.paused?dt:0);
-    if(WORLD_STATES.includes(G.state))update(dt); // menus on a bare G (fresh title -> opts/ach/net*) have no world to update — running it used to throw and freeze
+    if(WORLD_STATES.includes(G.state)&&NET.role!=='guest')update(dt); // menus on a bare G (fresh title -> opts/ach/net*) have no world to update — running it used to throw and freeze
+    netTick(dt);
     draw();
   }catch(err){ // survive any transient error (browser canvas/audio edge case) instead of locking up
     window.__gErr=(window.__gErr||0)+1; window.__gErrMsg=String(err&&err.message||err);
@@ -2265,7 +2266,7 @@ globalThis.__hsReset=()=>{ try{localStorage.removeItem(HS_KEY);}catch(e){} delet
    v1 rules: either socket dying ends the session; guest never simulates and never writes meta. */
 const NETVER=1;
 const CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I/O/0/1 — voice-and-type safe
-const NET={role:null,sock:null,code:'',url:'',buf:'',err:'',greeted:false,peerV:0,rtt:0,tLastIn:0,lastInS:'',
+const NET={role:null,sock:null,code:'',url:'',buf:'',err:'',greeted:false,peerV:0,rtt:0,tLastIn:0,lastInS:'',snapT:0,lastMap:null,
   makeWs:u=>new WebSocket(u)};
 function netUrl(){
   try{const q=new URLSearchParams(location.search).get('net');if(q)return q.replace(/\/+$/,'');}catch(e){}
@@ -2283,6 +2284,46 @@ function netSendIn(){ // guest: stream own-control state up on change (P1 bindin
   const s=JSON.stringify(o);
   if(s!==NET.lastInS){NET.lastInS=s;netSend(o);}
 }
+function jsonish(v){ // deep clone to JSON-safe plain data (drops functions; typed arrays must go their own route)
+  if(v===null||typeof v!=='object')return typeof v==='function'?null:v;
+  if(ArrayBuffer.isView(v))return null;
+  if(Array.isArray(v))return v.map(jsonish);
+  const r={};
+  for(const k in v){const x=v[k];if(typeof x==='function')continue;r[k]=jsonish(x);}
+  return r;
+}
+function b64e(u8){let s='';for(let i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s);}
+function b64d(b){const s=atob(b);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+function buildSnap(){ // host -> guest world state (map travels separately, once per level, via t:'m')
+  return {t:'s',v:NETVER,st:G.state,lv:G.level,low:!!G.lowHp,
+    pl:jsonish(G.players),en:jsonish(G.enemies),it:jsonish(G.items),pr:jsonish(G.projs),
+    rm:(G.rooms||[]).map(r=>({x:r.x,y:r.y,w:r.w,h:r.h,revealed:!!r.revealed})),
+    tp:jsonish(G.traps||[]),cr:jsonish(G.crumbs||[]),
+    card:G.cardChoices?{ch:jsonish(G.cardChoices),kind:G.cardKind,xp:G.xpP?G.players.indexOf(G.xpP):-1}:null,
+    pend:jsonish(G.pending||null),rush:!!G.rushMode,daily:!!G.dailyMode,
+    p2:!!G.player2&&G.player2.dead?1:0};
+}
+function applySnap(s){ // guest: become a mirror of the host world; guest never simulates
+  if(G.state==='netmenu'||G.state==='netjoin'||G.state==='netpick')return; // still in handshake screens
+  G.state=s.st;G.level=s.lv;G.lowHp=!!s.low;
+  G.players=s.pl;G.player=s.pl[0]||G.player;G.player2=s.pl[1]||null;
+  G.enemies=s.en;G.items=s.it;G.projs=s.pr;G.traps=s.tp;G.crumbs=s.cr;G.rooms=s.rm;
+  if(s.card){G.cardChoices=s.card.ch;G.cardKind=s.card.kind;G.xpP=s.card.xp>=0?G.players[s.card.xp]:null;}
+  else{G.cardChoices=null;G.cardKind=null;G.xpP=null;}
+  G.pending=s.pend;G.rushMode=!!s.rush;G.dailyMode=!!s.daily;
+  G.parts=G.parts||[];G.floaters=G.floaters||[];
+  if(s.st==='trans'&&!G.transT)G.transT=1.2; // guest-local transition animation
+  NET.gotSnap=true;
+}
+function netTick(dt){ // per-frame online duty
+  if(NET.role==='host'&&NET.peerV){
+    if(G.map!==NET.lastMap){NET.lastMap=G.map;
+      try{netSend({t:'m',b:b64e(G.map),lv:G.level});}catch(e){}
+    }
+    NET.snapT+=dt;
+    if(NET.snapT>=0.05){NET.snapT=0;netSend(buildSnap());}
+  }
+}
 function netOpen(code,role){
   netClose();
   NET.err='';NET.role=role;NET.code=code;
@@ -2294,7 +2335,7 @@ function netOpen(code,role){
   sock.onclose=()=>{if(NET.sock===sock)netDown();};
   sock.onerror=()=>{};
 }
-function netClose(){const s=NET.sock;if(!s)return;NET.sock=null;NET.role=null;
+function netClose(){const s=NET.sock;NET.lastMap=null;NET.snapT=0;NET.gotSnap=false;if(!s)return;NET.sock=null;NET.role=null;
   try{s.onmessage=null;s.onclose=null;s.onerror=null;s.close();}catch(e){}}
 function netLeave(){netClose();NET.role=null;if(G.state==='netwait'||G.state==='netmenu'||G.state==='netjoin')G.state='title';}
 function netDown(){ // socket died — host drops the guest and keeps running solo; everyone else exits to title
@@ -2331,6 +2372,8 @@ function netMsg(m){
   else if(m.t==='in'&&NET.role==='host'&&NET.peerV){ // guest control state (numbers arrive as sent: -1/0/1 + bools)
     vIn.mx=+m.mx||0;vIn.my=+m.my||0;vIn.atk=!!m.atk;
   }
+  else if(m.t==='m'&&NET.role==='guest'&&NET.peerV){try{G.map=b64d(m.b);G.level=m.lv;}catch(e){}}
+  else if(m.t==='s'&&NET.role==='guest'&&NET.peerV&&m.v===NETVER){applySnap(m);}
   else if(m.t==='welcome'&&NET.role==='guest'){
     if(m.v!==NETVER){NET.err='host version mismatch';netDown();G.state='netmenu';}
     else NET.peerV=m.v; // handshake complete: guest may now stream control state
