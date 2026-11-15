@@ -37,7 +37,8 @@ const ms=sent.find(s=>s.t==='m'), snaps=sent.filter(s=>s.t==='s');
 ok('host sends map message once at start', ms&&sent.filter(s=>s.t==='m').length===1);
 ok('host sends snapshots (~50ms cadence, 8 frames=~128ms -> >=2)', snaps.length>=2, 'n='+snaps.length);
 const lastS=snaps[snaps.length-1];
-ok('snapshot is plain JSON (structured clone matches live state)', lastS.pl[0].x===Math.round(g().player.x)&&lastS.lv===g().level, 'x='+lastS.pl[0].x+' live='+Math.round(g().player.x));
+ok('snapshot is plain JSON (matches live state to 0.1 precision)', Math.abs(lastS.pl[0].x-g().player.x)<=0.06&&lastS.lv===g().level, 'x='+lastS.pl[0].x+' live='+g().player.x);
+ok('snapshot coords rounded to <=1 decimal', lastS.pl.every(p=>Math.abs(p.x*10-Math.round(p.x*10))<1e-6));
 ok('snapshot carries players, enemies, rooms', Array.isArray(lastS.pl)&&lastS.pl.length>=1&&Array.isArray(lastS.en)&&Array.isArray(lastS.rm));
 // spawn some enemies via frames, then snapshot reflects them
 let guard=0; while(!g().enemies.length&&guard++<400)frame();
@@ -78,8 +79,10 @@ ok('guest does not broadcast snapshots', !MOCK.last.sent.some(s=>s.t==='s'||s.t=
 // snapshot version gate: wrong v ignored
 inbox({t:'s',v:99,st:'over',lv:9,pl:[],en:[],it:[],pr:[],rm:[],tp:[],cr:[],card:null,pend:null,rush:false,daily:false,low:false,p2:0});
 ok('guest ignores mismatched snapshot version', g().state==='play'&&g().level===2);
-// guest over state from snapshot
+// guest over state from snapshot (+ rtt measured on in->s path)
+N().rtt=0;N().tLastIn=performance.now()-40;
 inbox({t:'s',v:1,st:'over',lv:3,pl:[{cls:0,x:1,y:1,hp:0,maxhp:140,dead:true}],en:[],it:[],pr:[],rm:[],tp:[],cr:[],card:null,pend:{score:500,level:3,cls:0,coop:true},rush:false,daily:false,low:false,p2:0});
+ok('guest measures rtt from last input to snapshot', N().rtt>=40&&N().rtt<1000, 'rtt='+N().rtt);
 ok('guest mirrors game-over state from host', g().state==='over'&&g().pending&&g().pending.score===500);
 frame(); // draw over on guest cleanly
 ok('guest draws over-screen from mirrored data without error', !window.__gErr, (window.__gErrMsg||''));

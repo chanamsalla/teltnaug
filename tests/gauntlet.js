@@ -1646,6 +1646,13 @@ function drawPlayer(pk){
 function drawHUD(){
   ctx.fillStyle='#0c0a08';ctx.fillRect(0,0,VW,HW);
   ctx.fillStyle='#3a2a1a';ctx.fillRect(0,HW-2,VW,2);
+  if(NET.role){ // online badge: host shows the room, guest shows last measured in->snapshot round trip
+    const host=NET.role==='host';const ms=NET.rtt|0;
+    ctx.font='bold 12px monospace';ctx.textAlign='right';
+    ctx.fillStyle=host?'#9ac8ff':(ms<100?'#8aff9a':ms<250?'#ffd85a':'#ff8a7a');
+    ctx.fillText(host?('HOST '+NET.code):('NET '+(ms?ms+'ms':'\u00b7')),VW-12,24);
+    ctx.textAlign='left';
+  }
   ctx.textBaseline='middle';ctx.font='bold 16px monospace';
   ctx.fillStyle='#ffd85a';ctx.fillText('LEVEL '+G.level+' \u2014 '+themeAt(G.level).name,16,24);
   ctx.fillStyle='#ffd83a';ctx.beginPath();ctx.arc(150,24,6,0,7);ctx.fill();
@@ -2292,10 +2299,10 @@ function netSendIn(){ // guest: stream own-control state up on change (P1 bindin
     my:(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0),
     atk:!!(keys[keySlot(OPTS.attack)]||keys[' '])};
   const s=JSON.stringify(o);
-  if(s!==NET.lastInS){NET.lastInS=s;netSend(o);}
+  if(s!==NET.lastInS){NET.lastInS=s;NET.tLastIn=performance.now();netSend(o);}
 }
-function jsonish(v){ // deep clone to JSON-safe plain data (drops functions; typed arrays must go their own route)
-  if(v===null||typeof v!=='object')return typeof v==='function'?null:v;
+function jsonish(v){ // deep clone to JSON-safe plain data (drops functions; typed arrays go their own route; floats clamped to 0.1 precision for bandwidth)
+  if(v===null||typeof v!=='object')return typeof v==='function'?null:(typeof v==='number'?Math.round(v*10)/10:v);
   if(ArrayBuffer.isView(v))return null;
   if(Array.isArray(v))return v.map(jsonish);
   const r={};
@@ -2323,6 +2330,7 @@ function applySnap(s){ // guest: become a mirror of the host world; guest never 
   G.pending=s.pend;G.rushMode=!!s.rush;G.dailyMode=!!s.daily;
   G.parts=G.parts||[];G.floaters=G.floaters||[];
   if(s.st==='trans'&&!G.transT)G.transT=1.2; // guest-local transition animation
+  if(NET.tLastIn){NET.rtt=Math.min(9999,Math.round(performance.now()-NET.tLastIn));NET.tLastIn=0;} // in->s round trip
   NET.gotSnap=true;
 }
 function netTick(dt){ // per-frame online duty
