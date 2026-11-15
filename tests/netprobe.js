@@ -194,5 +194,39 @@ const sock=MOCK.last;
 g().state='over';
 press('Enter');
 ok('host Enter at over closes socket (guest gets dc)', sock._closed===true&&g().state==='title');
+// 12) Task 6: card prompts — owner decides; guest picks route through host only for guest-owned xp cards
+const mkCard=t=>({n:'C'+t,f:p=>{p.__picked=(p.__picked||0)+1;}});
+const arm=(kind,owner)=>{const G3=g();G3.state='cards';G3.cardKind=kind;G3.xpP=owner;G3.cardChoices=[mkCard(0),mkCard(1),mkCard(2)];return G3;};
+g().state='title';N().role=null;
+press('g');press('h');
+inbox({t:'room',code:'CARDS',role:'host'});inbox({t:'hi'});inbox({t:'hello',v:1});
+press('1');inbox({t:'cls',n:1});
+let G3=arm('xp',g().player2);
+inbox({t:'card',i:2});
+ok('guest pick applies guest-owned xp card', g().player2.__picked===1&&g().cardChoices===null&&g().state==='play', 'picked='+(g().player2.__picked||0));
+G3=arm('xp',g().player2);
+press('1');
+ok('host keys ignored while guest owns the prompt', g().cardChoices!==null&&g().state==='cards');
+inbox({t:'card',i:0});
+ok('second guest pick resolves too', g().player2.__picked>=1&&g().state==='play');
+G3=arm('xp',g().player);
+inbox({t:'card',i:1});
+ok('guest msg ignored for host-owned card', g().cardChoices!==null);
+press('2');
+ok('host decides its own card', g().cardChoices===null&&g().state==='play');
+G3=arm(null,g().player); // team level-clear card
+inbox({t:'card',i:0});
+ok('guest ignored on team card', g().cardChoices!==null);
+press('1');
+ok('host decides team card', g().cardChoices===null&&g().state==='trans');
+// guest side: its keypress in cards sends, never applies locally
+N().role=null;g().state='title';
+press('g');press('j');'CCCD'.split('').forEach(press);
+inbox({t:'room',code:'CCCD',role:'guest'});inbox({t:'welcome',v:1});
+g().state='cards';g().cardChoices=[mkCard(0),mkCard(1),mkCard(2)];g().cardKind='xp';g().xpP=g().player;
+const p2hp=g().player.hp;
+g().player.__picked=0; // team-card test above incremented counters on all players; isolate this subtest
+press('3');
+ok('guest card key sends, does not apply locally', MOCK.last.sent.some(s=>s.t==='card'&&s.i===2)&&g().cardChoices!==null&&!g().player.__picked);
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_NET_TESTS_PASS':'NETPROBE_FAIL');

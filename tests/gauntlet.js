@@ -2018,10 +2018,15 @@ function onKeyDown(e){
   if(k==='Enter'&&G.state==='play'&&G.pendingP2&&!G.player2){G.p2pick=true;SND.key();return;}
   if(G.state==='cards'){
     const ci={'1':0,'2':1,'3':2}[k];
-    if(ci!==undefined)chooseCard(ci);
+    if(ci!==undefined){
+      if(NET.role==='guest')netSend({t:'card',i:ci}); // guest's pick travels to the host; only the owner's prompt accepts it
+      else if(NET.peerV&&G.cardKind==='xp'&&G.xpP===G.player2){/* the net guest owns this level-up — its keys decide */}
+      else chooseCard(ci);
+    }
     return;
   }
   if(G.state==='shop'){
+    if(NET.role==='guest')return; // v1: shop screen is host-driven for the team (guest watches)
     if(k==='Enter'){G.state='trans';G.transT=1.6;SND.key();return;}
     const ci={'1':0,'2':1,'3':2,'4':3}[k];
     if(ci!==undefined){
@@ -2377,6 +2382,10 @@ function netMsg(m){
   else if(m.t==='p2ok'&&NET.role==='guest'){G.state='netwait';}
   else if(m.t==='in'&&NET.role==='host'&&NET.peerV){ // guest control state (numbers arrive as sent: -1/0/1 + bools)
     vIn.mx=+m.mx||0;vIn.my=+m.my||0;vIn.atk=!!m.atk;
+  }
+  else if(m.t==='card'&&NET.role==='host'&&NET.peerV&&G.state==='cards'){ // guest pick: honored only for the guest's own xp card
+    const i=parseInt(m.i);
+    if((i===0||i===1||i===2)&&G.cardKind==='xp'&&G.xpP===G.player2)chooseCard(i);
   }
   else if(m.t==='m'&&NET.role==='guest'&&NET.peerV){try{G.map=b64d(m.b);G.level=m.lv;}catch(e){}}
   else if(m.t==='s'&&NET.role==='guest'&&NET.peerV&&m.v===NETVER){applySnap(m);}
