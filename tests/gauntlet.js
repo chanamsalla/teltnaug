@@ -254,6 +254,7 @@ const CLASSES=[
 
 /* ---------------- global state ---------------- */
 let G={state:'title'};
+const WORLD_STATES=['play','trans','cards','shop','over','win','entry']; // the only states with a live world; menu states may run on a bare G
 let lastT=0, shake=0, doorCd=0;
 const keys={};
 const inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
@@ -1722,6 +1723,9 @@ function draw(){
     ctx.fillText('\u26a0 glitch x'+window.__gErr+' (recovered): '+(window.__gErrMsg||'').slice(0,90),8,cvs.height-9);
   }
   if(G.state==='title'){drawTitle();return;}
+  if(G.state==='netmenu'){drawNetMenu();return;}
+  if(G.state==='netjoin'){drawNetJoin();return;}
+  if(G.state==='netwait'){drawNetWait();return;}
   if(G.state==='ach'){drawAch();return;}
   if(G.state==='merchant'){drawMerchant();return;}
   if(G.state==='scores'){drawScores();return;}
@@ -2032,6 +2036,20 @@ function onKeyDown(e){
     else if(k==='d'||k==='D'){G.dailyMode=!G.dailyMode;SND.key();} // daily challenge: seed = today's date, no souls
     else if(k==='r'||k==='R'){G.rushMode=!G.rushMode;SND.key();} // boss rush: endless mini-boss waves (Task 26)
     else if(k==='a'||k==='A'){G.state='ach';SND.key();} // achievements + bestiary (Task 25)
+    else if(k==='g'||k==='G'){G.state='netmenu';SND.key();} // online co-op (Task 27)
+  }else if(G.state==='netmenu'){
+    if(k==='Escape'){G.state='title';SND.key();}
+    else if(k==='h'||k==='H'){NET.url=netUrl();netOpen(netCode(),'host');SND.key();}
+    else if(k==='j'||k==='J'){G.state='netjoin';NET.buf='';NET.err='';SND.key();}
+  }else if(G.state==='netjoin'){
+    if(k==='Escape'){G.state='netmenu';SND.key();}
+    else if(k==='Backspace'){NET.buf=NET.buf.slice(0,-1);}
+    else if(k.length===1&&/[a-z0-9]/i.test(k)){
+      NET.buf=(NET.buf+k.toUpperCase()).slice(0,4);SND.tick();
+      if(NET.buf.length===4){NET.url=netUrl();netOpen(NET.buf,'guest');}
+    }
+  }else if(G.state==='netwait'){
+    if(k==='Escape'){netLeave();SND.key();}
   }else if(G.state==='opts'){
     if(G.optCap){ // waiting for a new binding
       if(k==='Escape')SND.locked();
@@ -2147,7 +2165,7 @@ function frame(t){
   try{
     pollGamepad();
     musicTick(G.state==='play'&&!G.paused?dt:0);
-    if(G.state!=='title'&&G.state!=='merchant')update(dt);
+    if(WORLD_STATES.includes(G.state))update(dt); // menus on a bare G (fresh title -> opts/ach/net*) have no world to update — running it used to throw and freeze
     draw();
   }catch(err){ // survive any transient error (browser canvas/audio edge case) instead of locking up
     window.__gErr=(window.__gErr||0)+1; window.__gErrMsg=String(err&&err.message||err);
@@ -2223,4 +2241,79 @@ globalThis.__theme=themeAt;
 globalThis.__spawn=spawnEnemy;
 globalThis.__metaReset=()=>{try{localStorage.removeItem(SOULS_KEY);localStorage.removeItem(UNLOCK_KEY);}catch(e){} delete _metaMem[SOULS_KEY]; delete _metaMem[UNLOCK_KEY]; SOULS=0; Object.keys(UNLOCKS).forEach(k=>{UNLOCKS[k]=false;});};
 globalThis.__hsReset=()=>{ try{localStorage.removeItem(HS_KEY);}catch(e){} delete hsMem[HS_KEY]; hsLoad(); };
+/* ---------------- online co-op (Task 27) — host-authoritative over WS relay ----------------
+   The relay is a dumb pipe: /r/<CODE>, first joiner=host, second=guest. Game-level protocol:
+   guest→host: hello{v} | cls{n} | in{j,k,i,l,u} | card{i}   host→guest: welcome{v} | m{b64map} | s{snapshot}
+   v1 rules: either socket dying ends the session; guest never simulates and never writes meta. */
+const NETVER=1;
+const CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I/O/0/1 — voice-and-type safe
+const NET={role:null,sock:null,code:'',url:'',buf:'',err:'',greeted:false,peerV:0,rtt:0,tLastIn:0,
+  makeWs:u=>new WebSocket(u)};
+function netUrl(){
+  try{const q=new URLSearchParams(location.search).get('net');if(q)return q.replace(/\/+$/,'');}catch(e){}
+  try{const s=localStorage.getItem('gauntlet_net_url');if(s)return s.replace(/\/+$/,'');}catch(e){}
+  return 'wss://erickorth.com/gauntlet-ws';
+}
+function netCode(){let s='';for(let i=0;i<4;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s;}
+function netSend(o){if(NET.sock&&NET.sock.readyState===1)NET.sock.send(JSON.stringify(o));}
+function netOpen(code,role){
+  netClose();
+  NET.err='';NET.role=role;NET.code=code;
+  let sock;
+  try{sock=NET.makeWs(NET.url+'/r/'+code);}
+  catch(e){NET.err='could not connect';G.state='netmenu';return;}
+  NET.sock=sock;
+  sock.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch(e){return;}netMsg(m);};
+  sock.onclose=()=>{if(NET.sock===sock)netDown();};
+  sock.onerror=()=>{};
+}
+function netClose(){const s=NET.sock;if(!s)return;NET.sock=null;NET.role=null;
+  try{s.onmessage=null;s.onclose=null;s.onerror=null;s.close();}catch(e){}}
+function netLeave(){netClose();NET.role=null;if(G.state==='netwait'||G.state==='netmenu'||G.state==='netjoin')G.state='title';}
+function netDown(){ // socket died for real — online session over, back to title (Task 3 extends for mid-run)
+  const wasRun=NET.role&&G.state==='play';
+  netClose();NET.role=null;
+  if(!wasRun){if(['netwait','netjoin','netmenu'].includes(G.state))G.state='title';}
+  else G.state='title'; // v1: dropping mid-run ends the run for both sides
+}
+function netMsg(m){
+  if(m.t==='room'){NET.role=m.role;NET.code=m.code;G.state='netwait';
+    if(NET.role==='guest')netSend({t:'hello',v:NETVER});
+  }
+  else if(m.t==='hi'){NET.greeted=true;} // relay: guest's socket arrived at the room
+  else if(m.t==='hello'&&NET.role==='host'){
+    if(m.v!==NETVER){netSend({t:'badv'});netDown();NET.err='peer version mismatch';}
+    else{NET.peerV=m.v;NET.greeted=true;netSend({t:'welcome',v:NETVER});}
+  }
+  else if(m.t==='welcome'&&NET.role==='guest'){
+    if(m.v!==NETVER){NET.err='host version mismatch';netDown();G.state='netmenu';}
+  }
+  else if(m.t==='badv'){NET.err='version mismatch — both players need the same game version';netClose();NET.role=null;G.state='netmenu';}
+  else if(m.t==='full'){NET.err='room is full';netClose();NET.role=null;G.state='netmenu';}
+  else if(m.t==='dc'){netDown();}
+}
+function netScreen(lines){ctx.fillStyle='#050308';ctx.fillRect(0,0,VW,cvs.height);
+  ctx.textAlign='center';ctx.font='bold 20px monospace';
+  lines.forEach(l=>{ctx.fillStyle=l.c||'#e8d8b0';ctx.font=l.f||'bold 20px monospace';ctx.fillText(l.t,VW/2,l.y);});
+  ctx.textAlign='left';}
+function drawNetMenu(){netScreen([
+  {t:'ONLINE CO-OP',c:'#7ad0ff',f:'bold 44px monospace',y:200},
+  {t:'H  \u2014  HOST A GAME (share the room code)',y:300},
+  {t:'J  \u2014  JOIN WITH A CODE',y:340},
+  {t:'ESC BACK',c:'#a89878',y:420},
+  ...(NET.err?[{t:'! '+NET.err,c:'#ff8a7a',y:470}]:[])]);}
+function drawNetJoin(){netScreen([
+  {t:'ENTER ROOM CODE',c:'#7ad0ff',f:'bold 32px monospace',y:220},
+  {t:(NET.buf+'....').split('').join(' ').slice(0,13),c:'#ffe28a',f:'bold 48px monospace',y:320},
+  {t:'type 4 letters or digits \u00b7 ESC back',c:'#a89878',y:400}]);}
+function drawNetWait(){const host=NET.role==='host';
+  netScreen([
+  {t:host?'ROOM CODE':('JOINING '+NET.code),c:'#7ad0ff',f:'bold 28px monospace',y:210},
+  {t:host?NET.code.split('').join(' '):'...',c:'#ffe28a',f:'bold 56px monospace',y:310},
+  {t:host?'wait for your friend \u00b7 ESC cancels':'wait for the host \u00b7 ESC cancels',c:'#a89878',y:390},
+  ...(NET.greeted&&host?[{t:'friend connected!',c:'#8aff9a',y:440}]:[])]);}
+
+globalThis.__net=()=>NET;
+globalThis.__setNetFactory=f=>{NET.makeWs=f;};
+globalThis.__netMsg=m=>netMsg(m);
 globalThis.__build=lv=>{if(G.state==='title')G.player=newPlayer(0);buildLevel(lv,false);};
