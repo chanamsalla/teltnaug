@@ -66,6 +66,6 @@ export function startRelay(port = Number(process.env.PORT || 8790), host = '127.
 }
 
 if (process.argv[1] && process.argv[1].endsWith('relay.mjs')) {
-  const r = startRelay();
+  const r = startRelay(Number(process.env.PORT || 8790), process.env.BIND || '127.0.0.1'); // BIND=0.0.0.0 inside a container; never exposed on a host without a proxy
   console.log(`gauntlet relay listening on ws://${process.env.BIND || '127.0.0.1'}:${process.env.PORT || 8790}/r/<CODE>`);
 }
