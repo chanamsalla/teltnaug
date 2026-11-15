@@ -171,6 +171,7 @@ const assistCount=()=>(OPTS.drain?1:0)+(OPTS.gentle?1:0)+(OPTS.noboss?1:0);
 const RKEY='gauntlet_rush_v1';
 function rushLoad(){let o=null;try{o=JSON.parse(metaGet(RKEY)||'null');}catch(e){}if(!o||typeof o!=='object'||!Array.isArray(o.rows))o={rows:[]};return o;}
 function rushAdd(name,gold,wave,cls,assist,c2){
+  if(typeof NET!=='undefined'&&NET.role==='guest')return;
   const o=rushLoad();
   const e={n:name.slice(0,3),s:gold,l:wave,c:cls}; if(assist)e.a=1; if(c2!==undefined)e.c2=c2;
   o.rows.push(e); o.rows.sort((a,b)=>b.s-a.s); o.rows=o.rows.slice(0,8);
@@ -189,6 +190,7 @@ function dailyLoad(){ // today's board; rows reset when the date rolls, streak p
   return o;
 }
 function dailyAdd(name,gold,level,cls,win,assist,c2){
+  if(typeof NET!=='undefined'&&NET.role==='guest')return;
   const o=dailyLoad(), today=dayStr(new Date());
   const y=new Date(); y.setDate(y.getDate()-1);
   o.streak=o.last===today?(o.streak||1):o.last===dayStr(y)?(o.streak||0)+1:1; o.last=today;
@@ -200,6 +202,7 @@ function dailyAdd(name,gold,level,cls,win,assist,c2){
 const keyHit=(k,bind)=>k.length===1?(bind.length===1&&k.toLowerCase()===bind.toLowerCase()):k===bind;
 const keySlot=bind=>bind.length===1?bind.toLowerCase():bind;
 function hsAdd(name,gold,level,cls,win,assist,c2){
+  if(typeof NET!=='undefined'&&NET.role==='guest')return; // guest board stays untouched; host records the team run
   const e={n:name.slice(0,3),s:gold,l:level,c:cls}; if(win)e.w=1; if(assist)e.a=1; if(c2!==undefined)e.c2=c2;
   HS.push(e); hsSort(); hsSetRaw(JSON.stringify(HS));
   return HS.indexOf(e);
@@ -216,7 +219,8 @@ const UNLOCK_ITEMS=[
 ];
 let SOULS=0, UNLOCKS={paladin:false,bombStart:false,regenCharm:false,extraLife:false};
 function metaGet(k){try{return localStorage.getItem(k);}catch(e){return memGet(k);}}
-function metaSet(k,v){memSet(k,v);try{localStorage.setItem(k,v);}catch(e){}}
+function metaSet(k,v){ if(typeof NET!=='undefined'&&NET.role==='guest')return; // online guest never writes meta (souls/unlocks/ach/daily/rush) — the host's save owns the run
+  memSet(k,v);try{localStorage.setItem(k,v);}catch(e){}}
 const _metaMem={};
 function memGet(k){return _metaMem[k]||null;}
 function memSet(k,v){_metaMem[k]=v;}
@@ -228,7 +232,7 @@ function metaLoad(){
 }
 function soulsSave(){metaSet(SOULS_KEY,String(SOULS));}
 function unlocksSave(){metaSet(UNLOCK_KEY,JSON.stringify(UNLOCKS));}
-function bankSouls(){const n=Math.floor(G.player.gold/500); if(n>0){SOULS+=n;soulsSave();} G.soulsBanked=true;}
+function bankSouls(){if(typeof NET!=='undefined'&&NET.role==='guest')return;const n=Math.floor(G.player.gold/500); if(n>0){SOULS+=n;soulsSave();} G.soulsBanked=true;}
 function buyUnlock(id){
   const it=UNLOCK_ITEMS.find(x=>x.id===id);
   if(!it||UNLOCKS[id]||SOULS<it.cost)return false;
@@ -1970,6 +1974,7 @@ function drawTitle(){
   });
   ctx.fillStyle='#e8d8b0';ctx.font='15px monospace';
   ctx.fillText('ARROWS/WASD move    SPACE attack    SHIFT dash (Elf)    P pause',VW/2,512);
+  if(NET.err){ctx.fillStyle='#ff8a7a';ctx.font='14px monospace';ctx.fillText('\u26a0 '+NET.err,VW/2,494);}
   ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,525);
   ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,550);
   ctx.fillStyle='#9ac8ff';ctx.font='14px monospace';
@@ -2012,7 +2017,7 @@ function onKeyDown(e){
   const k=e.key;
   keys[k.length===1?k.toLowerCase():k]=true;
   if(NET.role==='guest')netSendIn(); // guest mirrors control state to the host on any key change
-  if(k==='n'&&!G.optCap){ // mute hotkey: works in every screen
+  if(k==='n'&&!G.optCap&&G.state!=='netjoin'){ // mute hotkey: works in every screen except code entry ('n' is a room-code letter)
     const m=toggleMute();
     if(G.state==='play')floater('SOUND '+(m?'OFF':'ON'),G.player.x,G.player.y-24,'#9ac8ff');
     return;
@@ -2146,7 +2151,7 @@ function onKeyDown(e){
   }else if(G.state==='ach'){
     if(k==='Enter'||k==='Escape'||k==='h'||k==='H'||k==='a'||k==='A') G.state='title';
   }else if(G.state==='over'){
-    if(k==='Enter') G={state:'title'};
+    if(k==='Enter'){ if(typeof NET!=='undefined'&&NET.role)netLeave(); G={state:'title'}; } // ending an online run closes the room for the peer
   }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')){
     G.paused=!G.paused;
   }else if((k==='b'||k==='B')&&G.state==='play'&&!G.paused){
@@ -2353,6 +2358,7 @@ function netClose(){const s=NET.sock;NET.lastMap=null;NET.snapT=0;NET.gotSnap=fa
 function netLeave(){netClose();NET.role=null;if(G.state==='netwait'||G.state==='netmenu'||G.state==='netjoin')G.state='title';}
 function netDown(){ // socket died — host drops the guest and keeps running solo; everyone else exits to title
   const hostMidRun=NET.role==='host'&&['play','trans','cards','shop','over','win'].includes(G.state);
+  NET.err='connection lost';
   netClose();NET.role=null;NET.peerV=0;NET.greeted=false;NET.lastInS='';
   vIn.mx=vIn.my=0;vIn.atk=false;
   if(hostMidRun){

@@ -166,5 +166,33 @@ ok('guest: keydown streams in{mx:1}', MOCK.last.sent.some(s=>s.t==='in'&&s.mx===
 ku('d');
 ok('guest: keyup streams neutral', MOCK.last.sent.some((s,i)=>s.t==='in'&&s.mx===0&&i>=1));
 g().state='title';
+// 11) Task 5: meta isolation + session close semantics
+const storeKeys=()=>Object.keys(store).filter(k=>k.startsWith('gauntlet_'));
+// guest: meta writes must never hit storage
+g().state='title'; N().role=null;
+press('g');press('j');'MMMM'.split('').forEach(press);
+inbox({t:'room',code:'MMMM',role:'guest'});
+inbox({t:'welcome',v:1});
+globalThis.__setSouls(900); globalThis.__buy('paladin');
+ok('guest: no meta keys written to storage', storeKeys().length===0, JSON.stringify(storeKeys()));
+// control: solo (no role) writes DO land
+N().role=null;
+globalThis.__setSouls(900); globalThis.__buy('paladin');
+ok('solo control: meta keys written', storeKeys().length>0, JSON.stringify(storeKeys()));
+// guest dc mid-play: exits to title with visible reason
+press('g');press('j');'NNNN'.split('').forEach(press);
+inbox({t:'room',code:'NNNN',role:'guest'});
+inbox({t:'welcome',v:1});
+g().state='play'; // mirror state
+inbox({t:'dc'});
+ok('guest dc mid-play -> title with reason', g().state==='title'&&/lost/.test(N().err), 'state='+g().state+' err='+N().err);
+// host ending an online run closes the room
+press('g');press('h');
+inbox({t:'room',code:'PPE',role:'host'});
+inbox({t:'hi'});inbox({t:'hello',v:1});
+const sock=MOCK.last;
+g().state='over';
+press('Enter');
+ok('host Enter at over closes socket (guest gets dc)', sock._closed===true&&g().state==='title');
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_NET_TESTS_PASS':'NETPROBE_FAIL');
