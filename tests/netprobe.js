@@ -112,6 +112,50 @@ delete window.__gErr;
   try{frame();ok('frame in live-'+s+' clean', !window.__gErr, 'gErr='+(window.__gErr||0)+' '+(window.__gErrMsg||''));}
   catch(e){ok('frame in live-'+s,false,e.message);}
 });
+// 10) Task 3: net guest join -> pickP2 -> remote input -> disconnect keeps host solo
+// host side wiring
+g().state='title';
+press('g');press('h');
+inbox({t:'room',code:'TEST',role:'host'});
+inbox({t:'hi'});
+inbox({t:'hello',v:1});
+ok('host: peerV set after compatible hello', N().peerV===1);
+press('1'); // start run with friend waiting -> auto pickreq
+ok('host: run start sends pickreq + p2pick frozen', g().p2pick===true&&MOCK.last.sent.some(s=>s.t==='pickreq'), 'p2pick='+g().p2pick);
+inbox({t:'cls',n:3});
+ok('host: guest cls creates player2 with right class', g().player2&&g().player2.cls===2, 'p2='+(g().player2&&g().player2.cls));
+ok('host: p2ok ack sent', MOCK.last.sent.some(s=>s.t==='p2ok'));
+ok('host: world unfrozen after pick', g().p2pick===false);
+// remote input moves P2 on the host
+g().player2.x=300; g().player2.kbx=0;g().player2.kby=0;
+inbox({t:'in',mx:1,my:0,atk:false});
+const x0=g().player2.x;
+for(let i=0;i<20;i++)frame();
+ok('host: guest input drives P2 movement', g().player2.x>x0, 'dx='+(g().player2.x-x0).toFixed(1));
+inbox({t:'in',mx:0,my:0,atk:false});
+// disconnect mid-run: P2 dropped, host keeps playing
+inbox({t:'dc'});
+ok('host: dc mid-run drops P2, run continues', g().player2===null&&['play','trans','cards','shop'].includes(g().state), 'state='+g().state);
+ok('host: vIn cleared after dc', N().peerV===0);
+// guest side: pickreq -> netpick screen -> cls sent
+g().state='title';
+press('g');
+press('j');'TEST'.split('').forEach(press);
+inbox({t:'room',code:'TEST',role:'guest'});
+inbox({t:'welcome',v:1});
+inbox({t:'pickreq'});
+ok('guest: pickreq opens netpick', g().state==='netpick');
+press('4');
+ok('guest: class press sends cls + returns to netwait', MOCK.last.sent.some(s=>s.t==='cls'&&s.n===4)&&g().state==='netwait');
+inbox({t:'p2ok'});
+ok('guest: p2ok keeps netwait', g().state==='netwait');
+// guest control streaming: keys mirrored as 'in' while in play
+g().state='play';
+N().lastInS='';
+kd('d');
+ok('guest: keydown streams in{mx:1}', MOCK.last.sent.some(s=>s.t==='in'&&s.mx===1), JSON.stringify(MOCK.last.sent.slice(-2)));
+ku('d');
+ok('guest: keyup streams neutral', MOCK.last.sent.some((s,i)=>s.t==='in'&&s.mx===0&&i>=1));
 g().state='title';
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_NET_TESTS_PASS':'NETPROBE_FAIL');
