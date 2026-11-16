@@ -2,7 +2,7 @@
 // usage: node smoke.mjs [wss://host/path]
 import { WebSocket } from 'ws';
 import { randomBytes } from 'node:crypto';
-const BASE = (process.argv[2] || 'wss://erickorth.com/gauntlet-ws').replace(/\/+$/, '');
+const BASE = (process.argv[2] || 'wss://erickorth.com/teltnaug-ws').replace(/\/+$/, '');
 const CODE = Array.from(randomBytes(4)).map(b => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 const C = path => new Promise((res, rej) => {
   const ws = new WebSocket(BASE + path);

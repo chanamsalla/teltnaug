@@ -1,11 +1,11 @@
-// relay.mjs — dumb WebSocket pipe for Gauntlet online co-op.
+// relay.mjs — dumb WebSocket pipe for Teltnaug online co-op.
 // First client to join /r/<CODE> becomes the host, second becomes the guest, third is refused.
 // It forwards every message peer-to-peer verbatim (JSON or anything) and never parses game traffic.
 // Protocol metadata it emits: {t:'room',code} ack | {t:'hi',code} to host when guest arrives |
 // {t:'full'} + close for a third joiner | {t:'dc'} to the survivor when a peer disconnects.
 import { WebSocketServer } from 'ws';
 
-export const V = 1; // must match NETVER in gauntlet.html
+export const V = 1; // must match NETVER in teltnaug.html
 
 export function startRelay(port = Number(process.env.PORT || 8790), host = '127.0.0.1') {
   const wss = new WebSocketServer({ port, host });
@@ -67,5 +67,5 @@ export function startRelay(port = Number(process.env.PORT || 8790), host = '127.
 
 if (process.argv[1] && process.argv[1].endsWith('relay.mjs')) {
   const r = startRelay(Number(process.env.PORT || 8790), process.env.BIND || '127.0.0.1'); // BIND=0.0.0.0 inside a container; never exposed on a host without a proxy
-  console.log(`gauntlet relay listening on ws://${process.env.BIND || '127.0.0.1'}:${process.env.PORT || 8790}/r/<CODE>`);
+  console.log(`teltnaug relay listening on ws://${process.env.BIND || '127.0.0.1'}:${process.env.PORT || 8790}/r/<CODE>`);
 }

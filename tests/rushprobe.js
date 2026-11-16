@@ -7,7 +7,7 @@ global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
 let store={};
 global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
-require('./gauntlet.js');
+require('./teltnaug.js');
 let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
 const down=k=>H.keydown({key:k,preventDefault(){}}), up=k=>H.keyup({key:k,preventDefault(){}});
 const results=[];
@@ -38,13 +38,13 @@ const hsBase=globalThis.__hs().length;
   ok('wave 2 alternates to THE RED DRAKE', gg2.enemies[0].name==='THE RED DRAKE', gg2.enemies[0].name);
   ok('wave 2 escalates HP', gg2.enemies[0].hpMax>hp1, 'hp '+hp1+'->'+gg2.enemies[0].hpMax);
 }
-// 3. survive to wave 4 → GAUNTLET PURIST
+// 3. survive to wave 4 → TELTNAUG PURIST
 {
   const killWave=()=>{const gg=g(); if(gg.enemies[0])globalThis.__hurt(gg.enemies[0],1e7,0,{quiet:true}); step(150);};
   killWave(); killWave(); // waves 3 and 4 roll
   const gg=g();
   ok('reaches wave 4', gg.level===4&&gg.enemies.length===1, 'lvl='+gg.level);
-  ok('wave 4 unlocks GAUNTLET PURIST', globalThis.__ach().a.rush===1, JSON.stringify(globalThis.__ach().a.rush));
+  ok('wave 4 unlocks TELTNAUG PURIST', globalThis.__ach().a.rush===1, JSON.stringify(globalThis.__ach().a.rush));
 }
 // 4. death: name entry always, lifetime rush board, no souls, global board untouched
 {
@@ -57,7 +57,7 @@ const hsBase=globalThis.__hs().length;
   const o=globalThis.__rush();
   ok('rush row: score + wave survived', o.rows.length===1&&o.rows[0].s===1500&&o.rows[0].l===4, JSON.stringify(o.rows));
   ok('global hiscore untouched', globalThis.__hs().length===hsBase, 'hs='+globalThis.__hs().length);
-  ok('souls untouched', (store['gauntlet_souls_v1']||'0')==='0', 'souls='+store['gauntlet_souls_v1']);
+  ok('souls untouched', (store['teltnaug_souls_v1']||'0')==='0', 'souls='+store['teltnaug_souls_v1']);
   ok('scores screen in rush mode', gg.state==='scores'&&gg.boardMode==='rush', 'mode='+gg.boardMode);
 }
 // 5. toggle off: normal maze runs are unaffected

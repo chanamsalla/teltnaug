@@ -5,7 +5,7 @@ const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='me
 global.document={getElementById:()=>canvas,addEventListener:(t,f)=>{H[t]=f;}};
 global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
-require('./gauntlet.js');
+require('./teltnaug.js');
 const down=k=>H.keydown({key:k,preventDefault(){}});
 const results=[];
 const ok=(name,cond,detail)=>{results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));};

@@ -1,7 +1,7 @@
 {
-  "name": "gauntlet-relay",
+  "name": "teltnaug-relay",
   "version": "1.0.0",
-  "description": "Dumb WebSocket room relay for Gauntlet online co-op: pairs two clients per room code and forwards messages. Never parses game traffic.",
+  "description": "Dumb WebSocket room relay for Teltnaug online co-op: pairs two clients per room code and forwards messages. Never parses game traffic.",
   "type": "module",
   "main": "relay.mjs",
   "scripts": {

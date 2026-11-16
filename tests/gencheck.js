@@ -2,7 +2,7 @@ const canvas={width:960,height:624,style:{},getContext:()=>ctxP,addEventListener
 const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
 global.document={getElementById:()=>canvas,addEventListener:()=>{}};
 global.window=global;global.addEventListener=()=>{};global.requestAnimationFrame=()=>1;
-require('./gauntlet.js');
+require('./teltnaug.js');
 const MW=64,MH=44;
 function bfs(g, passLocked){
   const seen=new Set();

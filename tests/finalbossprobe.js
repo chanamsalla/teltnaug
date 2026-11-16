@@ -7,7 +7,7 @@ global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
 let soulsStore={};
 global.localStorage={getItem:k=>soulsStore[k]??null,setItem:(k,v)=>{soulsStore[k]=String(v);},removeItem:k=>{delete soulsStore[k];}};
-require('./gauntlet.js');
+require('./teltnaug.js');
 let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
 const down=k=>H.keydown({key:k,preventDefault(){}}), up=k=>H.keyup({key:k,preventDefault(){}});
 const results=[];

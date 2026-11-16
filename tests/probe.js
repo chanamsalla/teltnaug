@@ -5,7 +5,7 @@ const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='me
 global.document={getElementById:()=>canvas,addEventListener:(t,f)=>{handlers[t]=f;}};
 global.window=global;
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
-require('./gauntlet.js');
+require('./teltnaug.js');
 let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
 const down=k=>handlers.keydown({key:k,preventDefault(){}}), up=k=>handlers.keyup({key:k,preventDefault(){}});
 down('2'); step(5);

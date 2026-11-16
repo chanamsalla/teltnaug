@@ -13,7 +13,7 @@ global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
 let store={};
 global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
-require('./gauntlet.js');
+require('./teltnaug.js');
 const g=()=>globalThis.__dbg(), N=()=>globalThis.__net();
 const results=[];
 const ok=(name,cond,detail)=>{results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));};
@@ -63,7 +63,7 @@ press('j');ok('J opens code entry', g().state==='netjoin');
 'ab2'.split('').forEach(press);
 ok('typing builds buffer uppercased', N().buf==='AB2', 'buf='+N().buf);
 press('k');
-ok('4th char auto-connects to relay room path', MOCK.last&&MOCK.last.url==='wss://erickorth.com/gauntlet-ws/r/AB2K', 'url='+(MOCK.last&&MOCK.last.url));
+ok('4th char auto-connects to relay room path', MOCK.last&&MOCK.last.url==='wss://erickorth.com/teltnaug-ws/r/AB2K', 'url='+(MOCK.last&&MOCK.last.url));
 inbox({t:'room',code:'AB2K',role:'guest'});
 ok('room ack -> netwait, guest role', g().state==='netwait'&&N().role==='guest');
 ok('guest sends hello with version', MOCK.last.sent.some(s=>s.t==='hello'&&s.v===1), JSON.stringify(MOCK.last.sent));
@@ -169,7 +169,7 @@ ku('d');
 ok('guest: keyup streams neutral', MOCK.last.sent.some((s,i)=>s.t==='in'&&s.mx===0&&i>=1));
 g().state='title';
 // 11) Task 5: meta isolation + session close semantics
-const storeKeys=()=>Object.keys(store).filter(k=>k.startsWith('gauntlet_'));
+const storeKeys=()=>Object.keys(store).filter(k=>k.startsWith('teltnaug_'));
 // guest: meta writes must never hit storage
 g().state='title'; N().role=null;
 press('g');press('j');'MMMM'.split('').forEach(press);

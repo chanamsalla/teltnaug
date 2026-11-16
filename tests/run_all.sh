@@ -2,8 +2,8 @@
 # Full-suite gate. Run before every commit. Exits nonzero on any failure.
 set -u
 cd "$(dirname "$0")"
-HTML=../gauntlet.html
-JS=gauntlet.js
+HTML=../teltnaug.html
+JS=teltnaug.js
 
 # regenerate extracted JS from the html and syntax-check
 sed -n '/^<script>/,/^<\/script>/p' "$HTML" | sed '1d;$d' > "$JS"
@@ -33,6 +33,7 @@ run juice    juiceprobe.js    ALL_JUICE_TESTS_PASS
 run fly      probfly.js       ALL_FLY_TESTS_PASS
 run cloak    probcloak.js     ALL_CLOAK_TESTS_PASS
 run powers   testpowers.js    ALL_POWERS_TESTS_PASS
+run doors    doorcombatprobe.js ALL_DOOR_COMBAT_TESTS_PASS
 run knight   knightprobe.js   ALL_KNIGHT_TESTS_PASS
 run enemies  enemiesprobe.js  ALL_ENEMIES_TESTS_PASS
 run boss     bossprobe.js     ALL_BOSS_TESTS_PASS
@@ -53,6 +54,7 @@ run coop     coprobep.js      ALL_COOP_TESTS_PASS
 run daily    dailyprobe.js    ALL_DAILY_TESTS_PASS
 run ach      achprobe.js      ALL_ACH_TESTS_PASS
 run rush     rushprobe.js     ALL_RUSH_TESTS_PASS
+run brand    brandprobe.js    ALL_BRAND_TESTS_PASS
 run loop     loopprobe.js     ALL_LOOP_TESTS_PASS
 run net      netprobe.js      ALL_NET_TESTS_PASS
 run snap     snapprobe.js     ALL_SNAP_TESTS_PASS

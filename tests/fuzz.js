@@ -7,7 +7,7 @@ global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
 let store={};
 global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
-require('./gauntlet.js');
+require('./teltnaug.js');
 const g=()=>globalThis.__dbg();
 let t=0, frames=0, errors=0;
 const KEYS=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Shift','Enter','Escape','1','2','3','4','5','c','d','r','a','h','m','o','p','i','j','k','l','u','b','n','e'];

@@ -9,7 +9,7 @@ let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
 const pad={connected:true,axes:[0,0],buttons:Array.from({length:16},()=>({pressed:false,value:0}))};
 const setNav=v=>Object.defineProperty(global,'navigator',{value:v,writable:true,configurable:true});
 setNav({getGamepads:()=>[pad]});
-require('./gauntlet.js');
+require('./teltnaug.js');
 let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
 const press=(i,on)=>{pad.buttons[i].pressed=on;pad.buttons[i].value=on?1:0;};
 const results=[];

@@ -1,0 +1,26 @@
+// Existing browser saves survive the product and URL rename.
+const H={};
+const canvas={width:960,height:624,style:{},getContext:()=>ctxP,addEventListener:(t,f)=>{H[t]=f;}};
+const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
+global.document={getElementById:()=>canvas,addEventListener:(t,f)=>{H[t]=f;}};
+global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
+global.requestAnimationFrame=()=>1;
+const store={};
+global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
+const oldPrefix='teltnaug'.split('').reverse().join('');
+const oldKey=k=>k.replace(/^teltnaug(?=[_.])/,oldPrefix);
+store[oldKey('teltnaug_hiscores_v1')]=JSON.stringify([{n:'OLD',s:4321,l:7,c:1}]);
+store[oldKey('teltnaug_opts_v1')]=JSON.stringify({attack:'z',dash:'Shift',pause:'p',drain:true});
+store[oldKey('teltnaug_mute_v1')]='1';
+store[oldKey('teltnaug_souls_v1')]='42';
+store[oldKey('teltnaug_unlocks_v1')]=JSON.stringify({paladin:true,bombStart:false,regenCharm:false,extraLife:false});
+require('./teltnaug.js');
+const results=[];
+const ok=(name,condition)=>results.push((condition?'PASS':'FAIL')+' '+name);
+ok('high scores migrate',globalThis.__hs().some(e=>e.n==='OLD'&&e.s===4321)&&store.teltnaug_hiscores_v1===store[oldKey('teltnaug_hiscores_v1')]);
+ok('options migrate',globalThis.__opts().attack==='z'&&globalThis.__opts().drain===true&&store.teltnaug_opts_v1===store[oldKey('teltnaug_opts_v1')]);
+ok('sound preference migrates',store.teltnaug_mute_v1==='1'&&store[oldKey('teltnaug_mute_v1')]==='1');
+ok('souls migrate',globalThis.__souls()===42&&store.teltnaug_souls_v1==='42');
+ok('unlock state migrates',globalThis.__unlock('paladin')&&store.teltnaug_unlocks_v1===store[oldKey('teltnaug_unlocks_v1')]);
+console.log(results.join('\n'));
+console.log(results.every(r=>r.startsWith('PASS'))?'ALL_BRAND_TESTS_PASS':'BRAND_TESTS_FAILED');

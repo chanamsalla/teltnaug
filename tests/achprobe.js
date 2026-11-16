@@ -7,7 +7,7 @@ global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
 let store={};
 global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
-require('./gauntlet.js');
+require('./teltnaug.js');
 let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
 const down=k=>H.keydown({key:k,preventDefault(){}}), up=k=>H.keyup({key:k,preventDefault(){}});
 const results=[];
@@ -27,7 +27,7 @@ g().spawnT=9e9; g().enemies=[];
   globalThis.__hurt(e,999,0,{quiet:true});
   ok('first kill unlocks FIRST BLOOD', A().a.first===1, 'ach='+JSON.stringify(A().a));
   ok('bestiary counts the kill', A().b.slime2===1, JSON.stringify(A().b));
-  ok('persisted to storage', JSON.parse(store['gauntlet_ach_v1']).first===1, store['gauntlet_ach_v1']);
+  ok('persisted to storage', JSON.parse(store['teltnaug_ach_v1']).first===1, store['teltnaug_ach_v1']);
 }
 // 2. dragon kill unlocks DRAGONSLAYER
 {
@@ -80,8 +80,8 @@ g().spawnT=9e9; g().enemies=[];
 {
   const before=JSON.stringify(A().a);
   globalThis.__metaReload&&globalThis.__metaReload();
-  store['gauntlet_ach_v1']=before; // simulate: value already in storage
-  ok('achievements survive storage round-trip', JSON.parse(store['gauntlet_ach_v1']).first===1, store['gauntlet_ach_v1']);
+  store['teltnaug_ach_v1']=before; // simulate: value already in storage
+  ok('achievements survive storage round-trip', JSON.parse(store['teltnaug_ach_v1']).first===1, store['teltnaug_ach_v1']);
 }
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_ACH_TESTS_PASS':'ACH_TESTS_FAILED');

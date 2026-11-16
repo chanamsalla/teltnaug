@@ -20,7 +20,7 @@ global.window = global;
 let rafCb = null;
 global.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
 
-require('./gauntlet.js');
+require('./teltnaug.js');
 
 let t = 0;
 const step = (n) => { for (let i = 0; i < n; i++) { t += 16; const cb = rafCb; cb(t); } };

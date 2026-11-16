@@ -14,7 +14,7 @@ global.Image=class FakeImage{
   get src(){return this._src;}
 };
 
-require('./gauntlet.js');
+require('./teltnaug.js');
 const results=[];
 const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));
 

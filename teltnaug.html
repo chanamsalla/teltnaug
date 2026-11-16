@@ -1,6 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>TELTNAUG — clone</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  canvas{image-rendering:pixelated;max-width:100vw;max-height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="624"></canvas>
+<script>
 "use strict";
 /* ------------------------------------------------------------------ */
-/*  GAUNTLET clone — Atari Games 1985 flavor, HTML5 canvas, no deps.  */
+/*  TELTNAUG clone — Atari Games 1985 flavor, HTML5 canvas, no deps.  */
 /* ------------------------------------------------------------------ */
 const cvs=document.getElementById('c'), ctx=cvs.getContext('2d');
 ctx.imageSmoothingEnabled=false;
@@ -117,10 +130,22 @@ const SND={
 };
 
 /* ---- mute + escalating procedural music (Task 22) ---- */
-const MUTE_KEY='gauntle…t.v1';
+function storageGet(key){
+  try{
+    const value=localStorage.getItem(key);
+    if(value!==null)return value;
+    const legacyPrefix='teltnaug'.split('').reverse().join('');
+    const legacyKey=key.replace(/^teltnaug(?=[_.])/,legacyPrefix);
+    if(legacyKey===key)return null;
+    const legacyValue=localStorage.getItem(legacyKey);
+    if(legacyValue!==null){try{localStorage.setItem(key,legacyValue);}catch(e){}}
+    return legacyValue;
+  }catch(e){return null;}
+}
+const MUTE_KEY='teltnaug_mute_v1';
 let MUTED=false, _muteMem=null;
 function muteSave(){_muteMem=MUTED?'1':'0';try{localStorage.setItem(MUTE_KEY,_muteMem);}catch(e){}}
-function muteLoad(){let s=null;try{s=localStorage.getItem(MUTE_KEY);}catch(e){}if(s===null)s=_muteMem;if(s!==null)MUTED=s==='1';}
+function muteLoad(){let s=storageGet(MUTE_KEY);if(s===null)s=_muteMem;if(s!==null)MUTED=s==='1';}
 muteLoad();
 const toggleMute=()=>{MUTED=!MUTED;muteSave();return MUTED;};
 // 8-step bass line (semitone offsets over a root); tempo + timbre escalate with threat
@@ -145,12 +170,12 @@ function musicTick(dt){
 }
 
 /* ---------------- high scores (localStorage, memory fallback) ---------------- */
-const HS_KEY='gauntlet_hiscores_v1';
+const HS_KEY='teltnaug_hiscores_v1';
 const HS_MAX=8;
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 let HS=[];
 const hsMem={};                       // fallback mirror, always written
-function hsGetRaw(){ try{return localStorage.getItem(HS_KEY);}catch(e){return hsMem[HS_KEY]||null;} }
+function hsGetRaw(){ return storageGet(HS_KEY)??hsMem[HS_KEY]??null; }
 function hsSetRaw(v){ hsMem[HS_KEY]=v; try{localStorage.setItem(HS_KEY,v);}catch(e){} }
 function hsSort(){ HS.sort((a,b)=>b.s-a.s); if(HS.length>HS_MAX)HS.length=HS_MAX; }
 function hsLoad(){
@@ -169,7 +194,7 @@ function hsQualifies(gold){
   return HS.length<HS_MAX || gold>HS[HS.length-1].s;
 }
 /* ---- options (Task 21): key remaps + assists, persisted. Assists flag hiscore rows * and x0.6 each ---- */
-const OPTS_KEY='gauntle…s.v1';
+const OPTS_KEY='teltnaug_opts_v1';
 const OPT_ROWS=[
   {id:'attack',label:'ATTACK KEY',key:true},
   {id:'dash',  label:'DASH KEY',  key:true},
@@ -184,7 +209,7 @@ let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
 function optsLoad(){
-  let s=null;try{s=localStorage.getItem(OPTS_KEY);}catch(e){}if(s===null)s=_optsMem;
+  let s=storageGet(OPTS_KEY);if(s===null)s=_optsMem;
   const next={...OPT_DEFAULTS};
   if(s)try{
     const saved=JSON.parse(s);
@@ -198,7 +223,7 @@ function optsLoad(){
 }
 optsLoad();
 /* achievements & bestiary (Task 25): lifetime unlocks, persisted; 'A' on title */
-const ACH_KEY='gauntlet_ach_v1', BEST_KEY='gauntlet_bestiary_v1';
+const ACH_KEY='teltnaug_ach_v1', BEST_KEY='teltnaug_bestiary_v1';
 const ACH_DEFS=[
  {id:'first',n:'FIRST BLOOD',d:'slay your first foe'},
  {id:'exterminator',n:'EXTERMINATOR',d:'100 lifetime kills'},
@@ -211,7 +236,7 @@ const ACH_DEFS=[
  {id:'victor',n:'SABBRA-BANE',d:'defeat Sabbra-Man'},
  {id:'coop',n:'BROTHERHOOD',d:'finish a co-op run'},
  {id:'daily',n:'DAILY DEVOTEE',d:'finish a daily challenge run'},
- {id:'rush',n:'GAUNTLET PURIST',d:'survive to wave 4 in boss rush'},
+ {id:'rush',n:'TELTNAUG PURIST',d:'survive to wave 4 in boss rush'},
 ];
 let ACH={},BEST={};
 function achLoad(){try{ACH=JSON.parse(metaGet(ACH_KEY)||'{}')||{};}catch(e){ACH={};}try{BEST=JSON.parse(metaGet(BEST_KEY)||'{}')||{};}catch(e){BEST={};}}
@@ -230,7 +255,7 @@ function bestiaryKill(e){
 achLoad();
 const assistCount=()=>(OPTS.drain?1:0)+(OPTS.gentle?1:0)+(OPTS.noboss?1:0);
 /* boss rush (Task 26): endless waves of mini-bosses in an arena, lifetime board */
-const RKEY='gauntlet_rush_v1';
+const RKEY='teltnaug_rush_v1';
 function rushLoad(){let o=null;try{o=JSON.parse(metaGet(RKEY)||'null');}catch(e){}if(!o||typeof o!=='object'||!Array.isArray(o.rows))o={rows:[]};return o;}
 function rushAdd(name,gold,wave,cls,assist,c2){
   if(typeof NET!=='undefined'&&NET.role==='guest')return;
@@ -241,7 +266,7 @@ function rushAdd(name,gold,wave,cls,assist,c2){
   return {rank:o.rows.indexOf(e)};
 }
 /* daily challenge (Task 24): date-seeded run, private leaderboard, streak */
-const DKEY='gauntlet_daily_v1';
+const DKEY='teltnaug_daily_v1';
 const _d2=n=>String(n).padStart(2,'0');
 const dayStr=d=>d.getFullYear()+'-'+_d2(d.getMonth()+1)+'-'+_d2(d.getDate());
 const dailySeed=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
@@ -272,7 +297,7 @@ function hsAdd(name,gold,level,cls,win,assist,c2){
 
 /* ---------------- classes ---------------- */
 /* ---------------- souls meta-currency + unlocks (Task 14) ---------------- */
-const SOULS_KEY='gauntlet_souls_v1', UNLOCK_KEY='gauntlet_unlocks_v1';
+const SOULS_KEY='teltnaug_souls_v1', UNLOCK_KEY='teltnaug_unlocks_v1';
 const UNLOCK_ITEMS=[
   {id:'paladin',    name:'PALADIN',      cost:30, d:'unlock 5th class: heavy hammer + shockwave'},
   {id:'bombStart',  name:'BOMB KIT',     cost:10, d:'start each run with a bomb'},
@@ -280,7 +305,7 @@ const UNLOCK_ITEMS=[
   {id:'extraLife',  name:'EXTRA LIFE',   cost:20, d:'+1 starting life'},
 ];
 let SOULS=0, UNLOCKS={paladin:false,bombStart:false,regenCharm:false,extraLife:false};
-function metaGet(k){try{return localStorage.getItem(k);}catch(e){return memGet(k);}}
+function metaGet(k){return storageGet(k)??memGet(k);}
 function metaSet(k,v){ if(typeof NET!=='undefined'&&NET.role==='guest')return; // online guest never writes meta (souls/unlocks/ach/daily/rush) — the host's save owns the run
   memSet(k,v);try{localStorage.setItem(k,v);}catch(e){}}
 const _metaMem={};
@@ -1029,6 +1054,25 @@ function campaignVictory(message,x,y){
 
 /* ---------------- collision helpers ---------------- */
 function solidTile(t){return t===W_T||t===DOOR||t===LDOOR||t===HOLE;}
+function lineBlocked(x0,y0,x1,y1){
+  let tx=Math.floor(x0/T),ty=Math.floor(y0/T);
+  const endX=Math.floor(x1/T),endY=Math.floor(y1/T),dx=x1-x0,dy=y1-y0;
+  const sx=Math.sign(dx),sy=Math.sign(dy);
+  const deltaX=dx===0?Infinity:T/Math.abs(dx),deltaY=dy===0?Infinity:T/Math.abs(dy);
+  let maxX=dx===0?Infinity:((sx>0?(tx+1)*T:tx*T)-x0)/dx;
+  let maxY=dy===0?Infinity:((sy>0?(ty+1)*T:ty*T)-y0)/dy;
+  const blocked=(cx,cy)=>!inMap(cx,cy)||solidTile(G.map[cy*MW+cx]);
+  while(tx!==endX||ty!==endY){
+    if(maxX<maxY){tx+=sx;maxX+=deltaX;if(blocked(tx,ty))return true;}
+    else if(maxY<maxX){ty+=sy;maxY+=deltaY;if(blocked(tx,ty))return true;}
+    else{
+      if(blocked(tx+sx,ty)||blocked(tx,ty+sy))return true;
+      tx+=sx;ty+=sy;maxX+=deltaX;maxY+=deltaY;
+      if(blocked(tx,ty))return true;
+    }
+  }
+  return false;
+}
 function hitWall(x,y,r){
   const x0=Math.floor((x-r)/T), x1=Math.floor((x+r)/T);
   const y0=Math.floor((y-r)/T), y1=Math.floor((y+r)/T);
@@ -1054,9 +1098,9 @@ function bumpDoor(p,dx,dy){
     }else{ SND.locked(); floater('YOU NEED A KEY',p.x,p.y-24,'#ff6a6a'); }
   }else openDoor(d);
 }
-function openDoor(d){
+function openDoor(d,quiet=false){
   for(const [tx,ty] of d.tiles) if(inMap(tx,ty)){G.map[ty*MW+tx]=F;G.dg[ty*MW+tx]=-1;}
-  SND.door(); shake=Math.max(shake,2);
+  if(!quiet){SND.door();shake=Math.max(shake,2);}
 }
 
 /* ---------------- combat ---------------- */
@@ -1107,7 +1151,7 @@ function playerAttack(p,c){
     p.atkT=c.rate; p.atkFx=0.13; SND.swing();
     for(const e of G.enemies.slice()){
       const d=dist(p.x,p.y,e.x,e.y);
-      if(d>p.r+c.range+e.r)continue;
+      if(d>p.r+c.range+e.r||lineBlocked(p.x,p.y,e.x,e.y))continue;
       let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;
       while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
       if(Math.abs(da)<c.arc*p.mods.arc*(1+0.25*(p.wTier-1))/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg*(1+0.35*(p.wTier-1)),c.kb||1,{crit:true,att:p}); // weapon tiers: wider swing, sharper steel
@@ -1159,8 +1203,16 @@ function bombAtPlayer(){
   const p=G.player;
   if(p.bombs<=0||G.state!=='play')return;
   p.bombs--; shake=8; SND.door();
+  for(const d of G.doors.slice()){
+    const inBlast=d.tiles.some(([tx,ty])=>{
+      if(!inMap(tx,ty)||G.map[ty*MW+tx]!==DOOR)return false;
+      const cx=clamp(p.x,tx*T,(tx+1)*T),cy=clamp(p.y,ty*T,(ty+1)*T);
+      return dist(p.x,p.y,cx,cy)<=70;
+    });
+    if(inBlast)openDoor(d,true);
+  }
   for(const e of G.enemies.slice())
-    if(dist(p.x,p.y,e.x,e.y)<70+e.r) damageEnemy(e,60,1.6,{att:p});
+    if(dist(p.x,p.y,e.x,e.y)<70+e.r&&!lineBlocked(p.x,p.y,e.x,e.y)) damageEnemy(e,60,1.6,{att:p});
   for(let i=0;i<26;i++)G.parts.push({x:p.x,y:p.y,vx:(rand()-0.5)*420,vy:(rand()-0.5)*420,life:.6,col:rand()<.5?'#ffae42':'#ff6a2a',size:4});
 }
 
@@ -1269,7 +1321,7 @@ function updatePlayer(p,c,ctl,dt){
       p.shockT=8;
       for(let i=0;i<16;i++){const a=i/16*6.283;G.parts.push({x:p.x+Math.cos(a)*30,y:p.y+Math.sin(a)*30,vx:Math.cos(a)*220,vy:Math.sin(a)*220,life:.4,col:'#ffe8a0',size:3});}
       SND.door(); shake=Math.max(shake||0,4);
-      for(const e of G.enemies.slice())if(dist(e.x,e.y,p.x,p.y)<92)damageEnemy(e,15,2.2,{att:p});
+      for(const e of G.enemies.slice())if(dist(e.x,e.y,p.x,p.y)<92&&!lineBlocked(p.x,p.y,e.x,e.y))damageEnemy(e,15,2.2,{att:p});
     }
   }
   if(p.strT>0)p.strT-=dt; if(p.spdT>0)p.spdT-=dt;
@@ -1755,8 +1807,12 @@ function heroSpriteFrame(p,now=Date.now()){
 function drawPlayer(pk){
   const p=pk||G.player, c=CLASSES[p.cls];
   if(p.dead)return;
-  if(p.invuln>0&&Math.floor(Date.now()/90)%2)return;
   const x=px(p.x), y=py(p.y);
+  if(p.flyT<=0){
+    ctx.save();ctx.fillStyle='rgba(0,0,0,.35)';
+    ctx.beginPath();ctx.ellipse(x,y+2,10,3,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+  if(p.invuln>0&&Math.floor(Date.now()/90)%2)return;
   if(p.cloakT>0)ctx.globalAlpha=0.42+0.12*Math.sin(Date.now()/110);
   if(p.flyT>0){
     const f=Math.sin(Date.now()/90)*4;
@@ -2110,8 +2166,8 @@ function drawEntry(){
 function drawTitle(){
   ctx.textAlign='center';
   ctx.fillStyle='#8a1a1a';ctx.font='bold 84px monospace';
-  ctx.fillText('GAUNTLET',VW/2+5,150+5);
-  ctx.fillStyle='#e83a3a';ctx.fillText('GAUNTLET',VW/2,150);
+  ctx.fillText('TELTNAUG',VW/2+5,150+5);
+  ctx.fillStyle='#e83a3a';ctx.fillText('TELTNAUG',VW/2,150);
   ctx.fillStyle='#a08a60';ctx.font='16px monospace';
   ctx.fillText('an atari-1985-flavored dungeon crawl',VW/2,195);
   // mini high-score board
@@ -2369,7 +2425,7 @@ function frame(t){
     draw();
   }catch(err){ // survive any transient error (browser canvas/audio edge case) instead of locking up
     window.__gErr=(window.__gErr||0)+1; window.__gErrMsg=String(err&&err.message||err);
-    if(window.__gErr===1)console.error('Gauntlet frame error (loop kept alive):',err);
+    if(window.__gErr===1)console.error('Teltnaug frame error (loop kept alive):',err);
   }
 }
 hsLoad();
@@ -2454,8 +2510,8 @@ const NET={role:null,sock:null,code:'',url:'',buf:'',err:'',greeted:false,peerV:
   makeWs:u=>new WebSocket(u)};
 function netUrl(){
   try{const q=new URLSearchParams(location.search).get('net');if(q)return q.replace(/\/+$/,'');}catch(e){}
-  try{const s=localStorage.getItem('gauntlet_net_url');if(s)return s.replace(/\/+$/,'');}catch(e){}
-  return 'wss://erickorth.com/gauntlet-ws';
+  try{const s=storageGet('teltnaug_net_url');if(s)return s.replace(/\/+$/,'');}catch(e){}
+  return 'wss://erickorth.com/teltnaug-ws';
 }
 function netCode(){let s='';for(let i=0;i<4;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s;}
 function netSend(o){if(NET.sock&&NET.sock.readyState===1)NET.sock.send(JSON.stringify(o));}
@@ -2605,3 +2661,6 @@ globalThis.__net=()=>NET;
 globalThis.__setNetFactory=f=>{NET.makeWs=f;};
 globalThis.__netMsg=m=>netMsg(m);
 globalThis.__build=lv=>{if(G.state==='title')G.player=newPlayer(0);buildLevel(lv,false);};
+</script>
+</body>
+</html>

@@ -16,7 +16,7 @@ global.window.AudioContext=class{
   get destination(){return{};}
   get currentTime(){return 0;}
 };
-require('./gauntlet.js');
+require('./teltnaug.js');
 let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
 const down=k=>H.keydown({key:k,preventDefault(){}}), up=k=>H.keyup({key:k,preventDefault(){}});
 const results=[];

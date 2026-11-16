@@ -8,7 +8,7 @@ const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='me
 global.document={getElementById:()=>canvas,addEventListener:(t,f)=>{H[t]=f;}};
 global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
-require('./gauntlet.js');
+require('./teltnaug.js');
 let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
 const key=k=>H.keydown({key:k,preventDefault(){}}), up=k=>H.keyup({key:k,preventDefault(){}});
 const results=[];
@@ -64,7 +64,7 @@ function dieWith(gold){
   ok('confirms into scores screen', g.state==='scores', 'state='+g.state);
   ok('ERI stored at rank 1', g.lastRank===0 && globalThis.__hs()[0].n==='ERI' && globalThis.__hs()[0].s===3000,
      JSON.stringify(globalThis.__hs()[0]));
-  ok('persisted to storage', /ERI/.test(store.gauntlet_hiscores_v1||''), 'key present');
+  ok('persisted to storage', /ERI/.test(store.teltnaug_hiscores_v1||''), 'key present');
   const hs=globalThis.__hs();
   ok('board sorted desc', hs.every((e,i)=>i===0||hs[i-1].s>=e.s));
 }
@@ -72,7 +72,7 @@ function dieWith(gold){
 {
   globalThis.__hsReload();
   ok('reload keeps saved board', globalThis.__hs()[0].n==='ERI', globalThis.__hs()[0].n);
-  store['gauntlet_hiscores_v1']='{{{{corrupt';
+  store['teltnaug_hiscores_v1']='{{{{corrupt';
   globalThis.__hsReload();
   const hs=globalThis.__hs();
   ok('corrupt storage self-heals to seed', hs.length===5&&hs[0].n==='THO', JSON.stringify(hs.slice(0,1)));

@@ -1,11 +1,11 @@
-# Online co-op (Gauntlet vs a friend, over the internet)
+# Online co-op (Teltnaug vs a friend, over the internet)
 
-**Play now: <https://erickorth.com/gauntlet/>** — every completed, test-green feature is published to this URL. Copy `gauntlet.html` to
-`root@72.60.65.251:/var/www/html/gauntlet/index.html` and copy any referenced `assets/` files to the matching paths beneath `/var/www/html/gauntlet/assets/` (no container restart needed). Use SSH key `~/.ssh/nagomiayako`, create a timestamped HTML backup first, and verify local/remote checksums plus public HTTPS responses after upload.
+**Play now: <https://erickorth.com/teltnaug/>** — every completed, test-green feature is published to this URL. Copy `teltnaug.html` to
+`root@72.60.65.251:/var/www/html/teltnaug/index.html` and copy any referenced `assets/` files to the matching paths beneath `/var/www/html/teltnaug/assets/` (no container restart needed). Use SSH key `~/.ssh/nagomiayako`, create a timestamped HTML backup first, and verify local/remote checksums plus public HTTPS responses after upload.
 
 Press **G** at the title → **H** to host (share the 4-letter room code) or **J** to join with a code.
 Host and guest each pick a class; then the dungeon is co-op — the host's machine simulates,
-the guest's screen mirrors it over `wss://erickorth.com/gauntlet-ws`.
+the guest's screen mirrors it over `wss://erickorth.com/teltnaug-ws`.
 
 - Guest controls: same keys as solo P1 (WASD/arrows + attack). To the host you are player two.
 - Cards: each level-up card belongs to whoever leveled up — that player decides. Team cards: host decides (v1).

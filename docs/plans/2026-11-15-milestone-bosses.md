@@ -6,8 +6,8 @@ Extend the normal campaign through level 25 with a distinct boss every fifth lev
 
 ## Tech Stack
 
-- Browser game: dependency-free JavaScript embedded in `gauntlet.html`
-- Generated test source: `tests/gauntlet.js`
+- Browser game: dependency-free JavaScript embedded in `teltnaug.html`
+- Generated test source: `tests/teltnaug.js`
 - Tests: headless Node probes under `tests/`
 - Relay: Node.js and `ws`; boss simulation remains host-side and requires no protocol change
 
@@ -17,12 +17,12 @@ Extend the normal campaign through level 25 with a distinct boss every fifth lev
 - Existing boss probes: `node tests/bossprobe.js && node tests/finalbossprobe.js`
 - Full game gate: `bash tests/run_all.sh`
 - Relay regression gate: `(cd server && npm test)`
-- Syntax check: `node --check tests/gauntlet.js`
+- Syntax check: `node --check tests/teltnaug.js`
 
 ## Project Structure
 
-- `gauntlet.html`: canonical game source, boss definitions, AI, rendering, progression, and victory
-- `tests/gauntlet.js`: generated extraction of the script in `gauntlet.html`
+- `teltnaug.html`: canonical game source, boss definitions, AI, rendering, progression, and victory
+- `tests/teltnaug.js`: generated extraction of the script in `teltnaug.html`
 - `tests/milestonebossprobe.js`: milestone spawning, identity, mechanics, scaling, co-op, and victory regressions
 - `tests/run_all.sh`: full-suite registration
 - `docs/plans/2026-11-15-milestone-bosses.md`: feature contract
@@ -117,6 +117,16 @@ function spawnMilestoneBoss(level){
 - Level 25 is the only normal boss whose defeat triggers campaign victory.
 - Solo, local co-op, and internet snapshot behavior remain valid.
 - The full game and relay suites pass with no skipped tests.
+
+## Door Combat Regression — 2026-11-16
+
+- [x] Melee strikes and Paladin shockwaves cannot damage enemies through solid geometry or closed doors.
+- [x] Wizard bolts continue to stop at solid tiles.
+- [x] Bombs open regular doors in their blast radius; locked doors remain closed and block blast damage.
+- Verification: `node tests/doorcombatprobe.js` and `bash tests/run_all.sh` passed.
+- Published: `https://erickorth.com/teltnaug/`; public page returned HTTP 200 and its HTML checksum matched local and production files.
+- Production backup: `/var/www/html/teltnaug/index.html.bak-door-combat-20261116T164103Z`.
+- Asset backup: `/var/www/html/teltnaug/assets.bak-door-combat-20261116T164103Z.tar.gz`.
 
 ## Open Questions
 

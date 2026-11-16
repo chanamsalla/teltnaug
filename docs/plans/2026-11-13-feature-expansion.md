@@ -1,13 +1,15 @@
-# Gauntlet Clone — Feature Expansion Implementation Plan
+# Teltnaug Clone — Feature Expansion Implementation Plan
 
-> **For Hermes:** implement this plan task-by-task, in order. One feature per commit.
-> Follow the `html5-canvas-game` skill: extract JS → `node --check` → headless probe per feature →
-> full suite (smoke/class/hiscore/stick/gencheck/probe) green **3×** before each commit.
-> Suite runner: `bash tests/run_all.sh` (created in Task 0).
+> **Superseded:** This is a historical plan, not the current implementation guide. Its task list,
+> including the level-9 final boss, has been superseded. Use the current plans instead:
+> [Milestone Boss Campaign](2026-11-15-milestone-bosses.md),
+> [Online Co-op](2026-11-15-online-coop.md), and
+> [Visual Overhaul](2026-11-15-visual-overhaul.md). Do not use this document to decide current
+> campaign progression or remaining work.
 
-**Goal:** evolve the 4-class Gauntlet clone into a replayable roguelite: combat variety (statuses, new enemies, boss), a between-level upgrade/shop economy, powers, richer dungeons, co-op, and a winnable campaign.
+**Goal:** evolve the 4-class Teltnaug clone into a replayable roguelite: combat variety (statuses, new enemies, boss), a between-level upgrade/shop economy, powers, richer dungeons, co-op, and a winnable campaign.
 
-**Architecture:** stays ONE self-contained file (`gauntlet.html`, single `<script>`). All new systems hang off two small foundations (Task 0): a **status-effect map** on player/enemies and a **named modifier bag** (`p.mods`) that every combat/movement/HUD read funnels through. Cards, XP, shop, weapon tiers, and meta-unlocks are all just *sources* that write into `p.mods`. Tests stay headless (Node, DOM-stubbed, frame-stepped).
+**Architecture:** stays ONE self-contained file (`teltnaug.html`, single `<script>`). All new systems hang off two small foundations (Task 0): a **status-effect map** on player/enemies and a **named modifier bag** (`p.mods`) that every combat/movement/HUD read funnels through. Cards, XP, shop, weapon tiers, and meta-unlocks are all just *sources* that write into `p.mods`. Tests stay headless (Node, DOM-stubbed, frame-stepped).
 
 **Tech stack:** vanilla JS, Canvas 2D, WebAudio, localStorage; Node harness in `tests/`.
 
@@ -23,19 +25,19 @@
 
 ### Task 0.1 — Test runner script
 **Objective:** one command runs every suite; the pre-commit gate for all later tasks.
-**Create:** `tests/run_all.sh` — regenerates `tests/gauntlet.js` from the html, `node --check`, runs smoke/class/hiscore/stick/probe/gencheck, prints one PASS/FAIL line each, exits nonzero on any failure.
+**Create:** `tests/run_all.sh` — regenerates `tests/teltnaug.js` from the html, `node --check`, runs smoke/class/hiscore/stick/probe/gencheck, prints one PASS/FAIL line each, exits nonzero on any failure.
 **Verify:** `bash tests/run_all.sh` → all green (current suites pass as of baseline).
 **Commit:** `test: add full-suite runner script`
 
 ### Task 0.2 — Status-effect framework
 **Objective:** generic timed statuses on player AND enemies; no gameplay change yet.
-**Modify:** `gauntlet.html` — add `status:{}` to `newPlayer()` and to `ETYPES` spawn objects; `tickStatuses(ent,dt)` decrements timers, applies per-second effects via a `STATUS_DEFS` table (`poison:{dps}, chill:{speedMul}, burn:{dps}, curse:{dmgMul}, slow:{...}` — defs only, application points wired in Task 2).
+**Modify:** `teltnaug.html` — add `status:{}` to `newPlayer()` and to `ETYPES` spawn objects; `tickStatuses(ent,dt)` decrements timers, applies per-second effects via a `STATUS_DEFS` table (`poison:{dps}, chill:{speedMul}, burn:{dps}, curse:{dmgMul}, slow:{...}` — defs only, application points wired in Task 2).
 **Test:** `tests/statusprobe.js` — apply poison → HP falls over time; timer expires; chill multiplies speed.
 **Commit:** `feat: generic status-effect framework`
 
 ### Task 0.3 — Modifier bag (`p.mods`)
 **Objective:** single place for all future upgrades; combat/movement/HUD read from it.
-**Modify:** `gauntlet.html` — `p.mods={dmg:1,spd:1,arc:1,drain:1,lifesteal:0,thorns:0,goldMul:1,manaRegen:1,might:0,...}`; refactor existing damage/speed/drain computations to multiply through mods (e.g. `sp=c.spd*p.mods.spd`, drain `c.drain*p.mods.drain`). Behavior must be IDENTICAL to baseline with default mods.
+**Modify:** `teltnaug.html` — `p.mods={dmg:1,spd:1,arc:1,drain:1,lifesteal:0,thorns:0,goldMul:1,manaRegen:1,might:0,...}`; refactor existing damage/speed/drain computations to multiply through mods (e.g. `sp=c.spd*p.mods.spd`, drain `c.drain*p.mods.drain`). Behavior must be IDENTICAL to baseline with default mods.
 **Test:** `tests/modsprobe.js` — defaults reproduce baseline damage/speed numbers (compare vs. frozen constants); setting `mods.dmg=2` doubles enemy damage taken.
 **Commit:** `refactor: funnel combat/movement math through player modifier bag`
 
@@ -69,7 +71,7 @@
 
 ---
 
-## Phase 2 — Powers (very Gauntlet)
+## Phase 2 — Powers (very Teltnaug)
 
 ### Task 5 — Wings of Flight
 **Objective:** temporary powerup: player ignores walls (arcade original).
@@ -128,7 +130,7 @@
 **Commit:** `feat: weapon tier pickups with visible weapon change`
 
 ### Task 14 — Meta unlocks via Souls
-**Objective:** each run banks `souls = floor(gold/500)` to localStorage (`gauntlet_souls_v1` + memory fallback). Spend on title screen (M = merchant of boons, separate screen from hiscores): UNLOCK 5th class Paladin (souls 30: heavy hammer, innate shockwave 8s), starting bonus items (bomb start 10, regen charm 15), extra starting life 20. Persist unlocks (`gauntlet_unlocks_v1`); title shows locked classes dim.
+**Objective:** each run banks `souls = floor(gold/500)` to localStorage (`teltnaug_souls_v1` + memory fallback). Spend on title screen (M = merchant of boons, separate screen from hiscores): UNLOCK 5th class Paladin (souls 30: heavy hammer, innate shockwave 8s), starting bonus items (bomb start 10, regen charm 15), extra starting life 20. Persist unlocks (`teltnaug_unlocks_v1`); title shows locked classes dim.
 **Test:** `tests/metaprobe.js` — souls persist + spend; locked class selectable only after unlock; unlocks survive `__hsReload`-style reload of both stores.
 **Commit:** `feat: souls bank, title-screen boon shop, unlockable Paladin class`
 
@@ -156,7 +158,7 @@
 ## Phase 6 — Economy & structure
 
 ### Task 18 — The Merchant (between-level shop)
-**Objective:** on level clear, ~50% chance the card picker is replaced by the MERCHANT screen: 4 items w/ prices (full heal 200g, +1 life 500g, bomb 150g, random potion 100g, weapon tier 400g, "cursed" gamble: 300g for random Wonder effect), spend gold, ENTER to leave. Gauntlet's canonical NPC.
+**Objective:** on level clear, ~50% chance the card picker is replaced by the MERCHANT screen: 4 items w/ prices (full heal 200g, +1 life 500g, bomb 150g, random potion 100g, weapon tier 400g, "cursed" gamble: 300g for random Wonder effect), spend gold, ENTER to leave. Teltnaug's canonical NPC.
 **Test:** `tests/shopprobe.js` — gold deducted, item delivered, can't overspend (clamped), ENTER proceeds; shop-vs-card alternation deterministic by level parity (testable) rather than pure random.
 **Commit:** `feat: between-level merchant shop with gold economy`
 

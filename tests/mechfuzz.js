@@ -7,7 +7,7 @@ global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
 let store={};
 global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
-require('./gauntlet.js');
+require('./teltnaug.js');
 const g=()=>globalThis.__dbg();
 let t=0, errs=0;
 function frames(n){for(let i=0;i<n;i++){t+=16;try{rafCb(t);}catch(e){errs++;console.log('THROW :: '+e.stack.split('\n').slice(0,4).join(' | '));if(errs>5)process.exit(1);}}}

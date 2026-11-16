@@ -1,7 +1,7 @@
 const canvas={width:960,height:624,style:{},getContext:()=>new Proxy({},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(){return true;}}),addEventListener:()=>{}};
 global.document={getElementById:()=>canvas,addEventListener:()=>{}};
 global.window=global;global.addEventListener=()=>{};global.requestAnimationFrame=()=>1;
-require('./gauntlet.js');
+require('./teltnaug.js');
 globalThis.__build(1);
 const g=globalThis.__dbg();
 let out='';

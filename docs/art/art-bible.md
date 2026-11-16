@@ -1,8 +1,8 @@
-# Gauntlet Visual Art Bible
+# Teltnaug Visual Art Bible
 
 ## Direction
 
-Gauntlet uses refined 16-bit dark fantasy: crisp SNES-era pixel art, readable top-down silhouettes, restrained animation, and modern light and impact effects. Gameplay information always wins over decoration.
+Teltnaug uses refined 16-bit dark fantasy: crisp SNES-era pixel art, readable top-down silhouettes, restrained animation, and modern light and impact effects. Gameplay information always wins over decoration.
 
 Reference: `visual-direction-16bit-v1.png`.
 

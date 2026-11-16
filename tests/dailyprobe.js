@@ -7,7 +7,7 @@ global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
 let store={};
 global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
-require('./gauntlet.js');
+require('./teltnaug.js');
 let t=0;const step=n=>{for(let i=0;i<n;i++){t+=16;const cb=rafCb;cb&&cb(t);}};
 const down=k=>H.keydown({key:k,preventDefault(){}}), up=k=>H.keyup({key:k,preventDefault(){}});
 const results=[];
@@ -47,12 +47,12 @@ const snap=()=>{const gg=g();let h=0;const s=JSON.stringify([gg.map,gg.enemies.l
   ok('daily row added (CCC 800)', o.rows.length===1&&o.rows[0].s===800&&o.rows[0].n==='CCC', JSON.stringify(o.rows));
   ok('daily submit unlocks DAILY DEVOTEE', globalThis.__ach().a.daily===1, JSON.stringify(globalThis.__ach().a));
   ok('global hiscore untouched', globalThis.__hs().length===hsBase, 'hs='+globalThis.__hs().length+' base='+hsBase);
-  ok('souls not banked from daily', store['gauntlet_souls_v1']==='100', 'souls='+store['gauntlet_souls_v1']);
+  ok('souls not banked from daily', store['teltnaug_souls_v1']==='100', 'souls='+store['teltnaug_souls_v1']);
   ok('scores screen shows daily board', gg.state==='scores'&&gg.boardMode==='daily', 'mode='+gg.boardMode);
 }
 // 4. streak: yesterday 2 -> today 3; same-day rerun stays; older resets to 1
 {
-  const D='gauntlet_daily_v1';
+  const D='teltnaug_daily_v1';
   const d0=new Date(); const p2d=new Date(); p2d.setDate(d0.getDate()-2);
   const y=new Date(); y.setDate(d0.getDate()-1);
   const ds=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -102,7 +102,7 @@ const snap=()=>{const gg=g();let h=0;const s=JSON.stringify([gg.map,gg.enemies.l
   step(3);
   if(g5.state==='entry'){down('Enter'); up('Enter');}
   ok('normal run submits to global board', globalThis.__hs().some(e=>e.s===2000)&&globalThis.__daily().rows.every(e=>e.s!==2000), 'hs='+JSON.stringify(globalThis.__hs().slice(0,2)));
-  ok('normal run banks souls', JSON.parse(store['gauntlet_souls_v1'])>100, 'souls='+store['gauntlet_souls_v1']);
+  ok('normal run banks souls', JSON.parse(store['teltnaug_souls_v1'])>100, 'souls='+store['teltnaug_souls_v1']);
 }
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_DAILY_TESTS_PASS':'DAILY_TESTS_FAILED');
