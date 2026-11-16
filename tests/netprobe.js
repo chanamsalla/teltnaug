@@ -83,6 +83,7 @@ inbox({t:'hi'});
 ok('host sees relay hi (greeted)', N().greeted===true);
 inbox({t:'hello',v:1});
 ok('host welcomes compatible guest', MOCK.last.sent.some(s=>s.t==='welcome'&&s.v===1));
+ok('host advances to class selection after handshake', g().state==='netready', 'state='+g().state);
 inbox({t:'hello',v:99});
 ok('host refuses wrong version with badv', MOCK.last.sent.some(s=>s.t==='badv'));
 press('Escape');
@@ -128,6 +129,7 @@ inbox({t:'room',code:'TEST',role:'host'});
 inbox({t:'hi'});
 inbox({t:'hello',v:1});
 ok('host: peerV set after compatible hello', N().peerV===1);
+ok('host: compatible hello opens class selection', g().state==='netready', 'state='+g().state);
 press('1'); // start run with friend waiting -> auto pickreq
 ok('host: run start sends pickreq + p2pick frozen', g().p2pick===true&&MOCK.last.sent.some(s=>s.t==='pickreq'), 'p2pick='+g().p2pick);
 inbox({t:'cls',n:3});

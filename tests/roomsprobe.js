@@ -54,6 +54,21 @@ const T=32; // world tile px (matches engine const); used only for probe math
   ok('no ping-pong', Math.abs(g.player.x-x1)<1, 'x '+x1.toFixed(0)+' -> '+g.player.x.toFixed(0));
 }
 // 3. vault: corner gold + gargoyles on entry
+// 2b. in co-op, a portal keeps the party and shared camera together
+{
+  globalThis.__dbg().state='title';
+  down('c');up('c');down('1');up('1');step(3);down('Enter');up('Enter');down('2');up('2');step(2);
+  const gg=globalThis.__dbg(), twin=gg.rooms[gg.rooms.indexOf(gg.start)===0?2:0], tc=RC(twin);
+  gg.player2.x=gg.player.x+80;gg.player2.y=gg.player.y;
+  gg.items.push({x:gg.player.x,y:gg.player.y,type:'tpad',tx:tc.x,ty:tc.y});
+  step(2);
+  const partyGap=dist(gg.player.x,gg.player.y,gg.player2.x,gg.player2.y);
+  const cam=globalThis.__cam;
+  const camCx=cam.x+canvas.width/2,camCy=cam.y+(canvas.height-48)/2;
+  ok('co-op portal moves both players together', dist(gg.player.x,gg.player.y,tc.x,tc.y)<2&&partyGap<48, 'gap='+partyGap.toFixed(0));
+  ok('camera remains centered on teleported party', dist(camCx,camCy,tc.x,tc.y)<300, 'camera distance='+dist(camCx,camCy,tc.x,tc.y).toFixed(0));
+}
+// 3. vault: corner gold + gargoyles on entry
 {
   const g=start(0);
   const r=g.vaultRoom, c=RC(r);

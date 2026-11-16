@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "images": {
+    "warrior": "heroes/warrior.png",
+    "valkyrie": "heroes/valkyrie.png",
+    "elf": "heroes/elf.png",
+    "wizard": "heroes/wizard.png",
+    "paladin": "heroes/paladin.png",
+    "foundationalEnemies": "enemies/foundational.png",
+    "rangedEnemies": "enemies/ranged.png"
+  },
+  "sprites": {
+    "hero.warrior": {
+      "image": "warrior",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 16, "y": 27 },
+      "directions": ["down", "left", "right", "up"],
+      "animations": {
+        "idle": { "start": 0, "frames": 2, "stepMs": 320 },
+        "walk": { "start": 2, "frames": 4, "stepMs": 110 },
+        "attack": { "start": 6, "frames": 2, "stepMs": 65 }
+      }
+    },
+    "hero.valkyrie": {
+      "image": "valkyrie",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 16, "y": 27 },
+      "directions": ["down", "left", "right", "up"],
+      "animations": {
+        "idle": { "start": 0, "frames": 2, "stepMs": 280 },
+        "walk": { "start": 2, "frames": 4, "stepMs": 90 },
+        "attack": { "start": 6, "frames": 2, "stepMs": 60 }
+      }
+    },
+    "hero.elf": {
+      "image": "elf",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 16, "y": 27 },
+      "directions": ["down", "left", "right", "up"],
+      "animations": {
+        "idle": { "start": 0, "frames": 2, "stepMs": 260 },
+        "walk": { "start": 2, "frames": 4, "stepMs": 80 },
+        "attack": { "start": 6, "frames": 2, "stepMs": 55 }
+      }
+    },
+    "hero.wizard": {
+      "image": "wizard",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 16, "y": 27 },
+      "directions": ["down", "left", "right", "up"],
+      "animations": {
+        "idle": { "start": 0, "frames": 2, "stepMs": 340 },
+        "walk": { "start": 2, "frames": 4, "stepMs": 130 },
+        "attack": { "start": 6, "frames": 2, "stepMs": 90 }
+      }
+    },
+    "hero.paladin": {
+      "image": "paladin",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 16, "y": 27 },
+      "directions": ["down", "left", "right", "up"],
+      "animations": {
+        "idle": { "start": 0, "frames": 2, "stepMs": 360 },
+        "walk": { "start": 2, "frames": 4, "stepMs": 145 },
+        "attack": { "start": 6, "frames": 2, "stepMs": 105 }
+      }
+    },
+    "enemy.foundational": {
+      "image": "foundationalEnemies",
+      "frame": { "w": 96, "h": 192 },
+      "columns": 4,
+      "pivot": { "x": 48, "y": 166 }
+    },
+    "enemy.ranged": {
+      "image": "rangedEnemies",
+      "frame": { "w": 96, "h": 192 },
+      "columns": 4,
+      "pivot": { "x": 48, "y": 166 }
+    }
+  }
+}

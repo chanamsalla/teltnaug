@@ -21,6 +21,7 @@ run () {  # name  file  success-marker
 }
 
 run smoke    smoketest.js     SMOKE_OK
+run art      artprobe.js      ALL_ART_TESTS_PASS
 run class    classprobe.js    ALL_CLASS_TESTS_PASS
 run hiscore  hiscoreprobe.js  ALL_HISCORE_TESTS_PASS
 run stuck    stickprobe.js    ALL_STUCK_TESTS_PASS
@@ -35,6 +36,7 @@ run powers   testpowers.js    ALL_POWERS_TESTS_PASS
 run knight   knightprobe.js   ALL_KNIGHT_TESTS_PASS
 run enemies  enemiesprobe.js  ALL_ENEMIES_TESTS_PASS
 run boss     bossprobe.js     ALL_BOSS_TESTS_PASS
+run milestones milestonebossprobe.js ALL_MILESTONE_BOSSES_PASS
 run cards    cardsprobe.js    ALL_CARDS_TESTS_PASS
 run xp       xpprobe.js       ALL_XP_TESTS_PASS
 run tiers    probtiers.js     ALL_TIER_TESTS_PASS

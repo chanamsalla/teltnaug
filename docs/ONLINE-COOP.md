@@ -1,7 +1,7 @@
 # Online co-op (Gauntlet vs a friend, over the internet)
 
-**Play now: <https://erickorth.com/gauntlet/>** — publish a new build by copying `gauntlet.html` to
-`root@72.60.65.251:/var/www/html/gauntlet/index.html` (no container restart needed).
+**Play now: <https://erickorth.com/gauntlet/>** — every completed, test-green feature is published to this URL. Copy `gauntlet.html` to
+`root@72.60.65.251:/var/www/html/gauntlet/index.html` and copy any referenced `assets/` files to the matching paths beneath `/var/www/html/gauntlet/assets/` (no container restart needed). Use SSH key `~/.ssh/nagomiayako`, create a timestamped HTML backup first, and verify local/remote checksums plus public HTTPS responses after upload.
 
 Press **G** at the title → **H** to host (share the 4-letter room code) or **J** to join with a code.
 Host and guest each pick a class; then the dungeon is co-op — the host's machine simulates,
@@ -16,3 +16,5 @@ the guest's screen mirrors it over `wss://erickorth.com/gauntlet-ws`.
 
 Server code + deployment: `server/` and `docs/DEPLOY-RELAY.md`.
 Full design: `docs/plans/2026-11-15-online-coop.md`.
+
+Latest visual deployment: 2026-11-15, Paladin sprite slice. Production backup: `index.html.bak-paladin-20261115T2310Z`. See the visual-overhaul plan for all per-hero deployment records.

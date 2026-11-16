@@ -1,4 +1,4 @@
-// mini-boss every 3rd level (Task 10)
+// campaign milestone bosses every 5th level
 const H={};
 const canvas={width:960,height:624,style:{},getContext:()=>ctxP,addEventListener:(t,f)=>{H[t]=f;}};
 const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
@@ -20,17 +20,17 @@ function startLevel(lv){
   return g;
 }
 
-// 1. boss present on 3/6/9, absent on 1/2/4/5
+// 1. boss present on milestone levels, absent between milestones
 {
-  for(const lv of [1,2,4,5]){ const g=startLevel(lv);
+  for(const lv of [1,2,3,4,6]){ const g=startLevel(lv);
     ok('no boss on L'+lv, !g.enemies.some(e=>e.boss), 'bosses:'+g.enemies.filter(e=>e.boss).length); }
-  for(const lv of [3,6,9]){ const g=startLevel(lv);
+  for(const lv of [5,10,15,20,25]){ const g=startLevel(lv);
     const b=g.enemies.find(e=>e.boss);
     ok('boss on L'+lv, !!b, 'boss: '+(b?b.name:'none')); }
 }
 // 2. boss has ~3x hp and stands OUTSIDE the grail room, near its door
 {
-  const g=startLevel(3);
+  const g=startLevel(5);
   const b=g.enemies.find(e=>e.boss);
   ok('boss hp >= 3x skeleton base', b.hp>=130, 'hp='+b.hp);
   const gr=g.grailRoom, T=32;
@@ -43,7 +43,7 @@ function startLevel(lv){
 }
 // 3. boss charges: big displacement burst when chargeT fires
 {
-  const g=startLevel(3);
+  const g=startLevel(5);
   const b=g.enemies.find(e=>e.boss), p=g.player;
   const d=Math.max(64, Math.min(140, g.start.w*32/2-64)); // stay inside the open start room
   b.x=p.x+d; b.y=p.y;
@@ -55,7 +55,7 @@ function startLevel(lv){
 }
 // 4. killing the boss drops 250+ gold and a potion
 {
-  const g=startLevel(3);
+  const g=startLevel(5);
   const b=g.enemies.find(e=>e.boss), p=g.player;
   b.hp=30; b.spd=0;
   p.x=b.x-40; p.y=b.y; p.bombs=1; p.invuln=9999;

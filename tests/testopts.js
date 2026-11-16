@@ -58,17 +58,17 @@ const start=cls=>{globalThis.__dbg().state='title';down(String(cls+1));step(3);c
   ok('gentle spawn x1.6 interval', Math.abs(t1-t0*1.6)<0.01, t0+' -> '+t1);
   globalThis.__setOpt('gentle',false);
 }
-// 5. no-boss assist skips miniboss AND final boss
+// 5. no-boss assist skips milestone and final bosses
 {
   globalThis.__setOpt('noboss',true);
-  globalThis.__dbg().state='title'; globalThis.__build(3);
+  globalThis.__dbg().state='title'; globalThis.__build(5);
   let g=globalThis.__dbg();
   const noMini=!g.enemies.some(e=>e.boss);
-  globalThis.__dbg().state='title'; globalThis.__build(9);
+  globalThis.__dbg().state='title'; globalThis.__build(25);
   g=globalThis.__dbg();
   ok('noboss skips miniboss and sabbra', noMini&&!g.enemies.some(e=>e.final), 'miniboss ok:'+noMini+' sabbra:'+!!g.enemies.find(e=>e.final));
   globalThis.__setOpt('noboss',false);
-  globalThis.__dbg().state='title'; globalThis.__build(9);
+  globalThis.__dbg().state='title'; globalThis.__build(25);
   g=globalThis.__dbg();
   ok('bosses return when assist off', !!g.enemies.find(e=>e.final), '');
 }
@@ -111,6 +111,21 @@ const start=cls=>{globalThis.__dbg().state='title';down(String(cls+1));step(3);c
   down('Enter'); up('Enter');
   const row=globalThis.__hs().find(e=>e.a===1);
   ok('assist hiscore = 60% score', !!row&&row.s===600, 'row='+JSON.stringify(row));
+  globalThis.__optsReset();
+}
+// 8. malformed persisted options fall back to safe defaults
+{
+  globalThis.__optsReset();
+  globalThis.__setOpt('drain',true);
+  const key=Object.keys(store).find(k=>store[k].includes('"drain"'));
+  store[key]=JSON.stringify({attack:null,dash:42,pause:false,drain:'yes',gentle:1,noboss:null,extra:'ignored'});
+  globalThis.__optsReload();
+  ok('invalid bindings fall back to defaults', O().attack===' '&&O().dash==='Shift'&&O().pause==='p', JSON.stringify(O()));
+  ok('invalid assist flags fall back to defaults', O().drain===false&&O().gentle===false&&O().noboss===false, JSON.stringify(O()));
+  ok('unknown persisted options are ignored', !Object.prototype.hasOwnProperty.call(O(),'extra'), JSON.stringify(O()));
+  let inputSafe=true;
+  try{start(0);down('x');up('x');}catch(e){inputSafe=false;}
+  ok('invalid saved bindings cannot break input', inputSafe, JSON.stringify(O()));
   globalThis.__optsReset();
 }
 console.log(results.join('\n'));
