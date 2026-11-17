@@ -7,16 +7,17 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 ## Phase 1: Combat foundation
 
 ### Task 1: Align player and monster hitboxes; preserve melee hits on overlap
-- [ ] Inspect visible sprite bounds, movement collision radii, enemy contact radii, and attack reach.
-- [ ] Make the player and monster collision shapes match their intended visible footprints.
+- [x] Inspect visible sprite bounds, movement collision radii, enemy contact radii, and attack reach. Hero frames are 32×32 at native scale; regular enemy frames are 96×192 drawn at 0.27×.
+- [x] Tune hero radii by class to `[11, 9, 9, 8, 10]` and regular monster radii to match their typical rendered widths. Boss-specific radii remain calibrated to their enlarged art.
 - [x] Ensure an enemy whose hitbox overlaps the attacking player can still be hit at close range. Deployed as a first slice; wall blocking and ordinary swing arcs remain in effect.
 - [x] Add a deterministic regression for a Valkyrie hitting an overlapping enemy outside her swing arc.
 - [x] Keep monsters outside living players' collision circles during movement, knockback, and recovery from an existing overlap.
 - [x] Preserve contact damage when monster and player bodies touch without overlapping.
 - [x] Add deterministic regressions for exact-center overlap and contact damage at the collision boundary.
-- [ ] Expand overlap attack coverage across melee heroes and verify player contact damage against enemy classes.
+- [x] Expand overlap attack coverage across all melee heroes and verify player contact damage and separation across enemy classes.
 - **Published slice:** commit `6bc10f0` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `f84df41add0ea12a24098c7ee64b0725053116ec90044877be32827f9177e1d9`. Backup: `index.html.bak-hitbox-20261117T0141Z`.
 - **Published body-collision fix:** commit `bfca461` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `5e259666f5686fb816f3e553371e3e185fcd2b9674a151986f6ffc0192beb7d4`. Backup: `index.html.bak-body-collision-20261117T0206Z`.
+- **Published radius alignment:** commit `a47396d` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `ab7a6b67823d563d584fd3ea7611cabed6be7483de481b77ef22fca963b29266`. Backup: `index.html.bak-hitbox-radii-20261117T0230Z`.
 - **Dependencies:** None.
 
 ## Phase 2: Gameplay and runtime bugs

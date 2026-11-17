@@ -24,7 +24,7 @@
 
 See [`bug-backlog-plan.md`](bug-backlog-plan.md) for scope, acceptance criteria, dependencies, and release workflow.
 
-- [ ] Task 1: Align combat hitboxes and allow melee damage at overlap. Melee overlap and monster/player body separation are published and pushed (`6bc10f0`, `bfca461`); player/monster footprint alignment and broader attack coverage remain.
+- [x] Task 1: Align combat hitboxes and allow melee damage at overlap. Melee overlap, player/monster body separation, and measured radius alignment are published and pushed (`6bc10f0`, `bfca461`, `a47396d`).
 - [ ] Task 2: Fix green-potion refresh behavior.
 - [ ] Task 3: Ensure bomb screen shake ends.
 - [ ] Task 4: Prevent host tab-out freezes and crashes.
