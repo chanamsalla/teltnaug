@@ -64,7 +64,7 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - [x] Ensure selecting or buying an item cannot duplicate team purchases; the host validates guest requests against shared stock and gold.
 - [x] Add regression coverage for guest snapshot visibility, guest requests, host-authoritative purchase validation, and local P2 selection.
 - **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `be3cb9b5aaddc7b89a49cc08169aa24cecc0370c5107b998c96fa461bc745594`; HTTPS returned 200.
-- **GitHub:** commit and push recorded after deployment.
+- **GitHub:** `fe2f158` pushed to `origin/main` (`git@github.com:chanamsalla/teltnaug.git`).
 - **Backup:** `index.html.bak-player2-shop-20261117T032839Z`.
 - **Verification:** focused co-op shop probe passes; complete suite passes except the pre-existing intermittent Sabbra phase-three probe failure (`shots=`); relay suite passes.
 - **Dependencies:** None.
