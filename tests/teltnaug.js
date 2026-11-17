@@ -647,12 +647,21 @@ const SHOP_ITEMS=[
     else if(s==='blue'){if(p.maxMana)p.mana=p.maxMana;else p.spdT=15;}
     else{p.status={};p.dotAcc=0;}}},
   {n:'WEAPON TIER', p:400, d:'sharpen your blade (+1)',   f:p=>{if(p.wTier<3)p.wTier++;else p.gold+=80;}},
-  {n:'??? CURSED',  p:300, d:'a random WONDROUS effect',  f:p=>{wonderEffect();}},
+  {n:'??? CURSED',  p:300, d:'a random WONDROUS effect',  f:p=>{wonderEffect(p);}},
 ];
 function shopStock(){
   const pool=SHOP_ITEMS.slice(), out=[];
   for(let i=0;i<4&&pool.length;i++)out.push({it:pool.splice(rand()*pool.length|0,1)[0],sold:false});
   return out;
+}
+function buyShopItem(index,buyer){
+  const slot=(G.shopStock||[])[index];
+  if(!slot||slot.sold||!buyer||buyer.dead||G.player.gold<slot.it.p)return false;
+  G.player.gold-=slot.it.p;
+  if(G.player2)G.player2.gold=G.player.gold;
+  slot.sold=true;slot.it.f(buyer);
+  SND.shopCoin();floater('-'+slot.it.p+'g  '+slot.it.n,buyer.x,buyer.y-30,'#ffd85a');
+  return true;
 }
 function pickCards(p){
   const pool=CARDS.filter(c=>!c.cls||!p||c.cls.includes(p.cls)); // never offer dead cards (mana boons to melee)
@@ -2062,7 +2071,7 @@ function drawShop(){
   ctx.fillStyle='#a89878';ctx.font='14px monospace';
   ctx.fillText('"gold spends easier down here, hero"',VW/2,VH/2-135);
   ctx.fillStyle='#ffe28a';ctx.font='bold 18px monospace';
-  ctx.fillText('GOLD: '+G.player.gold,VW/2,VH/2-105);
+  ctx.fillText('TEAM GOLD: '+G.player.gold,VW/2,VH/2-105);
   const st=G.shopStock||[];
   st.forEach((s,i)=>{
     const cx=VW/2+(i-(st.length-1)/2)*215, y=VH/2-70, w=185, h=175;
@@ -2078,7 +2087,9 @@ function drawShop(){
     ctx.fillText(s.it.d,cx,y+104);
   });
   ctx.fillStyle='#ffe28a';ctx.font='bold 16px monospace';
-  ctx.fillText('1-4 TO BUY    ENTER TO DESCEND',VW/2,VH/2+150);
+  const controls=NET.role==='guest'?'1-4 BUY FOR P2    HOST DESCENDS':
+    G.player2?'1-4 BUY FOR P1    IJKL BUY FOR P2    ENTER TO DESCEND':'1-4 TO BUY    ENTER TO DESCEND';
+  ctx.fillText(controls,VW/2,VH/2+150);
   ctx.textAlign='left';
 }
 function drawOpts(){
@@ -2263,16 +2274,16 @@ function onKeyDown(e){
     return;
   }
   if(G.state==='shop'){
-    if(NET.role==='guest')return; // v1: shop screen is host-driven for the team (guest watches)
-    if(k==='Enter'){G.state='trans';G.transT=1.6;SND.key();return;}
-    const ci={'1':0,'2':1,'3':2,'4':3}[k];
-    if(ci!==undefined){
-      const s=(G.shopStock||[])[ci];
-      if(s&&!s.sold&&G.player.gold>=s.it.p){
-        G.player.gold-=s.it.p; s.sold=true; s.it.f(G.player);
-        SND.shopCoin(); floater('-'+s.it.p+'g  '+s.it.n,G.player.x,G.player.y-30,'#ffd85a');
-      }else SND.locked();
+    if(k==='Enter'){if(NET.role!=='guest'){G.state='trans';G.transT=1.6;SND.key();}return;}
+    const p2Index=({i:0,j:1,k:2,l:3})[k];
+    const index=NET.role==='guest'?({'1':0,'2':1,'3':2,'4':3}[k]):
+      (p2Index!==undefined&&G.player2?p2Index:({'1':0,'2':1,'3':2,'4':3}[k]));
+    if(index!==undefined){
+      if(NET.role==='guest')netSend({t:'buy',i:index});
+      else if(!buyShopItem(index,p2Index!==undefined&&G.player2?G.player2:G.player))SND.locked();
+      return;
     }
+    if(NET.role==='guest')return; // host alone advances the shared team to the next level
     return;
   }
 
@@ -2567,6 +2578,7 @@ function b64d(b){const s=atob(b);const u=new Uint8Array(s.length);for(let i=0;i<
 function buildSnap(){ // host -> guest world state (map travels separately, once per level, via t:'m')
   return {t:'s',v:NETVER,st:G.state,lv:G.level,low:!!G.lowHp,
     pl:jsonish(G.players),en:jsonish(G.enemies),it:jsonish(G.items),pr:jsonish(G.projs),
+    shop:G.state==='shop'?(G.shopStock||[]).map(s=>({it:{n:s.it.n,p:s.it.p,d:s.it.d},sold:!!s.sold})):null,
     rm:(G.rooms||[]).map(r=>({x:r.x,y:r.y,w:r.w,h:r.h,revealed:!!r.revealed})),
     tp:jsonish(G.traps||[]),cr:jsonish(G.crumbs||[]),
     card:G.cardChoices?{ch:jsonish(G.cardChoices),kind:G.cardKind,xp:G.xpP?G.players.indexOf(G.xpP):-1}:null,
@@ -2577,6 +2589,7 @@ function applySnap(s){ // guest: become a mirror of the host world; guest never 
   if(G.state==='netmenu'||G.state==='netjoin'||G.state==='netpick')return; // still in handshake screens
   G.state=s.st;G.level=s.lv;G.lowHp=!!s.low;
   G.players=s.pl;G.player=s.pl[0]||G.player;G.player2=s.pl[1]||null;
+  G.shopStock=Array.isArray(s.shop)?s.shop.map(v=>({it:{n:v.it.n,p:v.it.p,d:v.it.d},sold:!!v.sold})):null;
   G.enemies=s.en;G.items=s.it;G.projs=s.pr;G.traps=s.tp;G.crumbs=s.cr;G.rooms=s.rm;
   if(s.card){G.cardChoices=s.card.ch;G.cardKind=s.card.kind;G.xpP=s.card.xp>=0?G.players[s.card.xp]:null;}
   else{G.cardChoices=null;G.cardKind=null;G.xpP=null;}
@@ -2642,6 +2655,10 @@ function netMsg(m){
   else if(m.t==='pickreq'&&NET.role==='guest'){G.state='netpick';SND.key();}
   else if(m.t==='p2ok'&&NET.role==='guest'){G.state='netwait';}
   else if(m.t==='pause'&&NET.role==='guest'&&NET.peerV)G.paused=!!m.paused;
+  else if(m.t==='buy'&&NET.role==='host'&&NET.peerV&&G.state==='shop'){
+    const i=Number(m.i);
+    if(Number.isInteger(i)&&G.player2)buyShopItem(i,G.player2);
+  }
   else if(m.t==='in'&&NET.role==='host'&&NET.peerV){ // guest control state (numbers arrive as sent: -1/0/1 + bools)
     vIn.mx=+m.mx||0;vIn.my=+m.my||0;vIn.atk=!!m.atk;
   }

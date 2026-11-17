@@ -50,6 +50,7 @@ run theme    themeprobe.js    ALL_THEME_TESTS_PASS
 run rooms    roomsprobe.js    ALL_ROOMS_TESTS_PASS
 run hazard   hazardprobe.js   ALL_HAZARD_TESTS_PASS
 run shop     shopprobe.js     ALL_SHOP_TESTS_PASS
+run coopshop coopshopprobe.js ALL_COOP_SHOP_TESTS_PASS
 run finalboss finalbossprobe.js ALL_FINALBOSS_TESTS_PASS
 run pad      testpad.js       ALL_PAD_TESTS_PASS
 run opts     testopts.js      ALL_OPTS_TESTS_PASS

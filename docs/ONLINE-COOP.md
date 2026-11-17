@@ -9,7 +9,7 @@ the guest's screen mirrors it over `wss://erickorth.com/teltnaug-ws`.
 
 - Guest controls: same keys as solo P1 (WASD/arrows + attack). To the host you are player two.
 - Cards: each level-up card belongs to whoever leveled up — that player decides. Team cards: host decides (v1).
-- Shop: host drives it for the team (v1).
+- Shop: both players see the same four items and shared team gold. The host buys for P1 with `1`–`4`; the guest uses `1`–`4` to request a purchase for P2. The host validates stock, gold, and duplicate requests. Locally, P1 uses `1`–`4` and P2 uses `I`/`J`/`K`/`L` to buy for their own character; the host advances with Enter.
 - If the connection drops: the host continues solo; the guest returns to the title with a reason.
 - Nothing online touches the guest's souls/unlocks/high-scores — the host's save owns the run.
 - Playing locally/offline is completely unaffected: no network code runs unless you host or join.

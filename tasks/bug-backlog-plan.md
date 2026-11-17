@@ -60,8 +60,13 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - **Dependencies:** None.
 
 ### Task 6: Player 2 shop items
-- [ ] Ensure player 2 can see and select the shop items intended for their player.
-- [ ] Ensure selecting or buying an item cannot duplicate team purchases.
+- [x] Ensure player 2 can see and select the shop items intended for their player, both locally and as the online guest.
+- [x] Ensure selecting or buying an item cannot duplicate team purchases; the host validates guest requests against shared stock and gold.
+- [x] Add regression coverage for guest snapshot visibility, guest requests, host-authoritative purchase validation, and local P2 selection.
+- **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `be3cb9b5aaddc7b89a49cc08169aa24cecc0370c5107b998c96fa461bc745594`; HTTPS returned 200.
+- **GitHub:** commit and push recorded after deployment.
+- **Backup:** `index.html.bak-player2-shop-20261117T032839Z`.
+- **Verification:** focused co-op shop probe passes; complete suite passes except the pre-existing intermittent Sabbra phase-three probe failure (`shots=`); relay suite passes.
 - **Dependencies:** None.
 
 ### Task 7: Resurrection and teleport grouping
@@ -114,6 +119,6 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 ## Open details to resolve during implementation
 
 - Confirm the exact refresh behavior expected from the green potion from its current implementation and UI.
-- Confirm whether “player 2” means local co-op, online guest, or both for shop items and score initials.
+- Player 2 shop coverage includes local co-op and the online guest; clarify separately whether high-score initials should support both.
 - Confirm the specific first boss and locked door for the key reward.
 - Define boon voting and tie/timeout behavior before implementing that feature.
