@@ -35,7 +35,8 @@ const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?
   const p={x:10,y:10,dirx:1,diry:0,atkFx:0};
   ok('warrior faces right',globalThis.__heroSpriteFrame(p,0)===16,'frame '+globalThis.__heroSpriteFrame(p,0));
   p.x=12;
-  ok('warrior walk uses movement frames',globalThis.__heroSpriteFrame(p,220)===20,'frame '+globalThis.__heroSpriteFrame(p,220));
+  const walk220=globalThis.__heroSpriteFrame({...p,_artX:10},220),walk264=globalThis.__heroSpriteFrame({...p,_artX:10},264);
+  ok('warrior walk uses slower movement frames',walk220===19&&walk264===20,'frames '+walk220+','+walk264);
   p.atkFx=.13;
   ok('warrior attack follows combat effect',globalThis.__heroSpriteFrame(p,0)===22,'frame '+globalThis.__heroSpriteFrame(p,0));
   p.atkFx=0;p.hurtFx=.1;

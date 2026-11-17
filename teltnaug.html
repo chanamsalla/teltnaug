@@ -1734,7 +1734,7 @@ function drawEnemy(e){
     ctx.fillStyle='rgba(255,80,40,.18)';ctx.beginPath();ctx.arc(x,y,e.r+8,0,7);ctx.fill();}
   const enemyCols={skeleton:0,knight:1,spider:2,imp:3};
   const rangedCols={ghost:0,mage:1,gargoyle:2,dragon:3};
-  const enemyRow=flash?3:(e.atkT>0?2:(Math.floor(Date.now()/180)%2?1:0));
+  const enemyRow=enemySpriteFrame(e);
   const enemySprite=enemyCols[e.type]!==undefined
     ?drawSprite('enemy.foundational',enemyRow*4+enemyCols[e.type],x,y,{scale:.27,alpha:1})
     :rangedCols[e.type]!==undefined&&drawSprite('enemy.ranged',enemyRow*4+rangedCols[e.type],x,y,{scale:.27,alpha:e.type==='ghost'?.78:1});
@@ -1825,6 +1825,10 @@ function drawEnemy(e){
   }
 }
 const HERO_SPRITES=['hero.warrior','hero.valkyrie','hero.elf','hero.wizard','hero.paladin'];
+const HERO_WALK_FRAME_MS=132,HERO_IDLE_FRAME_MS=384,ENEMY_IDLE_FRAME_MS=216;
+function enemySpriteFrame(e,now=Date.now()){
+  return e.hit>0?3:(e.atkT>0?2:(Math.floor(now/ENEMY_IDLE_FRAME_MS)%2?1:0));
+}
 function drawBody(p){ // fallen hero: a humble marker, stand on it 2s to revive
   const x=px(p.x), y=py(p.y);
   const spriteKey=HERO_SPRITES[p.cls];
@@ -1849,8 +1853,8 @@ function heroSpriteFrame(p,now=Date.now()){
   p._artX=p.x;p._artY=p.y;
   if(p.hurtFx>0)return row*8+(Math.floor(now/70)%2);
   if(p.atkFx>0)return row*8+6+Math.min(1,Math.floor(Math.max(0,.13-p.atkFx)/.065));
-  if(moved)return row*8+2+(Math.floor(now/110)%4);
-  return row*8+(Math.floor(now/320)%2);
+  if(moved)return row*8+2+(Math.floor(now/HERO_WALK_FRAME_MS)%4);
+  return row*8+(Math.floor(now/HERO_IDLE_FRAME_MS)%2);
 }
 function drawPlayer(pk){
   const p=pk||G.player, c=CLASSES[p.cls];
@@ -2515,6 +2519,7 @@ globalThis.__dbg=()=>G;
 globalThis.__art=artSnapshot;
 globalThis.__drawSprite=drawSprite;
 globalThis.__heroSpriteFrame=heroSpriteFrame;
+globalThis.__enemySpriteFrame=enemySpriteFrame;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
 globalThis.__daily=()=>dailyLoad();

@@ -60,6 +60,7 @@ run daily    dailyprobe.js    ALL_DAILY_TESTS_PASS
 run ach      achprobe.js      ALL_ACH_TESTS_PASS
 run rush     rushprobe.js     ALL_RUSH_TESTS_PASS
 run brand    brandprobe.js    ALL_BRAND_TESTS_PASS
+run animation animationprobe.js ALL_ANIMATION_TESTS_PASS
 run loop     loopprobe.js     ALL_LOOP_TESTS_PASS
 run net      netprobe.js      ALL_NET_TESTS_PASS
 run menulayout menulayoutprobe.js ALL_MENU_LAYOUT_TESTS_PASS

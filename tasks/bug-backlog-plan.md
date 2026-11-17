@@ -102,9 +102,12 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - **Dependencies:** None.
 
 ### Task 10: Slow animation playback slightly
-- [ ] Identify the animation loop and its current frame timing.
-- [ ] Reduce playback speed slightly without changing simulation timing.
-- [ ] Verify hero and monster animations remain synchronized and responsive.
+- [x] Identify wall-clock sprite frame timing: hero walk/idle at 110/320 ms and monster idle/move at 180 ms.
+- [x] Slow sprite playback by about 20% while leaving simulation updates, combat attack timing, and immediate hurt/attack rows unchanged.
+- [x] Add regression checks for hero and co-op hero synchronization, monster idle cadence, immediate responses, and unchanged movement under different wall-clock animation pacing.
+- **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `38e092acbc6d278b5b9664b5052b452a49030e18a4713e68ca1879a72cdd2417`; HTTPS returned 200.
+- **Backup:** `index.html.bak-slower-animation-20261117T1507Z`.
+- **Verification:** Animation/art and relay tests pass. Full suite intermittently fails the existing Sabbra phase-three `shots=` check; isolated milestone probe passes.
 - **Dependencies:** None.
 
 ## Phase 5: Feature ideas
