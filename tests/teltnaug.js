@@ -1207,9 +1207,9 @@ function bombAtPlayer(){
 
 /* ---------------- update ---------------- */
 function update(dt){
+  if(shake>0)shake=Math.max(0,shake-dt*24);
   if(G.hitStop>0){G.hitStop=Math.max(0,G.hitStop-dt);return;}
   doorCd-=dt;
-  if(shake>0)shake=Math.max(0,shake-dt*24);
   for(const f of G.floaters){f.life-=dt;f.y-=28*dt;}
   G.floaters=G.floaters.filter(f=>f.life>0);
   for(const q of G.parts){q.life-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;}

@@ -23,15 +23,17 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 ## Phase 2: Gameplay and runtime bugs
 
 ### Task 2: Green potion refresh
-- [ ] Reproduce the green potion’s current effect and identify which timer or value should refresh.
-- [ ] Make collecting another green potion refresh that effect as intended.
-- [ ] Add a focused regression check.
+- [x] Confirm the green gem is Ring of Regen and collecting another refreshes `regenT` to 10 seconds.
+- [x] Focused regression probe confirms healing continues after a second pickup near timer expiration; no code change was needed.
 - **Dependencies:** None.
 
 ### Task 3: Bomb screen shake ends
-- [ ] Reproduce the persistent shake after bomb use.
-- [ ] Ensure bomb-triggered shake decays and returns to zero in normal play and after pause/tab changes.
-- [ ] Add a focused regression check.
+- [x] Reproduced shake persisting while hit stop was active: `update()` returned before reducing the shake timer.
+- [x] Decay shake before the hit-stop early return so it settles during pauses and hit stop.
+- [x] Added `tests/shakeprobe.js`; verified the probe fails against committed code and passes with the fix.
+- **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `280c9f1e0403a8354faadd727b075bd1762782872e4b1ade80f56113180db79b`.
+- **Backup:** `index.html.bak-screen-shake-20261117T024525Z`.
+- **Verification:** Focused shake probe and relay suite pass. Full game suite has one pre-existing flaky Sabbra phase-three probe (`shots=`); it also failed against the committed baseline during comparison.
 - **Dependencies:** None.
 
 ### Task 4: Host tab-out stability
