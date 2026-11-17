@@ -2192,15 +2192,34 @@ function drawScores(){
   ctx.fillText('ENTER or H — back to title',VW/2,y0+rows.length*34+44);
   ctx.textAlign='left';
 }
+function saveEntryName(name,playerIndex){
+  const pd=G.pending,p2=playerIndex===1;
+  const cls=p2?pd.cls2:pd.cls, partner=p2?pd.cls:pd.cls2;
+  const scr=Math.max(1,Math.round(pd.score*(assistCount()?Math.pow(0.6,assistCount()):1))),afl=assistCount()>0;
+  if(pd.rush){
+    const r=rushAdd(name,scr,pd.level,cls,afl,partner);
+    G.lastRank=r.rank;G.boardMode='rush';
+  }else if(pd.daily){
+    const r=dailyAdd(name,scr,pd.level,cls,!!pd.win,afl,partner);
+    G.lastRank=r.rank;G.boardMode='daily';
+  }else{
+    G.boardMode='global';
+    G.lastRank=hsAdd(name,scr,pd.level,cls,!!pd.win,afl,partner);
+  }
+  if(pd.coop&&playerIndex===0)ach('coop');
+  if(pd.daily&&playerIndex===0)ach('daily');
+}
 function drawEntry(){
   ctx.textAlign='center';
   ctx.fillStyle='rgba(0,0,0,.78)';ctx.fillRect(0,HW,VW,VH);
   const cy=VH/2+HW/2;
   ctx.fillStyle='#ffd85a';ctx.font='bold 46px monospace';
-  ctx.fillText('A NEW LEGEND!',VW/2,cy-95);
+  const playerIndex=G.entry.player||0, playerLabel=G.pending.coop?'P'+(playerIndex+1)+' — ':'';
+  ctx.fillText(playerLabel+'A NEW LEGEND!',VW/2,cy-95);
   ctx.fillStyle='#e8d8b0';ctx.font='18px monospace';
   const pd=G.pending;
-  ctx.fillText(String(pd.score)+' gold  ·  level '+pd.level+'  ·  '+CLASSES[pd.cls].name,VW/2,cy-55);
+  const cls=playerIndex===1?pd.cls2:pd.cls;
+  ctx.fillText(String(pd.score)+' gold  ·  level '+pd.level+'  ·  '+CLASSES[cls].name,VW/2,cy-55);
   ctx.font='bold 58px monospace';
   for(let i=0;i<3;i++){
     const x=VW/2+(i-1)*72, sel=i===G.entry.pos;
@@ -2387,31 +2406,26 @@ function onKeyDown(e){
     else if(k==='Backspace'){ if(en.pos>0)en.pos--; }
     else if(k==='Enter'){
       const name=en.chars.map(c=>LET[c]).join('');
+      const playerIndex=en.player||0;
       const mul=assistCount()?Math.pow(0.6,assistCount()):1;
-      const scr=Math.max(1,Math.round(G.pending.score*mul)), afl=assistCount()>0;
-      if(G.pending.rush){ // boss rush: lifetime waves board
-        const r=rushAdd(name,scr,G.pending.level,G.pending.cls,afl,G.pending.cls2);
-        G.lastRank=r.rank; G.boardMode='rush';
-        if(G.pending.coop)rushAdd(name,scr,G.pending.level,G.pending.cls2,afl,G.pending.cls);
-      }else if(G.pending.daily){ // daily challenge: private date board instead of the global hiscores
-        ach('daily');
-        const r=dailyAdd(name,scr,G.pending.level,G.pending.cls,!!G.pending.win,afl,G.pending.cls2);
-        G.lastRank=r.rank; G.boardMode='daily';
-        if(G.pending.coop){ach('coop');dailyAdd(name,scr,G.pending.level,G.pending.cls2,!!G.pending.win,afl,G.pending.cls);}
-      }else{
-        G.boardMode='global';
-        if(G.pending.coop)ach('coop');
-        G.lastRank=hsAdd(name,scr,G.pending.level,G.pending.cls,!!G.pending.win,afl,G.pending.cls2);
-        if(G.pending.coop)hsAdd(name,scr,G.pending.level,G.pending.cls2,!!G.pending.win,afl,G.pending.cls); // partner gets their own row, same team score
+      const p2Qualifies=G.pending.rush||G.pending.daily||hsQualifies(Math.max(1,Math.round(G.pending.score*mul)));
+      saveEntryName(name,playerIndex);
+      const localCoop=G.pending.coop&&!(typeof NET!=='undefined'&&NET.role);
+      if(playerIndex===0&&localCoop&&p2Qualifies){
+        G.entry={chars:[2,2,2],pos:2,player:1};
+        SND.grail();
+        return;
       }
+      // Online co-op retains the existing shared initials behavior until guest initials sync is supported.
+      if(playerIndex===0&&G.pending.coop&&!localCoop)saveEntryName(name,1);
       SND.grail();
       G.state='scores';
     }
   }else if(G.state==='win'){
     if(k==='Enter'){
       if(hsQualifies(G.player.gold)){
-        G.pending={score:G.player.gold, level:G.level, cls:G.player.cls, win:true};
-        G.entry={chars:[2,2,2], pos:2};
+        G.pending={score:G.player.gold, level:G.level, cls:G.player.cls, cls2:G.player2?G.player2.cls:undefined, coop:!!G.player2, win:true};
+        G.entry={chars:[2,2,2], pos:2, player:0};
         G.state='entry';
       }else G.state='scores';
     }else if(k==='e'||k==='E'){ G.state='trans'; G.transT=1.6; SND.key(); } // endless mode: keep descending

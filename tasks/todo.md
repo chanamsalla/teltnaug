@@ -31,7 +31,7 @@ See [`bug-backlog-plan.md`](bug-backlog-plan.md) for scope, acceptance criteria,
 - [x] Task 5: Remove stray dots from an empty join-code field. Empty field now renders blank; typing/backspace display and clear the code cleanly. Published at `https://erickorth.com/teltnaug/`, pushed as `5d5b38a` (local/server/public SHA-256 `45eed4196105794fb83e84d855a57ad3fd9d955b5bd638da695a15d76ffb0905`); focused probe and relay tests pass.
 - [x] Task 6: Make intended shop items available to player 2 in local co-op and online guest play. Published at `https://erickorth.com/teltnaug/`, deployed 2026-11-17 (SHA-256 `be3cb9b5aaddc7b89a49cc08169aa24cecc0370c5107b998c96fa461bc745594`); focused co-op shop probe and relay tests pass. Full suite retains the pre-existing intermittent Sabbra phase-three failure (`shots=`). Backup: `index.html.bak-player2-shop-20261117T032839Z`. GitHub commit `fe2f158` pushed to `origin/main`.
 - [x] Task 7: Keep players together after resurrection or teleport. Deployed 2026-11-17; focused co-op and room probes pass. Full suite retains the intermittent Sabbra phase-three failure (`shots=`).
-- [ ] Task 8: Let player 2 enter qualifying high-score initials.
+- [x] Task 8: Let local co-op player 2 enter qualifying high-score initials. Published at `https://erickorth.com/teltnaug/`, deployed 2026-11-17 (local/server HTML SHA-256 `bc15ea1407214c83bbc426872b1112cdad486c446f29a5fb8d83e247ae6d4f1e`); full suite and relay tests pass. Backup: `index.html.bak-p2-initials-20261117T1410Z`. Online co-op retains its current shared-name flow.
 - [ ] Task 9: Fix overlapping menu elements.
 - [ ] Task 10: Slow animation playback slightly without changing simulation speed.
 - [ ] Task 11: Define and implement boon voting.

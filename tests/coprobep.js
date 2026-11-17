@@ -92,9 +92,20 @@ const T=32;
   gg.projs.push({x:gg.player2.x,y:gg.player2.y,vx:0,vy:0,dmg:999,kind:'dark',life:0.1,from:'e'});
   step(3);
   ok('team wipe ends the run', gg.state==='entry', 'state='+gg.state+' dead='+gg.player.dead+'/'+gg.player2.dead);
-  down('Enter'); up('Enter');
+  const setEntryName=name=>{
+    for(let i=0;i<3;i++){
+      while(gg.entry.pos!==i){down('ArrowLeft');up('ArrowLeft');}
+      const want=name.charCodeAt(i)-65;
+      for(let n=(want-gg.entry.chars[i]+26)%26;n>0;n--){down('ArrowUp');up('ArrowUp');}
+    }
+  };
+  setEntryName('ONE');down('Enter');up('Enter');
+  const p2Entry=gg.state==='entry'&&gg.entry.player===1;
+  ok('P2 receives a separate initials turn',p2Entry,'state='+gg.state+' player='+(gg.entry&&gg.entry.player));
+  if(p2Entry){setEntryName('TWO');down('Enter');up('Enter');step(2);}
   const rows=globalThis.__hs().filter(e=>e.s===1000);
-  ok('two hiscore rows, same score, paired classes', rows.length===2&&rows[0].c!==rows[1].c&&rows[0].c2!==undefined, JSON.stringify(rows));
+  ok('P1 and P2 initials are saved to their own rows', rows.length===2&&rows.some(e=>e.n==='ONE'&&e.c===gg.pending.cls)&&rows.some(e=>e.n==='TWO'&&e.c===gg.pending.cls2), JSON.stringify(rows));
+  ok('co-op rows retain paired classes', rows.length===2&&rows.every(e=>e.c2!==undefined), JSON.stringify(rows));
   ok('co-op submit unlocks BROTHERHOOD', globalThis.__ach().a.coop===1, JSON.stringify(globalThis.__ach().a));
 }
 // 8. solo runs never see any of this

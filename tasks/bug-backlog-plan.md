@@ -81,9 +81,13 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - **Dependencies:** Task 1, if shared collision placement helpers are changed.
 
 ### Task 8: Player 2 high-score initials
-- [ ] Allow player 2 to enter initials when their score qualifies.
-- [ ] Preserve the host’s score and initials flow.
-- [ ] Add a regression check for both players’ qualifying scores.
+- [x] Allow local co-op player 2 to enter initials when their score qualifies.
+- [x] Preserve player 1’s score and initials flow; online co-op keeps its existing shared-name behavior.
+- [x] Add regression coverage proving both players’ qualifying score rows retain their own initials and partner class.
+- **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server HTML SHA-256 `bc15ea1407214c83bbc426872b1112cdad486c446f29a5fb8d83e247ae6d4f1e`; HTTPS returned 200.
+- **Backup:** `index.html.bak-p2-initials-20261117T1410Z`.
+- **Verification:** Full game suite and relay suite pass.
+- **Dependencies:** None.
 - **Dependencies:** None.
 
 ## Phase 4: Presentation
