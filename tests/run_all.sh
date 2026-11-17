@@ -62,6 +62,7 @@ run rush     rushprobe.js     ALL_RUSH_TESTS_PASS
 run brand    brandprobe.js    ALL_BRAND_TESTS_PASS
 run loop     loopprobe.js     ALL_LOOP_TESTS_PASS
 run net      netprobe.js      ALL_NET_TESTS_PASS
+run menulayout menulayoutprobe.js ALL_MENU_LAYOUT_TESTS_PASS
 run snap     snapprobe.js     ALL_SNAP_TESTS_PASS
 run flow     probe.js         'OPENED with key'
 run gencheck gencheck.js      '"zeroLock":0,"grailFree":0,"noKeyLockedGate":500'

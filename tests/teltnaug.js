@@ -2235,25 +2235,25 @@ function drawTitle(){
   CLASSES.forEach((c,i)=>{
     const unl=!c.locked||UNLOCKS[c.locked];
     ctx.fillStyle=unl?c.col:'#5a5248';
-    ctx.fillText((i+1)+':  '+c.name+(unl?'':'  [LOCKED]'),VW/2,254+i*48);
+    ctx.fillText((i+1)+':  '+c.name+(unl?'':'  [LOCKED]'),VW/2,254+i*42);
     ctx.fillStyle='#a89878';ctx.font='13px monospace';
-    ctx.fillText(unl?c.perk:'costs '+(UNLOCK_ITEMS.find(x=>x.id===c.locked)||{cost:'?'}).cost+' souls \u2014 press M for the merchant',VW/2,272+i*48);
+    ctx.fillText(unl?c.perk:'costs '+(UNLOCK_ITEMS.find(x=>x.id===c.locked)||{cost:'?'}).cost+' souls \u2014 press M for the merchant',VW/2,272+i*42);
     ctx.font='bold 20px monospace';
   });
-  ctx.fillStyle='#e8d8b0';ctx.font='15px monospace';
-  ctx.fillText('ARROWS/WASD move    SPACE attack    SHIFT dash (Elf)    P pause',VW/2,512);
-  if(NET.err){ctx.fillStyle='#ff8a7a';ctx.font='14px monospace';ctx.fillText('\u26a0 '+NET.err,VW/2,494);}
-  ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,525);
-  ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,550);
+  ctx.fillStyle='#e8d8b0';ctx.font='14px monospace';
+  ctx.fillText('ARROWS/WASD move    SPACE attack    SHIFT dash (Elf)    P pause',VW/2,484);
+  if(NET.err){ctx.fillStyle='#ff8a7a';ctx.font='14px monospace';ctx.fillText('\u26a0 '+NET.err,VW/2,460);}
+  ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,504);
+  ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,524);
   ctx.fillStyle='#9ac8ff';ctx.font='14px monospace';
-  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options     [A] achievements     [G] online co-op',VW/2,570);
+  ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options     [A] achievements     [G] online co-op',VW/2,546);
   ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
-  ctx.fillText(G.pendingP2?'CO-OP ARMED — START, P2 JOINS WITH ENTER':'PRESS 1-5 TO ENTER THE MAZE',VW/2,590);
+  ctx.fillText(G.pendingP2?'CO-OP ARMED — START, P2 JOINS WITH ENTER':'PRESS 1-5 TO ENTER THE MAZE',VW/2,566);
   {const o=dailyLoad();
    ctx.font='bold 13px monospace';
    ctx.fillStyle=G.rushMode?'#ff8a5a':G.dailyMode?'#7ae8a8':'#8a7a5a';
-   ctx.fillText(G.rushMode?'BOSS RUSH ARMED — endless waves · no souls':G.dailyMode?('DAILY CHALLENGE ON — seed '+dailySeed()+' · no souls banked'):'[D] daily   [R] boss rush',VW/2,614);
-   if(!G.rushMode&&o.rows.length){ctx.fillStyle='#a89878';ctx.font='12px monospace';ctx.fillText('best today: '+o.rows[0].s+' gold    streak: '+o.streak+(o.streak===1?' day':' days'),VW/2,632);}}
+   ctx.fillText(G.rushMode?'BOSS RUSH ARMED — endless waves · no souls':G.dailyMode?('DAILY CHALLENGE ON — seed '+dailySeed()+' · no souls banked'):'[D] daily   [R] boss rush',VW/2,588);
+   if(!G.rushMode&&o.rows.length){ctx.fillStyle='#a89878';ctx.font='12px monospace';ctx.fillText('best today: '+o.rows[0].s+' gold    streak: '+o.streak+(o.streak===1?' day':' days'),VW/2,607);}}
   ctx.textAlign='left';
 }
 

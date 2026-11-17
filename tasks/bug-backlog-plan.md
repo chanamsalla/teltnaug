@@ -93,9 +93,12 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 ## Phase 4: Presentation
 
 ### Task 9: Menu overlap
-- [ ] Reproduce the overlapping menu elements and identify affected states and viewport sizes.
-- [ ] Ensure menu labels, controls, and prompts remain readable without overlap.
-- [ ] Verify title, options, co-op, and score-entry screens at supported sizes.
+- [x] Reproduce the title control/help prompt collision and clipped daily score summary; verify that the 960×624 canvas scales uniformly to fit smaller browser viewports.
+- [x] Reflowed title class rows and lower prompts so text stays inside the canvas without collisions.
+- [x] Added bounds and overlap regression checks for title states, options, online co-op/class selection, and solo/co-op score entry.
+- **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `7c0fc96c07c7eb94336b35246e5c98c24a5f32ceabd274826b6dc51db7c34283`; HTTPS returned 200.
+- **Backup:** `index.html.bak-menu-layout-20261117T1453Z`.
+- **Verification:** Menu layout probe and relay suite pass. Full suite intermittently fails the existing Sabbra phase-three `shots=` check; isolated milestone probe passes.
 - **Dependencies:** None.
 
 ### Task 10: Slow animation playback slightly
