@@ -54,6 +54,7 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - [x] Keep the empty join field blank; remove the dotted placeholder.
 - [x] Added `tests/joincodeprobe.js` covering empty display, uppercase typing, spacing, backspace editing, and clearing.
 - **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `45eed4196105794fb83e84d855a57ad3fd9d955b5bd638da695a15d76ffb0905`.
+- **GitHub:** `5d5b38a` pushed to `origin/main` (`git@github.com:chanamsalla/teltnaug.git`).
 - **Backup:** `index.html.bak-join-code-20261117T031109Z`.
 - **Verification:** Join-code probe passes; relay suite passes (7/7). Full game suite retains the pre-existing intermittent Sabbra phase-three probe failure (`shots=`).
 - **Dependencies:** None.
