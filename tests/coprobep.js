@@ -79,6 +79,9 @@ const T=32;
   step(150); // ~2.4s total standing
   ok('revive completes at 2s', gg.player.dead===false&&gg.player.hp>25&&gg.player.hp<=31, 'dead='+gg.player.dead+' hp='+gg.player.hp);
   ok('revive costs one P2 life', gg.player2.lives===lv-1, 'lives '+lv+'->'+gg.player2.lives);
+  const reviveGap=Math.hypot(gg.player.x-gg.player2.x,gg.player.y-gg.player2.y);
+  ok('revived players stay together',reviveGap<30,'gap='+reviveGap.toFixed(1));
+  ok('revived players do not overlap',reviveGap>=gg.player.r+gg.player2.r+2,'gap='+reviveGap.toFixed(1));
 }
 // 7. both dead ends the run; hiscore gets one row per hero, same team score
 {

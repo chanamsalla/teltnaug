@@ -72,9 +72,12 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - **Dependencies:** None.
 
 ### Task 7: Resurrection and teleport grouping
-- [ ] Reproduce resurrection and teleport behavior with two players.
-- [ ] Place both players together at a valid, non-blocked location after these transitions.
-- [ ] Add deterministic coverage for both transitions.
+- [x] Reproduce the 34 px separation after resurrection and dead teammates left behind by teleport.
+- [x] Place revived players at a nearby safe, non-overlapping location; teleport the entire party, including dead players, to nearby safe positions.
+- [x] Add deterministic coverage for resurrection grouping and teleporting a dead teammate.
+- **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server HTML SHA-256 `6f3d8c4326f8cbaabc6481175d14fd730964cf6a777323db08ddc56b09e4d6f1`; manifest returns HTTP 200.
+- **Backup:** `index.html.bak-regroup-spacing-20261117T135559Z`.
+- **Verification:** Co-op and room probes pass; full suite retains the intermittent Sabbra phase-three failure (`shots=`).
 - **Dependencies:** Task 1, if shared collision placement helpers are changed.
 
 ### Task 8: Player 2 high-score initials
@@ -99,13 +102,7 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 
 ## Phase 5: Feature ideas
 
-### Task 11: First-boss key drop
-- [ ] Specify which first boss and locked door the key should connect.
-- [ ] Add the key drop and a reliable pickup/use path after the first fight.
-- [ ] Add a regression check for the boss reward and door unlock.
-- **Dependencies:** Clarify the intended boss, door, and whether this applies to each run.
-
-### Task 12: Boon voting
+### Task 11: Boon voting
 - [ ] Specify who votes, when voting opens, how ties resolve, and what happens when a player does not vote.
 - [ ] Add a co-op voting flow that applies exactly one boon to the intended player or team.
 - [ ] Add deterministic tests for vote, tie, timeout, and disconnect cases.
@@ -122,5 +119,4 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 
 - Confirm the exact refresh behavior expected from the green potion from its current implementation and UI.
 - Player 2 shop coverage includes local co-op and the online guest; clarify separately whether high-score initials should support both.
-- Confirm the specific first boss and locked door for the key reward.
 - Define boon voting and tie/timeout behavior before implementing that feature.

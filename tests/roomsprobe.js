@@ -68,6 +68,18 @@ const T=32; // world tile px (matches engine const); used only for probe math
   ok('co-op portal moves both players together', dist(gg.player.x,gg.player.y,tc.x,tc.y)<2&&partyGap<48, 'gap='+partyGap.toFixed(0));
   ok('camera remains centered on teleported party', dist(camCx,camCy,tc.x,tc.y)<300, 'camera distance='+dist(camCx,camCy,tc.x,tc.y).toFixed(0));
 }
+// Dead teammates travel with the party so they can be revived at the destination.
+{
+  globalThis.__dbg().state='title';
+  down('c');up('c');down('1');up('1');step(3);down('Enter');up('Enter');down('2');up('2');step(2);
+  const gg=globalThis.__dbg(), twin=gg.rooms[gg.rooms.indexOf(gg.start)===0?2:0], tc=RC(twin);
+  gg.player2.dead=true;gg.player2.x=gg.player.x+80;gg.player2.y=gg.player.y;
+  gg.items.push({x:gg.player.x,y:gg.player.y,type:'tpad',tx:tc.x,ty:tc.y});
+  step(2);
+  const gap=dist(gg.player.x,gg.player.y,gg.player2.x,gg.player2.y);
+  ok('portal carries a dead teammate with the party',gg.player2.dead&&gap<48,'dead='+gg.player2.dead+' gap='+gap.toFixed(0));
+  ok('teleported players do not overlap',gap>=gg.player.r+gg.player2.r+2,'gap='+gap.toFixed(0));
+}
 // 3. vault: corner gold + gargoyles on entry
 {
   const g=start(0);

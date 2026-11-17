@@ -1093,6 +1093,18 @@ function hitWall(x,y,r){
   }
   return false;
 }
+function safePlayerSpotNear(x,y,p,placed){
+  for(let radius=0;radius<=128;radius+=12){
+    const steps=radius===0?1:16;
+    for(let i=0;i<steps;i++){
+      const a=i*Math.PI*2/steps,sx=x+Math.cos(a)*radius,sy=y+Math.sin(a)*radius;
+      if(hitWall(sx,sy,p.r))continue;
+      if(placed.some(q=>dist(sx,sy,q.x,q.y)<p.r+q.r+2))continue;
+      return {x:sx,y:sy};
+    }
+  }
+  return null;
+}
 function bumpDoor(p,dx,dy){
   if(doorCd>0)return;
   const tx=Math.floor((p.x+dx*(p.r+4))/T), ty=Math.floor((p.y+dy*(p.r+4))/T);
@@ -1275,9 +1287,10 @@ function reviveTick(dt){
   if(!dead||!live||live.lives<=0||dist(live.x,live.y,dead.x,dead.y)>30){G.revT=0;return;}
   G.revT=(G.revT||0)+dt;
   if(G.revT>=2){
+    const spot=safePlayerSpotNear(live.x,live.y,dead,[live]);
+    if(!spot){G.revT=2;return;}
     G.revT=0; live.lives--;
-    dead.dead=false; dead.hp=30; dead.invuln=2; dead.status={};
-    live.x-=24; live.y-=24; // step off the body
+    dead.x=spot.x;dead.y=spot.y;dead.dead=false; dead.hp=30; dead.invuln=2; dead.status={};
     SND.life(); shake=6; floater('REVIVED! (-1 life)',dead.x,dead.y-40,'#7aff9a');
   }
 }
@@ -1560,13 +1573,14 @@ function updateWorld(dt){
       case 'tpad': // teleporter pad: swap with the twin pad in the paired room
         if(p.tpLock>0)break;
         if(G.tpFrom&&dist(it.x,it.y,G.tpFrom.x,G.tpFrom.y)<24)break; // arrived here just now: don't bounce
-        {const party=[p,...G.players.filter(q=>q!==p&&!q.dead)];
-        party.forEach((q,i)=>{
-          q.tpLock=0.9;
-          const spots=i===0?[[it.tx,it.ty]]:[[it.tx+24,it.ty],[it.tx-24,it.ty],[it.tx,it.ty+24],[it.tx,it.ty-24],[it.tx,it.ty]];
-          const spot=spots.find(([x,y])=>!hitWall(x,y,q.r))||spots[spots.length-1];
-          q.x=spot[0];q.y=spot[1];q.wasInGeom=false;
-        });}
+        {const party=[p,...G.players.filter(q=>q!==p)],placements=[];
+        for(const q of party){
+          const spot=safePlayerSpotNear(it.tx,it.ty,q,placements);
+          if(!spot){placements.length=0;break;}
+          placements.push({player:q,...spot,r:q.r});
+        }
+        if(!placements.length)break;
+        for(const {player:q,x,y} of placements){q.x=x;q.y=y;q.tpLock=0.9;q.wasInGeom=false;}}
         G.tpFrom={x:it.tx,y:it.ty};
         SND.potion(); floater('WHOOSH!',p.x,p.y-30,'#9ab8ff');
         for(let i=0;i<12;i++)G.parts.push({x:p.x,y:p.y,vx:(rand()-0.5)*260,vy:(rand()-0.5)*260,life:.4,col:'#9ab8ff',size:3});
