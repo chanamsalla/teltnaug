@@ -32,6 +32,7 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - [x] Decay shake before the hit-stop early return so it settles during pauses and hit stop.
 - [x] Added `tests/shakeprobe.js`; verified the probe fails against committed code and passes with the fix.
 - **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `280c9f1e0403a8354faadd727b075bd1762782872e4b1ade80f56113180db79b`.
+- **GitHub:** `829da92` pushed to `origin/main` (`git@github.com:chanamsalla/teltnaug.git`).
 - **Backup:** `index.html.bak-screen-shake-20261117T024525Z`.
 - **Verification:** Focused shake probe and relay suite pass. Full game suite has one pre-existing flaky Sabbra phase-three probe (`shots=`); it also failed against the committed baseline during comparison.
 - **Dependencies:** None.
