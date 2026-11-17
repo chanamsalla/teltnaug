@@ -28,7 +28,7 @@ See [`bug-backlog-plan.md`](bug-backlog-plan.md) for scope, acceptance criteria,
 - [x] Task 2: Confirm green-potion refresh behavior. The green gem is Ring of Regen; a second pickup refreshes its 10-second regeneration timer (focused probe passed; no code change needed).
 - [x] Task 3: Ensure bomb screen shake ends. Shake now decays during hit stop and pause; deployed at `https://erickorth.com/teltnaug/` and pushed as `829da92` (local/server/public SHA-256 `280c9f1e0403a8354faadd727b075bd1762782872e4b1ade80f56113180db79b`).
 - [x] Task 4: Prevent host tab-out freezes and crashes. Hiding the host tab pauses the shared game and informs the guest; returning resets the frame clock and resumes only if the pause was automatic. Published at `https://erickorth.com/teltnaug/`, pushed as `c2759ad` (local/server/public SHA-256 `0b1fb27753597d7b9f8f786e5513a0af7930713cab7a8ef20186d573daad6836`); regression probe and relay tests pass.
-- [ ] Task 5: Remove stray dots from an empty join-code field.
+- [x] Task 5: Remove stray dots from an empty join-code field. Empty field now renders blank; typing/backspace display and clear the code cleanly. Published at `https://erickorth.com/teltnaug/` (local/server/public SHA-256 `45eed4196105794fb83e84d855a57ad3fd9d955b5bd638da695a15d76ffb0905`); focused probe and relay tests pass.
 - [ ] Task 6: Make intended shop items available to player 2.
 - [ ] Task 7: Keep players together after resurrection or teleport.
 - [ ] Task 8: Let player 2 enter qualifying high-score initials.

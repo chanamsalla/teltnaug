@@ -2684,7 +2684,7 @@ function drawNetMenu(){netScreen([
   ...(NET.err?[{t:'! '+NET.err,c:'#ff8a7a',y:470}]:[])]);}
 function drawNetJoin(){netScreen([
   {t:'ENTER ROOM CODE',c:'#7ad0ff',f:'bold 32px monospace',y:220},
-  {t:(NET.buf+'....').split('').join(' ').slice(0,13),c:'#ffe28a',f:'bold 48px monospace',y:320},
+  {t:NET.buf.split('').join(' '),c:'#ffe28a',f:'bold 48px monospace',y:320},
   {t:'type 4 letters or digits \u00b7 ESC back',c:'#a89878',y:400}]);}
 function drawNetPick(){netScreen([
   {t:'JOINING \u2014 CHOOSE YOUR CLASS',c:'#7ad0ff',f:'bold 32px monospace',y:190},

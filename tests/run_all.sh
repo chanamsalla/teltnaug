@@ -25,6 +25,7 @@ run art      artprobe.js      ALL_ART_TESTS_PASS
 run class    classprobe.js    ALL_CLASS_TESTS_PASS
 run hitbox   hitboxprobe.js   ALL_HITBOX_TESTS_PASS
 run hosttab  hosttabprobe.js ALL_HOST_TAB_TESTS_PASS
+run joincode joincodeprobe.js ALL_JOIN_CODE_TESTS_PASS
 run shake    shakeprobe.js    ALL_SHAKE_TESTS_PASS
 run hiscore  hiscoreprobe.js  ALL_HISCORE_TESTS_PASS
 run stuck    stickprobe.js    ALL_STUCK_TESTS_PASS
