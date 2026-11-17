@@ -43,6 +43,7 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - [x] Send host pause/resume messages so the online guest sees the same paused state; the guest does not auto-resume independently.
 - [x] Regression probe covers hidden simulation freeze, pause/resume messages, guest handling, cleared movement, and preservation of manual pause.
 - **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `0b1fb27753597d7b9f8f786e5513a0af7930713cab7a8ef20186d573daad6836`.
+- **GitHub:** `c2759ad` pushed to `origin/main` (`git@github.com:chanamsalla/teltnaug.git`).
 - **Backup:** `index.html.bak-host-tab-20261117T030713Z`.
 - **Verification:** `tests/hosttabprobe.js` passes; relay suite passes (7/7). Full game suite still hits the pre-existing intermittent Sabbra phase-three probe (`shots=`), previously observed against baseline code.
 - **Dependencies:** None.
