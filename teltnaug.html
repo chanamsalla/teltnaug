@@ -361,7 +361,7 @@ const CLASSES=[
 /* ---------------- global state ---------------- */
 let G={state:'title'};
 const WORLD_STATES=['play','trans','cards','shop','over','win','entry']; // the only states with a live world; menu states may run on a bare G
-let lastT=0, shake=0, doorCd=0;
+let lastT=0, shake=0, doorCd=0, visibilityPaused=false;
 const keys={};
 const vIn={mx:0,my:0,atk:false}; // online guest's control state, merged into host-side P2
 const inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
@@ -2438,6 +2438,23 @@ function pollGamepad(){
   if(padEdge(gp,7)&&G.state==='play'&&!G.paused)bombAtPlayer();
 }
 
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    if(G.state==='play'&&NET.role!=='guest'&&!G.paused){
+      G.paused=true;visibilityPaused=true;
+      for(const k of Object.keys(keys))keys[k]=false;
+      vIn.mx=vIn.my=0;vIn.atk=false;
+      if(NET.role==='host'&&NET.peerV)netSend({t:'pause',paused:true});
+    }
+    return;
+  }
+  lastT=performance.now();
+  if(visibilityPaused){
+    visibilityPaused=false;G.paused=false;
+    if(NET.role==='host'&&NET.peerV)netSend({t:'pause',paused:false});
+  }
+});
+
 function frame(t){
   requestAnimationFrame(frame);            // reschedule FIRST: a single bad frame can never end the loop (freeze-proof)
   const dt=Math.min(0.033,(t-lastT)/1000)||0;
@@ -2637,6 +2654,7 @@ function netMsg(m){
   }
   else if(m.t==='pickreq'&&NET.role==='guest'){G.state='netpick';SND.key();}
   else if(m.t==='p2ok'&&NET.role==='guest'){G.state='netwait';}
+  else if(m.t==='pause'&&NET.role==='guest'&&NET.peerV)G.paused=!!m.paused;
   else if(m.t==='in'&&NET.role==='host'&&NET.peerV){ // guest control state (numbers arrive as sent: -1/0/1 + bools)
     vIn.mx=+m.mx||0;vIn.my=+m.my||0;vIn.atk=!!m.atk;
   }
