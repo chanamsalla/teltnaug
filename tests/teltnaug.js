@@ -333,15 +333,15 @@ function startRun(cls){
 metaLoad();
 
 const CLASSES=[
-  {name:'WARRIOR', col:'#e8873a', hp:140, spd:150, melee:true,  dmg:38, range:46, rate:.50, arc:2.4, kb:2.2, drain:0.7,
+  {name:'WARRIOR', col:'#e8873a', hp:140, spd:150, melee:true,  dmg:38, range:28, rate:.50, arc:2.4, kb:2.2, drain:0.7,
    perk:'Cleave: hits all in a wide arc, heavy knockback'},
-  {name:'VALKYRIE',col:'#e86a9a', hp:100, spd:222, melee:true,  dmg:22, range:34, rate:.24, arc:.9, kb:.9, drain:1.1,
+  {name:'VALKYRIE',col:'#e86a9a', hp:100, spd:222, melee:true,  dmg:22, range:30, rate:.24, arc:.9, kb:.9, drain:1.1,
    perk:'Berserker: kills heal and quicken you'},
-  {name:'ELF',     col:'#57d07a', hp:110, spd:190, melee:true,  dmg:26, range:42, rate:.32, arc:1.1, kb:1, drain:.9,
+  {name:'ELF',     col:'#57d07a', hp:110, spd:190, melee:true,  dmg:26, range:26, rate:.32, arc:1.1, kb:1, drain:.9,
    perk:'SHIFT to dash — brief invulnerability'},
   {name:'WIZARD',  col:'#7a8ae8', hp:90,  spd:174, melee:false, dmg:26, range:0,  rate:.40, mana:100, manaCost:9, drain:1.4,
    perk:'Spells cost mana (regen over time); blue potion refills'},
-  {name:'PALADIN', col:'#ffd87a', hp:180, spd:118, melee:true, dmg:52, range:52, rate:.68, arc:2.8, kb:3, drain:0.85,
+  {name:'PALADIN', col:'#ffd87a', hp:180, spd:118, melee:true, dmg:52, range:26, rate:.68, arc:2.8, kb:3, drain:0.85,
    perk:'Heavy hammer; innate shockwave every 8s', locked:'paladin'},
 ];
 
@@ -1148,7 +1148,7 @@ function playerAttack(p,c){
     p.atkT=c.rate; p.atkFx=0.13; SND.swing();
     for(const e of G.enemies.slice()){
       const d=dist(p.x,p.y,e.x,e.y);
-      if(d>p.r+c.range+e.r||lineBlocked(p.x,p.y,e.x,e.y))continue;
+      if(d>c.range+e.r||lineBlocked(p.x,p.y,e.x,e.y))continue;
       let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;
       while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
       const hitboxOverlap=d<p.r+e.r;

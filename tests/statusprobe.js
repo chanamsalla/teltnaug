@@ -73,7 +73,7 @@ function setEStatus(g,e,key,dur){ e.status[key]=dur; }
 // ---- 4. curse halves melee damage dealt ----
 {
   const g=start(0);
-  const e=putEnemy(g,28,0,99999);
+  const e=putEnemy(g,20,0,99999);
   const g0=e.hp; globalThis.__dbg().player.atkT=0; down(' '); step(2); up(' ');
   const baseDmg=g0-e.hp;
   e.hp=99999; setStatus(g,'curse',5);

@@ -15,9 +15,11 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - [x] Preserve contact damage when monster and player bodies touch without overlapping.
 - [x] Add deterministic regressions for exact-center overlap and contact damage at the collision boundary.
 - [x] Expand overlap attack coverage across all melee heroes and verify player contact damage and separation across enemy classes.
+- [x] Limit melee attack reach to the visible swing radius plus monster radius; each melee class now misses a stationary monster at 50 px.
 - **Published slice:** commit `6bc10f0` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `f84df41add0ea12a24098c7ee64b0725053116ec90044877be32827f9177e1d9`. Backup: `index.html.bak-hitbox-20261117T0141Z`.
 - **Published body-collision fix:** commit `bfca461` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `5e259666f5686fb816f3e553371e3e185fcd2b9674a151986f6ffc0192beb7d4`. Backup: `index.html.bak-body-collision-20261117T0206Z`.
 - **Published radius alignment:** commit `a47396d` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `ab7a6b67823d563d584fd3ea7611cabed6be7483de481b77ef22fca963b29266`. Backup: `index.html.bak-hitbox-radii-20261117T0230Z`.
+- **Published reach correction:** deployed 2026-11-17; local/server HTML SHA-256 `dd1d10b6c319783a7033f09886557e30f2e0216f96470b04b14c1b60f6dafda7`. Backup: `index.html.bak-melee-range-20261117T133445Z`. The focused 50 px regression and full game suite pass.
 - **Dependencies:** None.
 
 ## Phase 2: Gameplay and runtime bugs

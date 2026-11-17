@@ -63,6 +63,17 @@ function startValkyrie(){
 }
 
 {
+  for(const [cls,name] of [[0,'warrior'],[1,'Valkyrie'],[2,'elf'],[4,'paladin']]){
+    const g=startValkyrie(),p=g.player;
+    p.cls=cls;p.r=globalThis.__hitboxRadii().players[cls];p.ang=0;p.wTier=1;
+    const e={type:'skeleton',x:p.x+50,y:p.y,r:11,spd:0,dmg:0,hp:999,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0};
+    g.enemies.push(e);
+    down(' ');step(2);up(' ');
+    ok(`${name} swing cannot hit a monster 50px away`,e.hp===999,`hp=${e.hp}`);
+  }
+}
+
+{
   const radii=globalThis.__hitboxRadii?globalThis.__hitboxRadii():null;
   ok('hero radii match their visible body footprints',!!radii&&JSON.stringify(radii.players)==='[11,9,9,8,10]',JSON.stringify(radii&&radii.players));
   ok('monster radii match scaled sprite widths',!!radii&&JSON.stringify(radii.enemies)==='{"skeleton":11,"ghost":9,"dragon":11,"knight":11,"mage":11,"spider":12,"imp":11,"gargoyle":13,"sabbra":18}',JSON.stringify(radii&&radii.enemies));

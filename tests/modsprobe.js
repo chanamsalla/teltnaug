@@ -36,7 +36,7 @@ function putEnemy(g,dx,dy,hp){ g.enemies.push({type:'skeleton',x:g.player.x+dx,y
 // dmg x2
 {
   const g=start(0); const p=g.player;
-  const e=putEnemy(g,28,0,999999);
+  const e=putEnemy(g,20,0,999999);
   const h0=e.hp; p.atkT=0; down(' '); step(2); up(' '); const base=h0-e.hp;
   e.hp=999999; p.mods.dmg=2; p.atkT=0; down(' '); step(2); up(' '); const dbl=999999-e.hp;
   ok('mods.dmg doubles melee', dbl===base*2, base+' -> '+dbl);

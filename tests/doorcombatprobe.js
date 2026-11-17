@@ -25,7 +25,7 @@ function arena(cls,doorTile=DOOR){
   const p=g.player;p.cls=cls;p.x=48;p.y=48;p.ang=0;p.dirx=1;p.diry=0;p.atkT=0;p.invuln=9999;
   p.mana=p.maxMana=100;p.shockT=0;p.bombs=1;
   g.players=[p];g.player2=null;
-  const e={type:'skeleton',x:100,y:48,r:8,spd:0,dmg:0,hp:100,hpMax:100,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0,status:{}};
+  const e={type:'skeleton',x:82,y:48,r:8,spd:0,dmg:0,hp:100,hpMax:100,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0,status:{}};
   g.enemies=[e];
   return {g,p,e,doorIndex};
 }

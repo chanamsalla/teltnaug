@@ -40,7 +40,7 @@ function placeClearCleaveSpace(g){
 {
   const g=start(0);
   const open=placeClearCleaveSpace(g);
-  const e1=putEnemy(g,30,0), e2=putEnemy(g,26,28), e3=putEnemy(g,26,-28);
+  const e1=putEnemy(g,30,0), e2=putEnemy(g,25,25), e3=putEnemy(g,25,-25);
   const hp0=[e1.hp,e2.hp,e3.hp];
   down(' '); step(2); up(' ');
   const hit=[e1,e2,e3].filter((e,i)=>e.hp<hp0[i]).length;
