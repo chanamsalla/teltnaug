@@ -11,8 +11,12 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - [ ] Make the player and monster collision shapes match their intended visible footprints.
 - [x] Ensure an enemy whose hitbox overlaps the attacking player can still be hit at close range. Deployed as a first slice; wall blocking and ordinary swing arcs remain in effect.
 - [x] Add a deterministic regression for a Valkyrie hitting an overlapping enemy outside her swing arc.
+- [x] Keep monsters outside living players' collision circles during movement, knockback, and recovery from an existing overlap.
+- [x] Preserve contact damage when monster and player bodies touch without overlapping.
+- [x] Add deterministic regressions for exact-center overlap and contact damage at the collision boundary.
 - [ ] Expand overlap attack coverage across melee heroes and verify player contact damage against enemy classes.
 - **Published slice:** commit `6bc10f0` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `f84df41add0ea12a24098c7ee64b0725053116ec90044877be32827f9177e1d9`. Backup: `index.html.bak-hitbox-20261117T0141Z`.
+- **Published body-collision fix:** commit `bfca461` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `5e259666f5686fb816f3e553371e3e185fcd2b9674a151986f6ffc0192beb7d4`. Backup: `index.html.bak-body-collision-20261117T0206Z`.
 - **Dependencies:** None.
 
 ## Phase 2: Gameplay and runtime bugs
