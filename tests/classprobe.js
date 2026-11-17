@@ -26,14 +26,25 @@ function start(cls){
   return g;
 }
 function putEnemy(g,dx,dy,hp){ g.enemies.push({type:'skeleton',x:g.player.x+dx,y:g.player.y+dy,r:11,spd:0,dmg:0,hp:hp||999,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0}); return g.enemies[g.enemies.length-1]; }
+function placeClearCleaveSpace(g){
+  for(let y=2;y<42;y++)for(let x=1;x<62;x++){
+    let clear=true;
+    for(let oy=-1;oy<=1&&clear;oy++)for(let ox=0;ox<=1;ox++)
+      if(g.map[(y+oy)*64+x+ox]!==0){clear=false;break;}
+    if(clear){g.player.x=x*32+16;g.player.y=y*32+16;return true;}
+  }
+  return false;
+}
 
 // ---- 1. WARRIOR cleave: one swing hits enemies spread ±48° from facing
 {
   const g=start(0);
+  const open=placeClearCleaveSpace(g);
   const e1=putEnemy(g,30,0), e2=putEnemy(g,26,28), e3=putEnemy(g,26,-28);
   const hp0=[e1.hp,e2.hp,e3.hp];
   down(' '); step(2); up(' ');
   const hit=[e1,e2,e3].filter((e,i)=>e.hp<hp0[i]).length;
+  ok('warrior cleave test has open space',open);
   ok('warrior cleave hits 3-wide', hit===3, hit+' enemies hit');
 }
 // ---- 2. VALKYRIE narrow arc: a 60° off-angle enemy is missed
