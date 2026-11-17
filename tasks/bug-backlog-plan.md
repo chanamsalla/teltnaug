@@ -9,8 +9,10 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 ### Task 1: Align player and monster hitboxes; preserve melee hits on overlap
 - [ ] Inspect visible sprite bounds, movement collision radii, enemy contact radii, and attack reach.
 - [ ] Make the player and monster collision shapes match their intended visible footprints.
-- [ ] Ensure an enemy whose hitbox overlaps the attacking player can still be hit at close range.
-- [ ] Add deterministic regression coverage for overlap attacks across melee heroes and contact damage across enemy classes.
+- [x] Ensure an enemy whose hitbox overlaps the attacking player can still be hit at close range. Deployed as a first slice; wall blocking and ordinary swing arcs remain in effect.
+- [x] Add a deterministic regression for a Valkyrie hitting an overlapping enemy outside her swing arc.
+- [ ] Expand overlap attack coverage across melee heroes and verify player contact damage against enemy classes.
+- **Published slice:** commit `6bc10f0` at `https://erickorth.com/teltnaug/`; local, server, and public HTML SHA-256: `f84df41add0ea12a24098c7ee64b0725053116ec90044877be32827f9177e1d9`. Backup: `index.html.bak-hitbox-20261117T0141Z`.
 - **Dependencies:** None.
 
 ## Phase 2: Gameplay and runtime bugs
