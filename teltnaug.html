@@ -1154,7 +1154,8 @@ function playerAttack(p,c){
       if(d>p.r+c.range+e.r||lineBlocked(p.x,p.y,e.x,e.y))continue;
       let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;
       while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
-      if(Math.abs(da)<c.arc*p.mods.arc*(1+0.25*(p.wTier-1))/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg*(1+0.35*(p.wTier-1)),c.kb||1,{crit:true,att:p}); // weapon tiers: wider swing, sharper steel
+      const hitboxOverlap=d<p.r+e.r;
+      if(hitboxOverlap||Math.abs(da)<c.arc*p.mods.arc*(1+0.25*(p.wTier-1))/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg*(1+0.35*(p.wTier-1)),c.kb||1,{crit:true,att:p}); // weapon tiers: wider swing, sharper steel
     }
   }else{
     // WIZARD: spells cost mana; at 0 mana only a weak zap

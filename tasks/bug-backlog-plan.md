@@ -1,0 +1,100 @@
+# Teltnaug bug and feature backlog
+
+## Workflow
+
+Handle one gameplay change at a time. For each fix: reproduce it, add a focused regression check, implement locally, run relevant checks, publish to the server, verify the live behavior, then push the verified change to GitHub. Mark a task complete only after deployment and push succeed.
+
+## Phase 1: Combat foundation
+
+### Task 1: Align player and monster hitboxes; preserve melee hits on overlap
+- [ ] Inspect visible sprite bounds, movement collision radii, enemy contact radii, and attack reach.
+- [ ] Make the player and monster collision shapes match their intended visible footprints.
+- [ ] Ensure an enemy whose hitbox overlaps the attacking player can still be hit at close range.
+- [ ] Add deterministic regression coverage for overlap attacks across melee heroes and contact damage across enemy classes.
+- **Dependencies:** None.
+
+## Phase 2: Gameplay and runtime bugs
+
+### Task 2: Green potion refresh
+- [ ] Reproduce the green potion’s current effect and identify which timer or value should refresh.
+- [ ] Make collecting another green potion refresh that effect as intended.
+- [ ] Add a focused regression check.
+- **Dependencies:** None.
+
+### Task 3: Bomb screen shake ends
+- [ ] Reproduce the persistent shake after bomb use.
+- [ ] Ensure bomb-triggered shake decays and returns to zero in normal play and after pause/tab changes.
+- [ ] Add a focused regression check.
+- **Dependencies:** None.
+
+### Task 4: Host tab-out stability
+- [ ] Reproduce host tab visibility changes during solo and online play.
+- [ ] Ensure returning to the tab does not crash or apply an unbounded simulation step.
+- [ ] Define and verify the online guest behavior while the host tab is hidden.
+- **Dependencies:** None.
+
+## Phase 3: Co-op behavior
+
+### Task 5: Join-code placeholder
+- [ ] Keep an empty join field free of stray leading dots.
+- [ ] Verify typing, editing, and clearing room codes.
+- **Dependencies:** None.
+
+### Task 6: Player 2 shop items
+- [ ] Ensure player 2 can see and select the shop items intended for their player.
+- [ ] Ensure selecting or buying an item cannot duplicate team purchases.
+- **Dependencies:** None.
+
+### Task 7: Resurrection and teleport grouping
+- [ ] Reproduce resurrection and teleport behavior with two players.
+- [ ] Place both players together at a valid, non-blocked location after these transitions.
+- [ ] Add deterministic coverage for both transitions.
+- **Dependencies:** Task 1, if shared collision placement helpers are changed.
+
+### Task 8: Player 2 high-score initials
+- [ ] Allow player 2 to enter initials when their score qualifies.
+- [ ] Preserve the host’s score and initials flow.
+- [ ] Add a regression check for both players’ qualifying scores.
+- **Dependencies:** None.
+
+## Phase 4: Presentation
+
+### Task 9: Menu overlap
+- [ ] Reproduce the overlapping menu elements and identify affected states and viewport sizes.
+- [ ] Ensure menu labels, controls, and prompts remain readable without overlap.
+- [ ] Verify title, options, co-op, and score-entry screens at supported sizes.
+- **Dependencies:** None.
+
+### Task 10: Slow animation playback slightly
+- [ ] Identify the animation loop and its current frame timing.
+- [ ] Reduce playback speed slightly without changing simulation timing.
+- [ ] Verify hero and monster animations remain synchronized and responsive.
+- **Dependencies:** None.
+
+## Phase 5: Feature ideas
+
+### Task 11: First-boss key drop
+- [ ] Specify which first boss and locked door the key should connect.
+- [ ] Add the key drop and a reliable pickup/use path after the first fight.
+- [ ] Add a regression check for the boss reward and door unlock.
+- **Dependencies:** Clarify the intended boss, door, and whether this applies to each run.
+
+### Task 12: Boon voting
+- [ ] Specify who votes, when voting opens, how ties resolve, and what happens when a player does not vote.
+- [ ] Add a co-op voting flow that applies exactly one boon to the intended player or team.
+- [ ] Add deterministic tests for vote, tie, timeout, and disconnect cases.
+- **Dependencies:** Clarify voting rules; coordinate with Task 6 if both use the same co-op selection UI.
+
+## Release checkpoints
+
+- After each task, run its focused regression check and relevant existing probes.
+- Before publishing, run the project suite and relay checks; investigate any failure against the current baseline.
+- Publish one verified task at a time, smoke-test the live game, then push the deployed commit to `origin/main`.
+- Record each live URL, commit, and verification result beside the completed task in `tasks/todo.md`.
+
+## Open details to resolve during implementation
+
+- Confirm the exact refresh behavior expected from the green potion from its current implementation and UI.
+- Confirm whether “player 2” means local co-op, online guest, or both for shop items and score initials.
+- Confirm the specific first boss and locked door for the key reward.
+- Define boon voting and tie/timeout behavior before implementing that feature.

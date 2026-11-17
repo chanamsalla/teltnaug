@@ -19,3 +19,20 @@
   - Acceptance: No syntax, game-probe, relay, whitespace, or snapshot regressions.
   - Verify: `bash tests/run_all.sh && (cd server && npm test) && git diff --check`
   - Files: generated `tests/teltnaug.js`
+
+## Current bug and feature backlog
+
+See [`bug-backlog-plan.md`](bug-backlog-plan.md) for scope, acceptance criteria, dependencies, and release workflow.
+
+- [ ] Task 1: Align combat hitboxes and allow melee damage at overlap.
+- [ ] Task 2: Fix green-potion refresh behavior.
+- [ ] Task 3: Ensure bomb screen shake ends.
+- [ ] Task 4: Prevent host tab-out freezes and crashes.
+- [ ] Task 5: Remove stray dots from an empty join-code field.
+- [ ] Task 6: Make intended shop items available to player 2.
+- [ ] Task 7: Keep players together after resurrection or teleport.
+- [ ] Task 8: Let player 2 enter qualifying high-score initials.
+- [ ] Task 9: Fix overlapping menu elements.
+- [ ] Task 10: Slow animation playback slightly without changing simulation speed.
+- [ ] Task 11: Define and implement the first-boss key drop.
+- [ ] Task 12: Define and implement boon voting.
