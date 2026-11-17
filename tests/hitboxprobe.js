@@ -34,5 +34,30 @@ function startValkyrie(){
   ok('melee hits overlapping enemy outside swing arc',e.hp<hp,`player r=${p.r}, enemy r=${e.r}, center distance=20`);
 }
 
+{
+  const g=startValkyrie();
+  g.spawnT=100;
+  const p=g.player;
+  const e={type:'skeleton',x:p.x,y:p.y,r:11,spd:0,dmg:0,hp:999,shoot:false,sc:99,wx:0,wt:99,kbx:0,kby:0,hit:0,ang:0};
+  g.enemies=[e];
+  step(2);
+  const separation=Math.hypot(e.x-p.x,e.y-p.y);
+  ok('monster body is separated from player',separation>=p.r+e.r-0.01,`distance=${separation.toFixed(2)}, minimum=${p.r+e.r}`);
+}
+
+{
+  const g=startValkyrie();
+  g.spawnT=100;
+  const p=g.player;
+  p.invuln=0;
+  const e={type:'skeleton',x:p.x+p.r+11+0.1,y:p.y,r:11,spd:0,dmg:9,hp:999,shoot:false,sc:99,wx:0,wt:99,kbx:0,kby:0,hit:0,ang:Math.PI};
+  g.enemies=[e];
+  const hp=p.hp;
+  step(2);
+  const separation=Math.hypot(e.x-p.x,e.y-p.y);
+  ok('touching monster still deals contact damage',p.hp<hp,`hp=${hp}->${p.hp}`);
+  ok('contact damage does not require body overlap',separation>=p.r+e.r-0.01,`distance=${separation.toFixed(2)}, minimum=${p.r+e.r}`);
+}
+
 if(failures)process.exitCode=1;
 else console.log('ALL_HITBOX_TESTS_PASS');

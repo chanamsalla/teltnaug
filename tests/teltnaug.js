@@ -1372,6 +1372,24 @@ function updatePlayer(p,c,ctl,dt){
   const room=roomOf(p.x,p.y);
   if(room)revealRoom(room);
 }
+function enemyOverlapsPlayers(e,x,y){
+  return G.players.some(q=>!q.dead&&dist(x,y,q.x,q.y)<e.r+q.r);
+}
+function separateEnemyFromPlayers(e){
+  for(const q of G.players){
+    if(q.dead)continue;
+    const min=e.r+q.r+0.05;
+    const dx=e.x-q.x,dy=e.y-q.y,d=Math.hypot(dx,dy);
+    if(d>=min)continue;
+    const a=d>0.001?Math.atan2(dy,dx):(Number.isFinite(e.ang)?e.ang+Math.PI:0);
+    for(let i=0;i<16;i++){
+      const angle=a+i*Math.PI/8;
+      const x=q.x+Math.cos(angle)*min,y=q.y+Math.sin(angle)*min;
+      if(hitWall(x,y,e.r)||enemyOverlapsPlayers(e,x,y))continue;
+      e.x=x;e.y=y;break;
+    }
+  }
+}
 function updateWorld(dt){
 
   // spawns
@@ -1396,6 +1414,7 @@ function updateWorld(dt){
         if(ev===CRMB){const k=ety*MW+etx;G.crumbs[k]=(G.crumbs[k]||0)+dt;if(G.crumbs[k]>0.8)collapseCrumbs([k]);}
       }
     }
+    separateEnemyFromPlayers(e); // recover existing overlaps before choosing a target or moving
     let tgt=null,td=1e18;
     for(const q of G.players){ if(q.dead)continue; const qd=dist(e.x,e.y,q.x,q.y); if(qd<td){td=qd;tgt=q;} }
     if(!tgt)continue;
@@ -1429,20 +1448,24 @@ function updateWorld(dt){
     if(e.shield&&(vx||vy))e.face=Math.atan2(vy,vx); // knight's shield tracks where he walks
     if(e.type!=='ghost'){
       const nx=e.x+vx*dt;
-      if(!hitWall(nx,e.y,e.r))e.x=nx;
+      if(!hitWall(nx,e.y,e.r)&&!enemyOverlapsPlayers(e,nx,e.y))e.x=nx;
       const ny=e.y+vy*dt;
-      if(!hitWall(e.x,ny,e.r))e.y=ny;
-    }else{ e.x+=vx*dt; e.y+=vy*dt; }
+      if(!hitWall(e.x,ny,e.r)&&!enemyOverlapsPlayers(e,e.x,ny))e.y=ny;
+    }else{
+      const nx=e.x+vx*dt,ny=e.y+vy*dt;
+      if(!enemyOverlapsPlayers(e,nx,e.y))e.x=nx;
+      if(!enemyOverlapsPlayers(e,e.x,ny))e.y=ny;
+    }
     e.kbx*=Math.pow(0.8,dt*60); e.kby*=Math.pow(0.8,dt*60);
     const ekx=e.kbx*dt, eky=e.kby*dt; // knockback, collision-checked (ghosts ignore walls anyway)
-    if(e.type==='ghost'||!hitWall(e.x+ekx,e.y,e.r))e.x+=ekx;
-    if(e.type==='ghost'||!hitWall(e.x,e.y+eky,e.r))e.y+=eky;
+    if((e.type==='ghost'||!hitWall(e.x+ekx,e.y,e.r))&&!enemyOverlapsPlayers(e,e.x+ekx,e.y))e.x+=ekx;
+    if((e.type==='ghost'||!hitWall(e.x,e.y+eky,e.r))&&!enemyOverlapsPlayers(e,e.x,e.y+eky))e.y+=eky;
     if(e.shoot&&e.sc<=0&&d<430&&!cloaked&&!(e.stunT>0)){
       e.sc=e.type==='dragon'?1.7:2.2; SND.shot();
       G.projs.push({x:e.x,y:e.y,vx:dx/d*(e.type==='dragon'?220:150),vy:dy/d*(e.type==='dragon'?220:150),
         dmg:e.type==='dragon'?14:8,kind:e.orb?'orb':'fire',life:3,from:'e'});
     }
-    if(d<tgt.r+e.r&&!(e.stunT>0)){
+    if(d<=tgt.r+e.r+Math.max(0.5,e.spd*dt+0.05)&&!(e.stunT>0)){
       if(e.expl){ damageEnemy(e,9999,0.5,{quiet:true}); } // imp detonates: unified death path
       else{
         damagePlayer(e.dmg,e.x,e.y,tgt);
