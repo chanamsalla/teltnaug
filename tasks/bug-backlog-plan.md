@@ -112,11 +112,9 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 
 ## Phase 5: Feature ideas
 
-### Task 11: Boon voting
-- [ ] Specify who votes, when voting opens, how ties resolve, and what happens when a player does not vote.
-- [ ] Add a co-op voting flow that applies exactly one boon to the intended player or team.
-- [ ] Add deterministic tests for vote, tie, timeout, and disconnect cases.
-- **Dependencies:** Clarify voting rules; coordinate with Task 6 if both use the same co-op selection UI.
+### Task 11: Boon voting — CLOSED (won't fix)
+- Decision 2026-11-18: dropped. With a maximum of two players, a "vote" can only agree (redundant confirmation, added latency) or deadlock (which needs a tiebreak rule anyway). Voting only pays off at 3+ participants. Current behavior stands: the host picks the team boon; the guest keeps its own level-up picks (host-validated, Task 6 pattern).
+- If online groups ever grow past 2, revisit as a party-scale feature rather than retro-fitting this spec.
 
 ## Release checkpoints
 
