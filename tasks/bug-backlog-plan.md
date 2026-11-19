@@ -36,7 +36,7 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - **Published:** `https://erickorth.com/teltnaug/`, deployed 2026-11-17; local/server/public HTML SHA-256 `280c9f1e0403a8354faadd727b075bd1762782872e4b1ade80f56113180db79b`.
 - **GitHub:** `829da92` pushed to `origin/main` (`git@github.com:chanamsalla/teltnaug.git`).
 - **Backup:** `index.html.bak-screen-shake-20261117T024525Z`.
-- **Verification:** Focused shake probe and relay suite pass. Full game suite has one pre-existing flaky Sabbra phase-three probe (`shots=`); it also failed against the committed baseline during comparison.
+- **Verification:** Focused shake probe and relay suite pass. Full game suite has one pre-existing flaky Sabbra phase-three probe (`shots=`); it also failed against the committed baseline during comparison. *(Resolved 2026-11-19 — off-map drift + probe timing fixed; `milestonebossprobe.js` 400/400 green, see CHANGELOG.)*
 - **Dependencies:** None.
 
 ### Task 4: Host tab-out stability

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-19
+
+### Fixed
+- **Entities could drift off the world edge** — `hitWall` treated out-of-bounds tiles as walkable, so anything reaching a map-edge room could leave the map entirely (bosses, monsters, and the player). Off-map is now solid. This was the root cause of the milestone-boss probe flakes: an off-map boss spawned its bursts inside walls where they died unseen.
+- **Boss summons could silently fizzle** — `summonBossAdds` summoned nothing when all 24 ring candidates hit walls (boss pinned near a wall); the add now falls back to the boss's own tile, which separation then shoves out.
+- **Mirror Witch blink could fizzle in tight rooms** — `blinkBoss` stands pat when the 190–290 px ring around the player has no open landing spot; it now panic-blinks to a tight ring around itself instead.
+- **`milestonebossprobe.js` flakiness** — assertions sampled fixed 2-frame windows vulnerable to hit-stop freezes, wall geometry, and degenerate player placement (inside walls / distance 0). The probe now retries until conditions hold, counts boss casts cumulatively (geometry kills individual shots), and places the player at a verified-open spot via the new `__hitwall` debug export. 400/400 green runs (was ~5–32% random failures).
+
 ## 2026-11-16
 
 ### Changed

@@ -904,15 +904,21 @@ function radialBossShots(e,kind,count,speed,dmg){
 function summonBossAdds(e,type,count,cap){
   const live=G.enemies.filter(q=>q!==e&&q.type===type).length;
   for(let i=live;i<Math.min(cap,live+count);i++){
-    for(let tries=0;tries<24;tries++){
+    let placed=false;
+    for(let tries=0;tries<24&&!placed;tries++){
       const a=rand()*Math.PI*2,dd=40+rand()*100,x=e.x+Math.cos(a)*dd,y=e.y+Math.sin(a)*dd;
-      if(!hitWall(x,y,ETYPES[type].r)){spawnAt(type,x,y);break;}
+      if(!hitWall(x,y,ETYPES[type].r)){spawnAt(type,x,y);placed=true;}
     }
+    if(!placed)spawnAt(type,e.x,e.y); // boss's own tile is always open; separation shoves the add out
   }
 }
 function blinkBoss(e,tgt){
   for(let i=0;i<24;i++){
     const a=rand()*Math.PI*2,dd=190+rand()*100,x=tgt.x+Math.cos(a)*dd,y=tgt.y+Math.sin(a)*dd;
+    if(!hitWall(x,y,e.r)){e.x=x;e.y=y;e.kbx=e.kby=0;SND.potion();return true;}
+  }
+  for(let i=0;i<16;i++){ // panic blink: tight ring around self when no landing spot near the target (narrow rooms)
+    const a=rand()*Math.PI*2,dd=60+rand()*80,x=e.x+Math.cos(a)*dd,y=e.y+Math.sin(a)*dd;
     if(!hitWall(x,y,e.r)){e.x=x;e.y=y;e.kbx=e.kby=0;SND.potion();return true;}
   }
   return false;
@@ -1087,7 +1093,8 @@ function hitWall(x,y,r){
   const x0=Math.floor((x-r)/T), x1=Math.floor((x+r)/T);
   const y0=Math.floor((y-r)/T), y1=Math.floor((y+r)/T);
   for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
-    if(!inMap(tx,ty)||!solidTile(G.map[ty*MW+tx]))continue;
+    if(!inMap(tx,ty))return true; // off-map is solid: nothing can drift past the world edge
+    if(!solidTile(G.map[ty*MW+tx]))continue;
     const cx=clamp(x,tx*T,tx*T+T), cy=clamp(y,ty*T,ty*T+T);
     if((x-cx)*(x-cx)+(y-cy)*(y-cy)<r*r)return true;
   }
@@ -2537,6 +2544,7 @@ globalThis.__optsReset=()=>{_optsMem=null;try{localStorage.removeItem(OPTS_KEY);
 globalThis.__pad=pollGamepad;
 globalThis.__keys=keys;
 globalThis.__hurt=(e,d,m,o)=>damageEnemy(e,d,m,o);
+globalThis.__hitwall=hitWall;
 globalThis.__cards=CARDS;
 globalThis.__xpcards=XP_CARDS;
 globalThis.__xpneed=xpNeed;
