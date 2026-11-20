@@ -750,12 +750,17 @@ const ETYPES={
   spider:  {hp:12,spd:135,r:12,dmg:5, shoot:false,poison:true},
   imp:     {hp:20,spd:110,r:11,dmg:8, shoot:false,expl:true},
   gargoyle:{hp:44,spd:95, r:13,dmg:10,shoot:true,orb:true},
+  thief:    {hp:18,spd:150,r:9, dmg:6,  pilfer:true},
+  healer:   {hp:30,spd:70, r:10,dmg:4, heal:true},
+  sniper:   {hp:22,spd:55, r:10,dmg:14,beam:true},
+  burrower: {hp:28,spd:120,r:10,dmg:12,burrow:true},
   sabbra:  {hp:600,spd:78, r:18,dmg:18,shoot:false},
 };
 function spawnAt(type,x,y){ // spawn a typed enemy at exact world coords; returns the enemy
   const b=ETYPES[type], L=G.level;
   const en={type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:!!b.shoot,orb:!!b.orb,
     shield:!!b.shield,guard:b.shield?3:0,face:0,tp:!!b.tp,tpCd:0,poison:!!b.poison,expl:!!b.expl,
+    pilfer:!!b.pilfer,heal:!!b.heal,beam:!!b.beam,burrow:!!b.burrow,
     hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}};
   G.enemies.push(en);
   return en;
@@ -803,6 +808,11 @@ function spawnEnemy(){
   else if(roll<dW+0.24&&L>=2)type='imp';
   else if(roll<dW+0.36&&L>=2)type='spider';
   else if(L>=2&&roll<dW+0.36+gW)type='ghost';
+  // new archetypes (content breadth A2): independent sub-rolls so existing weights are unchanged
+  if(L>=4&&rand()<0.10)type='thief';
+  if(L>=6&&rand()<0.07)type='healer';
+  if(L>=5&&rand()<0.08)type='sniper';
+  if(L>=4&&rand()<0.08)type='burrower';
   const b=ETYPES[type];
   for(let tries=0;tries<25;tries++){
     const room=G.rooms[rand()*G.rooms.length|0];
@@ -1803,6 +1813,18 @@ function drawEnemy(e){
     ctx.fillStyle=flash?'#fff':'#8a8aa0';
     ctx.beginPath();ctx.arc(x,y-9,6,0,7);ctx.fill();
     ctx.fillStyle='#20202c';ctx.fillRect(x-4,y-10.5,8,3);
+  }else if(e.pilfer||e.heal||e.beam||e.burrow){ // new archetypes placeholder art (refined in A6)
+    const col=e.pilfer?'#7a4a8a':e.heal?'#3aa85a':e.beam?'#6a7080':'#8a5a2a';
+    ctx.fillStyle=flash?'#fff':col;
+    ctx.beginPath();ctx.ellipse(x,y+1,e.r-2,e.r+1,0,0,7);ctx.fill();
+    ctx.fillStyle=flash?'#fff':'#c8c0b0';
+    ctx.beginPath();ctx.arc(x,y-e.r+1,5,0,7);ctx.fill();
+    if(e.pilfer){ctx.strokeStyle='#d8d0c0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+6,y);ctx.lineTo(x+13,y-4);ctx.stroke();}
+    if(e.heal){ctx.fillStyle='#7dff9a';ctx.fillRect(x-1.5,y-3,3,8);ctx.fillRect(x-4,y+.5,8,3);}
+    if(e.beam){ctx.strokeStyle='#b8c0d0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-2,y+4);ctx.lineTo(x+12,y-10);ctx.stroke();}
+    if(e.burrow){ctx.strokeStyle=flash?'#fff':'#5a3a1a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x-4,y+6,4,3.6,5.6);ctx.arc(x+4,y+6,4,3.7,5.8);ctx.stroke();}
+    ctx.lineWidth=1;
+    if(!e.grounded&&e.burrow){/* underground dimming handled by brain alpha in A4 */}
   }else{ // skeleton
     ctx.strokeStyle=flash?'#fff':'#dcd4c0';ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(x,y-8,5,0,7);ctx.stroke();
