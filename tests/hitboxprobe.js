@@ -76,7 +76,7 @@ function startValkyrie(){
 {
   const radii=globalThis.__hitboxRadii?globalThis.__hitboxRadii():null;
   ok('hero radii match their visible body footprints',!!radii&&JSON.stringify(radii.players)==='[11,9,9,8,10]',JSON.stringify(radii&&radii.players));
-  ok('monster radii match scaled sprite widths',!!radii&&JSON.stringify(radii.enemies)==='{"skeleton":11,"ghost":9,"dragon":11,"knight":11,"mage":11,"spider":12,"imp":11,"gargoyle":13,"sabbra":18}',JSON.stringify(radii&&radii.enemies));
+  ok('monster radii match scaled sprite widths',!!radii&&JSON.stringify(radii.enemies)==='{"skeleton":11,"ghost":9,"dragon":11,"knight":11,"mage":11,"spider":12,"imp":11,"gargoyle":13,"thief":9,"healer":10,"sniper":10,"burrower":10,"sabbra":18}',JSON.stringify(radii&&radii.enemies));
   const g=startValkyrie(),p=g.player;
   g.spawnT=100;p.invuln=0;
   for(const [type,r] of Object.entries(radii.enemies)){

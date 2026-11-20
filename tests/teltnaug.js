@@ -486,6 +486,7 @@ function buildLevel(level, keepPlayer){
   const pool=G.rooms.filter(r=>!r.revealed&&r!==G.weaponRoom&&r!==G.grailRoom&&r!==G.start);
   const takeR=()=>pool.length?pool.splice(rand()*pool.length|0,1)[0]:null;
   G.vaultRoom=takeR(); G.trapRoom=takeR();
+  G.altarRoom=takeR(); G.altarType=rand()<0.5?'shrine':'gambler'; G.altarUsed=false; // one altar per level: blood or gamble
   const tp1=takeR(), tp2=takeR();
   G.teleRooms=(tp1&&tp2)?[tp1,tp2]:null;
   placeSecret();
@@ -1186,6 +1187,7 @@ function killPlayer(pk){
 function playerAttack(p,c){
   p.cloakT=0; // attacking breaks the cloak
   const strMul=p.strT>0?2:1, curMul=statusMul(p,'dmgMul');
+  const bonus=p.dmgBonus||0; // BLOOD SHRINE: permanent run-wide flat damage
   if(c.melee){
     p.atkT=c.rate; p.atkFx=0.13; SND.swing();
     for(const e of G.enemies.slice()){
@@ -1194,7 +1196,7 @@ function playerAttack(p,c){
       let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;
       while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
       const hitboxOverlap=d<p.r+e.r;
-      if(hitboxOverlap||Math.abs(da)<c.arc*p.mods.arc*(1+0.25*(p.wTier-1))/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg*(1+0.35*(p.wTier-1)),c.kb||1,{crit:true,att:p}); // weapon tiers: wider swing, sharper steel
+      if(hitboxOverlap||Math.abs(da)<c.arc*p.mods.arc*(1+0.25*(p.wTier-1))/2)damageEnemy(e,c.dmg*strMul*curMul*p.mods.dmg*(1+0.35*(p.wTier-1))+bonus,c.kb||1,{crit:true,att:p}); // weapon tiers: wider swing, sharper steel
     }
   }else{
     // WIZARD: spells cost mana; at 0 mana only a weak zap
@@ -1202,7 +1204,7 @@ function playerAttack(p,c){
       p.mana-=c.manaCost;
       p.atkT=c.rate; p.atkFx=0.13; SND.shot();
       G.projs.push({x:p.x+Math.cos(p.ang)*16,y:p.y+Math.sin(p.ang)*16,
-        vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul*curMul*p.mods.dmg*(1+0.30*(p.wTier-1)),kind:'magic',life:1,from:'p',own:p});
+        vx:Math.cos(p.ang)*460,vy:Math.sin(p.ang)*460,dmg:c.dmg*strMul*curMul*p.mods.dmg*(1+0.30*(p.wTier-1))+bonus,kind:'magic',life:1,from:'p',own:p});
       for(let i=0;i<(p.mods.proj|0)+(p.wTier>=3?1:0);i++){ // ARROWSTORM card + FLAME-tier weapon: extra bolts, fanned
         const off=((i%2)?-1:1)*0.16*(1+(i>>1));
         G.projs.push({x:p.x,y:p.y,vx:Math.cos(p.ang+off)*460,vy:Math.sin(p.ang+off)*460,
@@ -1220,6 +1222,31 @@ function elfDash(p,c){
   p.dashCd=1.5; p.dashT=0.16;
   p.invuln=Math.max(p.invuln,0.35);
   SND.door();
+}
+function altarCenter(){ // world coords of the altar pedestal
+  const r=G.altarRoom;
+  return r?{x:(r.x+r.w/2)*T,y:(r.y+r.h/2)*T}:null;
+}
+function altarInteract(){
+  if(!G.altarRoom||G.altarUsed)return;
+  const p=G.player,c=altarCenter();
+  if(!c||dist(p.x,p.y,c.x,c.y)>52)return;
+  if(G.altarType==='shrine'){ // BLOOD SHRINE: 30 hp now, +2 damage for the whole run
+    if(p.hp<=35){floater('THE STONE DEMANDS MORE LIFE',p.x,p.y-28,'#ff5a5a');SND.locked();return;}
+    p.hp-=30; p.dmgBonus=(p.dmgBonus||0)+2; G.altarUsed=true;
+    floater('+2 MIGHT',c.x,c.y-24,'#ff8a6a'); SND.potion(); shake=5;
+    for(let i=0;i<14;i++)G.parts.push({x:c.x,y:c.y,vx:(rand()-0.5)*220,vy:-60-rand()*140,life:.7,col:'#c8304a',size:3});
+  }else{ // GAMBLER'S ALTAR: 50 gold, even money on three relics
+    if(p.gold<50){floater('THE HOUSE WANTS 50 GOLD',p.x,p.y-28,'#ffd85a');SND.locked();return;}
+    p.gold-=50; G.altarUsed=true;
+    if(rand()<0.5){floater('THE HOUSE WINS',c.x,c.y-24,'#ff5a5a');SND.locked();}
+    else{
+      floater('THE FORTUNE SMILES',c.x,c.y-24,'#7aff9a');SND.grail();
+      addItem(G.altarRoom,'amulet');
+      const opts=[['gold',{v:40+(rand()*40|0)}],['ring'],['potion',{sub:'red'}],['food']];
+      for(let i=0;i<2;i++){const o=opts[rand()*opts.length|0];addItem(G.altarRoom,o[0],o[1]);}
+    }
+  }
 }
 function wonderEffect(pk){
   const p=pk||G.player, roll=rand()*4|0;
@@ -1322,6 +1349,13 @@ function updatePlayer(p,c,ctl,dt){
   if(p.regenT>0){p.regenT-=dt; p.hp=Math.min(p.maxhp,p.hp+6*dt);}
   if(p.tpLock>0)p.tpLock-=dt;
   if(G.tpFrom&&dist(p.x,p.y,G.tpFrom.x,G.tpFrom.y)>48)G.tpFrom=null;
+  { // altar prompt: once per second while standing close
+    const ar=G.altarRoom;
+    if(ar&&!G.altarUsed&&dist(p.x,p.y,(ar.x+ar.w/2)*T,(ar.y+ar.h/2)*T)<52){
+      p.altarPt=(p.altarPt||0)-dt;
+      if(p.altarPt<=0){p.altarPt=1;floater(G.altarType==='shrine'?'E: OFFER BLOOD (30 hp \u2192 +2 dmg)':'E: WAGER 50 GOLD',p.x,p.y-32,'#c8a8ff');}
+    }
+  }
   for(const tr of G.traps){ // dart trap lines: brief lethal sweeps, telegraphed
     tr.ph+=dt;
     tr.on=(tr.ph%1.5)<0.18;
@@ -1752,6 +1786,28 @@ function drawMap(){
       else{ctx.fillStyle='#9a7a4a';ctx.fillRect(sx+T-9,sy+T/2-2,4,4);}
     }
   }
+}
+function drawAltar(){ // pedestal + glyph; dimmed after the offering is spent
+  const c=altarCenter();if(!c)return;
+  const x=px(c.x),y=py(c.y);
+  if(x<-40||y<HW-40||x>VW+40||y>VH+40)return;
+  const used=G.altarUsed;
+  ctx.globalAlpha=used?0.45:1;
+  ctx.fillStyle='#1c1620';ctx.fillRect(x-14,y-2,28,10); // step
+  ctx.fillStyle='#3a3040';ctx.fillRect(x-9,y-14,18,13); // block
+  ctx.fillStyle='#4a4050';ctx.fillRect(x-9,y-14,18,3);
+  const pulse=0.6+0.4*Math.sin(Date.now()/260);
+  if(G.altarType==='shrine'){
+    ctx.strokeStyle=`rgba(220,60,80,${(used?0.25:pulse).toFixed(2)})`;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(x,y-8,6,0,7);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x-5,y-8);ctx.lineTo(x+5,y-8);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x,y-13);ctx.lineTo(x,y-3);ctx.stroke();ctx.lineWidth=1;
+  }else{
+    ctx.fillStyle=`rgba(255,216,58,${(used?0.25:pulse).toFixed(2)})`;
+    ctx.beginPath();ctx.arc(x,y-9,5,0,7);ctx.fill();
+    ctx.fillStyle='#241c28';ctx.fillRect(x-1,y-12,2,6); // coin slot
+  }
+  ctx.globalAlpha=1;
 }
 function drawItem(it){
   const x=px(it.x), y=py(it.y);
@@ -2195,6 +2251,7 @@ function draw(){
     }
   }
   for(const it of G.items)drawItem(it);
+  drawAltar();
   for(const e of G.enemies)drawEnemy(e);
   for(const q of G.players) if(q.dead)drawBody(q);
   drawPlayer();
@@ -2597,6 +2654,8 @@ function onKeyDown(e){
     if(k==='Enter'){ if(typeof NET!=='undefined'&&NET.role)netLeave(); G={state:'title'}; } // ending an online run closes the room for the peer
   }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')){
     G.paused=!G.paused;
+  }else if((k==='e'||k==='E')&&G.state==='play'&&!G.paused&&G.altarRoom&&!G.altarUsed){
+    altarInteract(); // shrines: blood and gold, one offering per level
   }else if((k==='b'||k==='B')&&G.state==='play'&&!G.paused){
     bombAtPlayer();
   }else if(keyHit(k,OPTS.dash)&&G.state==='play'&&!G.paused){

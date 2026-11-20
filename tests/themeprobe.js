@@ -11,11 +11,11 @@ const results=[];
 const ok=(name,cond,detail)=>{results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));};
 down('1'); // get into play state so __build works
 
-// 1. theme rotation every 3 levels, cycling
+// 1. theme rotation every 3 levels, cycling through the 5-biome band (phase B adds ICE CRYPT + TOXIC FEN)
 {
-  const names=[1,2,3,4,5,6,7,8,9,10].map(l=>globalThis.__theme(l).name);
-  const want=['CRYPT','CRYPT','CRYPT','CATACOMBS','CATACOMBS','CATACOMBS',"DRAGON'S LAIR","DRAGON'S LAIR","DRAGON'S LAIR",'CRYPT'];
-  ok('rotation CRYPT->CATACOMBS->LAIR->CRYPT', names.join(',')===want.join(','), names.join(','));
+  const names=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].map(l=>globalThis.__theme(l).name);
+  const want=['CRYPT','CRYPT','CRYPT','CATACOMBS','CATACOMBS','CATACOMBS',"DRAGON'S LAIR","DRAGON'S LAIR","DRAGON'S LAIR",'ICE CRYPT','ICE CRYPT','ICE CRYPT','TOXIC FEN','TOXIC FEN','TOXIC FEN','CRYPT'];
+  ok('rotation CRYPT->CATACOMBS->LAIR->ICE->FEN->CRYPT', names.join(',')===want.join(','), names.join(','));
 }
 // 2. palettes differ per theme
 {
