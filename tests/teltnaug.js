@@ -5,7 +5,7 @@
 const cvs=document.getElementById('c'), ctx=cvs.getContext('2d');
 ctx.imageSmoothingEnabled=false;
 const T=32, MW=64, MH=44, HW=48, VW=cvs.width, VH=cvs.height-HW;
-const W_T=1, F=0, DOOR=2, LDOOR=3, LAVA=4, CRMB=5, HOLE=6;
+const W_T=1, F=0, DOOR=2, LDOOR=3, LAVA=4, CRMB=5, HOLE=6, ICE=7, POIS=8;
 let _rng=Math.random;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function setSeed(s){_rng=(s>>>0)?mulberry32(s>>>0):Math.random;} // 0 restores true randomness
@@ -498,7 +498,7 @@ function nearDoor(tx,ty){
 }
 function scatterHazards(level){ // theme-gated: catacombs crumble, dragon's lair lava — never near doors/room centers
   const th=themeAt(level);
-  const kind=th.name==='CATACOMBS'?CRMB:th.name==="DRAGON'S LAIR"?LAVA:0;
+  const kind=th.name==='CATACOMBS'?CRMB:th.name==="DRAGON'S LAIR"?LAVA:th.name==='ICE CRYPT'?ICE:th.name==='TOXIC FEN'?POIS:0;
   if(!kind)return;
   for(const room of G.rooms){
     if(room===G.start||room===G.grailRoom||room===G.keyRoom)continue;
@@ -776,6 +776,8 @@ const THEMES=[
   {name:'CRYPT',         floorA:'#3b2a1e', floorB:'#33241a', wallA:'#4a3826', wallB:'#443222', edge:'#6d5540', shade:'#241a12', door:'#6e4322', doorDk:'#4a2c14', ghostW:0.20, dragonW:0.08},
   {name:'CATACOMBS',     floorA:'#26391e', floorB:'#1f3119', wallA:'#395126', wallB:'#314621', edge:'#567c40', shade:'#132410', door:'#466b2c', doorDk:'#2d4a1a', ghostW:0.34, dragonW:0.04},
   {name:"DRAGON'S LAIR", floorA:'#40291e', floorB:'#38221a', wallA:'#5c2f22', wallB:'#522921', edge:'#8c4b39', shade:'#2b110d', door:'#803b22', doorDk:'#5b2513', ghostW:0.08, dragonW:0.22},
+  {name:'ICE CRYPT',     floorA:'#1e2c3b', floorB:'#1a2735', wallA:'#2f4658', wallB:'#283c4c', edge:'#5f8aa8', shade:'#101a24', door:'#3a5f80', doorDk:'#24405a', ghostW:0.14, dragonW:0.10},
+  {name:'TOXIC FEN',     floorA:'#22301a', floorB:'#1c2815', wallA:'#32481f', wallB:'#2a3c1a', edge:'#6f9a3a', shade:'#101a0c', door:'#557a2c', doorDk:'#3a5520', ghostW:0.30, dragonW:0.05},
 ];
 function themeAt(l){return THEMES[Math.floor((l-1)/3)%THEMES.length];}
 function fCount(tx,ty){let n=0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=tx+dx,ny=ty+dy;if(inMap(nx,ny)&&G.map[ny*MW+nx]===F)n++;}return n;}
@@ -1334,6 +1336,11 @@ function updatePlayer(p,c,ctl,dt){
         if(p.lavaFx<=0){p.lavaFx=0.45;floater('-9!',p.x,p.y-24,'#ff7a3a');}
         if(p.hp<=0&&G.state==='play')killPlayer(p);
       }
+      if(v===POIS){ // slow poison: 4 hp/s while standing, green vignette
+        p.hp-=4*dt; p.poisFx=(p.poisFx||0)-dt;
+        if(p.poisFx<=0){p.poisFx=0.9;floater('-4',p.x,p.y-24,'#8ad83a');}
+        if(p.hp<=0&&G.state==='play')killPlayer(p);
+      }
       if(v===CRMB){
         const k=ty*MW+tx; G.crumbs[k]=(G.crumbs[k]||0)+dt;
         if(G.crumbs[k]>0.8)collapseCrumbs([k]);
@@ -1392,6 +1399,11 @@ function updatePlayer(p,c,ctl,dt){
     let sp=c.spd*p.mods.spd*statusMul(p,'spdMul');
     if(p.spdT>0)sp*=1.35;
     if(p.frenzyT>0)sp*=1.25; // VALKYRIE berserker quicken
+    { // ICE CRYPT: slick floors give +15% accel and keep your momentum when you let go
+      const itx=Math.floor(p.x/T),ity=Math.floor(p.y/T);
+      p.onIce=inMap(itx,ity)&&G.map[ity*MW+itx]===ICE;
+    }
+    if(p.onIce)sp*=1.15;
     if(p.flyT>0){
       p.x=clamp(p.x+mx*sp*dt,T+2,MW*T-T-2);
       p.y=clamp(p.y+my*sp*dt,T+2,MH*T-T-2);
@@ -1401,6 +1413,20 @@ function updatePlayer(p,c,ctl,dt){
       const ny=p.y+my*sp*dt;
       if(!hitWall(p.x,ny,p.r))p.y=ny; else if(my)bumpDoor(p,0,my>0?1:-1);
       p.x=clamp(p.x,T,MW*T-T); p.y=clamp(p.y,T,MH*T-T);
+    }
+    if(p.onIce){p.slx=mx*sp;p.sly=my*sp;}else{p.slx=p.sly=0;}
+  }else if(p.slx||p.sly){ // ICE glide: coast on saved momentum, wall-checked, slow exponential decay
+    const gtx=Math.floor(p.x/T),gty=Math.floor(p.y/T); // gliding off the ice onto stone stops you dead
+    if(!inMap(gtx,gty)||G.map[gty*MW+gtx]!==ICE){p.slx=p.sly=0;}
+    else{
+    const f=Math.pow(0.94,dt*60);
+    p.slx*=f; p.sly*=f;
+    if(Math.hypot(p.slx,p.sly)<8){p.slx=p.sly=0;}
+    else{
+      const nx=p.x+p.slx*dt; if(hitWall(nx,p.y,p.r))p.slx=0;else p.x=nx;
+      const ny=p.y+p.sly*dt; if(hitWall(p.x,ny,p.r))p.sly=0;else p.y=ny;
+      p.x=clamp(p.x,T,MW*T-T); p.y=clamp(p.y,T,MH*T-T);
+    }
     }
   }
   // de-embed safety: if the hero ever ends up inside geometry (e.g. flight expired), snap to the nearest free spot.
@@ -1700,6 +1726,18 @@ function drawMap(){
     }else if(t===HOLE){
       ctx.fillStyle='#050403'; ctx.fillRect(sx,sy,T,T);
       ctx.strokeStyle='rgba(60,45,30,.8)';ctx.strokeRect(sx+1.5,sy+1.5,T-3,T-3);
+    }else if(t===ICE){
+      ctx.fillStyle='#17222e'; ctx.fillRect(sx,sy,T,T);
+      ctx.fillStyle='rgba(159,223,255,.55)'; ctx.fillRect(sx+1,sy+1,T-2,T-2);
+      ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(sx+4+(h%12),sy+4+(h%9),7,2); // frost gleam
+      if(fCount(tx,ty)>0){ctx.strokeStyle='rgba(220,245,255,.5)';ctx.strokeRect(sx+.5,sy+.5,T-1,T-1);ctx.strokeStyle='rgba(0,0,0,.25)';}
+    }else if(t===POIS){
+      const bub=0.5+0.5*Math.sin(Date.now()/420+tx*4+ty*7);
+      ctx.fillStyle='#4a6b1f'; ctx.fillRect(sx,sy,T,T);
+      ctx.fillStyle=`rgba(20,40,10,${0.35+0.25*bub})`; ctx.fillRect(sx+3,sy+3,T-6,T-6);
+      ctx.fillStyle=`rgba(150,230,80,${0.30*bub})`; ctx.beginPath();
+      ctx.arc(sx+8+(h%10),sy+9+(h%8),2.2+bub,0,7);ctx.fill();
+      ctx.fillStyle=`rgba(150,230,80,${0.22*(1-bub)})`; ctx.beginPath();ctx.arc(sx+21,sy+20,1.8+(1-bub),0,7);ctx.fill();
     }else if(t===W_T){
       ctx.fillStyle='#120c08'; ctx.fillRect(sx,sy,T,T);
       ctx.fillStyle=h%3?th.wallA:th.wallB; ctx.fillRect(sx+1,sy+1,T-2,T-2);
@@ -2192,6 +2230,16 @@ function draw(){
     gr.addColorStop(0,'rgba(0,0,0,0)');
     gr.addColorStop(1,'rgba(170,10,10,'+pulse.toFixed(2)+')');
     ctx.fillStyle=gr;ctx.fillRect(0,HW,VW,VH);
+  }
+  if(G.state==='play'){ // poison stench vignette while standing in the fen
+    const ptx=Math.floor(G.player.x/T),pty=Math.floor(G.player.y/T);
+    if(inMap(ptx,pty)&&G.map[pty*MW+ptx]===POIS){
+      const pulse=0.14+0.08*Math.sin(Date.now()/260);
+      const gr=ctx.createRadialGradient(VW/2,HW+VH/2,VH*0.30,VW/2,HW+VH/2,VH*0.95);
+      gr.addColorStop(0,'rgba(0,0,0,0)');
+      gr.addColorStop(1,'rgba(70,180,30,'+pulse.toFixed(2)+')');
+      ctx.fillStyle=gr;ctx.fillRect(0,HW,VW,VH);
+    }
   }
   if(G.paused)drawOverlayMsg('PAUSED','press P to resume','#ffe28a');
   if(G.state==='trans')drawOverlayMsg('THE GRAIL!','descend to level '+(G.level+1)+'...','#ffd85a');
