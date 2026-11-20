@@ -1013,6 +1013,7 @@ function buildRushWave(cls){ // open arena with one boss; no maze, no grail, no 
   spawnRushBoss(1);
 }
 function damageEnemy(e,dmg,mul,opts){
+  if(e.burrow&&!e.grounded)return; // underground burrowers cannot be hit
   opts=opts||{};
   const att=opts.att||G.player; // damage attribution: credits, lifesteal and knockback origin follow the hero who swung (Task 23)
   if(e.shield&&e.guard>0&&!opts.quiet&&!(att.mods.shred>0)){
@@ -1532,6 +1533,16 @@ function updateWorld(dt){
       }
       else if(d<=190){vx=dx/d*e.spd*0.6;vy=dy/d*e.spd*0.6;}
     }
+    else if(e.burrow){ // burrower: hunts from underground (unhittable), surfaces to strike
+      e.dug=(e.dug||0)+dt;
+      if(!e.grounded){
+        vx=dx/d*e.spd*1.5;vy=dy/d*e.spd*1.5;
+        if(d<48||e.dug>4){e.grounded=true;e.dug=0;shake=Math.max(shake||0,4);floater('!',e.x,e.y-24,'#ff8030');}
+      }else{
+        vx=dx/d*e.spd*0.7;vy=dy/d*e.spd*0.7;
+        if(e.dug>2.5){e.grounded=false;e.dug=0;}
+      }
+    }
     else if(cloaked){
       e.wt-=dt; if(e.wt<=0){e.wx=rand()*6.28;e.wt=1+rand()*2;}
       vx=Math.cos(e.wx)*e.spd*0.4; vy=Math.sin(e.wx)*e.spd*0.4;
@@ -1543,7 +1554,7 @@ function updateWorld(dt){
       vx=Math.cos(e.wx)*e.spd*0.5; vy=Math.sin(e.wx)*e.spd*0.5;
     }
     if(e.shield&&(vx||vy))e.face=Math.atan2(vy,vx); // knight's shield tracks where he walks
-    if(e.type!=='ghost'){
+    if(e.type!=='ghost'&&!(e.burrow&&!e.grounded)){
       const nx=e.x+vx*dt;
       if(!hitWall(nx,e.y,e.r)&&!enemyOverlapsPlayers(e,nx,e.y))e.x=nx;
       const ny=e.y+vy*dt;
@@ -1562,7 +1573,7 @@ function updateWorld(dt){
       G.projs.push({x:e.x,y:e.y,vx:dx/d*(e.type==='dragon'?220:150),vy:dy/d*(e.type==='dragon'?220:150),
         dmg:e.type==='dragon'?14:8,kind:e.orb?'orb':'fire',life:3,from:'e'});
     }
-    if(d<=tgt.r+e.r+Math.max(0.5,e.spd*dt+0.05)&&!(e.stunT>0)){
+    if(d<=tgt.r+e.r+Math.max(0.5,e.spd*dt+0.05)&&!(e.stunT>0)&&!(e.burrow&&!e.grounded)){
       if(e.expl){ damageEnemy(e,9999,0.5,{quiet:true}); } // imp detonates: unified death path
       else{
         damagePlayer(e.dmg,e.x,e.y,tgt);
