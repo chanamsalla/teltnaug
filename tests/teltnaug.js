@@ -2692,6 +2692,7 @@ globalThis.__optsReload=optsLoad;
 globalThis.__optsReset=()=>{_optsMem=null;try{localStorage.removeItem(OPTS_KEY);}catch(e){}Object.assign(OPTS,OPT_DEFAULTS);for(const k of Object.keys(OPTS))if(!(k in OPT_DEFAULTS))delete OPTS[k];};
 globalThis.__pad=pollGamepad;
 globalThis.__keys=keys;
+globalThis.__themeAt=themeAt;
 globalThis.__hurt=(e,d,m,o)=>damageEnemy(e,d,m,o);
 globalThis.__hitwall=hitWall;
 globalThis.__haslos=hasLOS;
