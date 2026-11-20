@@ -825,6 +825,7 @@ function spawnEnemy(){
     G.enemies.push({type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:b.shoot,orb:!!b.orb,
       shield:!!b.shield,guard:b.shield?3:0,face:Math.atan2(G.player.y-y,G.player.x-x),
       tp:!!b.tp,tpCd:0,poison:!!b.poison,expl:!!b.expl,
+      pilfer:!!b.pilfer,heal:!!b.heal,beam:!!b.beam,burrow:!!b.burrow,
       hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}});
     if(type==='spider'){ // spiders come in packs of 4
       for(let i=1;i<4;i++){
@@ -1030,6 +1031,7 @@ function damageEnemy(e,dmg,mul,opts){
     for(let i=0;i<10;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*180,vy:(rand()-0.5)*180,life:.5,col:e.type==='ghost'?'#9ac8ff':'#e8e0c8',size:3});
     if(rand()<0.32)G.items.push({x:e.x,y:e.y,type:'gold',v:3+(rand()*17|0)});
     else if(rand()<0.04)G.items.push({x:e.x,y:e.y,type:'wings'});
+    if(e.pilfer&&e.steal){G.items.push({x:e.x,y:e.y+10,type:'gold',v:e.steal*2});floater('STOLEN HOARD!',e.x,e.y-28,'#ffd85a');}
     att.gold+=Math.max(1,Math.round(comboMul(att)*(1+(att.mods.king|0)))); // kills themselves are worth a coin
     att.xp++; 
     att.combo++; att.comboT=3;
@@ -1483,6 +1485,7 @@ function updateWorld(dt){
         }
       }
     }
+    else if(e.flee>0){ e.flee-=dt; vx=-dx/d*e.spd*1.25; vy=-dy/d*e.spd*1.25; } // thief bolts from the scene
     else if(cloaked){
       e.wt-=dt; if(e.wt<=0){e.wx=rand()*6.28;e.wt=1+rand()*2;}
       vx=Math.cos(e.wx)*e.spd*0.4; vy=Math.sin(e.wx)*e.spd*0.4;
@@ -1517,6 +1520,10 @@ function updateWorld(dt){
       if(e.expl){ damageEnemy(e,9999,0.5,{quiet:true}); } // imp detonates: unified death path
       else{
         damagePlayer(e.dmg,e.x,e.y,tgt);
+        if(e.pilfer&&!(e.flee>0)&&tgt.gold>0){ // thief lifts gold on contact, then bolts
+          const n=Math.min(tgt.gold,8+(rand()*10|0));tgt.gold-=n;e.steal=(e.steal||0)+n;e.flee=2.5;
+          floater('-'+n+'g',tgt.x,tgt.y-20,'#ffd85a');
+        }
         if(e.type==='dragon')applyStatus(tgt,'burn',3);
         if(e.type==='ghost')applyStatus(tgt,'chill',2);
         if(e.poison)applyStatus(tgt,'poison',3);
