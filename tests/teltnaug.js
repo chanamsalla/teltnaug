@@ -1087,6 +1087,14 @@ function hitWall(x,y,r){
   }
   return false;
 }
+function hasLOS(x0,y0,x1,y1){ // grid DDA: true when no solid tile between the two points
+  const dx=x1-x0, dy=y1-y0, steps=Math.ceil(Math.hypot(dx,dy)/(T/2));
+  for(let i=1;i<steps;i++){
+    const tx=Math.floor((x0+dx*i/steps)/T), ty=Math.floor((y0+dy*i/steps)/T);
+    if(!inMap(tx,ty)||solidTile(G.map[ty*MW+tx]))return false;
+  }
+  return true;
+}
 function safePlayerSpotNear(x,y,p,placed){
   for(let radius=0;radius<=128;radius+=12){
     const steps=radius===0?1:16;
@@ -2532,6 +2540,7 @@ globalThis.__pad=pollGamepad;
 globalThis.__keys=keys;
 globalThis.__hurt=(e,d,m,o)=>damageEnemy(e,d,m,o);
 globalThis.__hitwall=hitWall;
+globalThis.__haslos=hasLOS;
 globalThis.__cards=CARDS;
 globalThis.__xpcards=XP_CARDS;
 globalThis.__xpneed=xpNeed;
