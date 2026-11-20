@@ -774,7 +774,7 @@ function spawnAt(type,x,y){ // spawn a typed enemy at exact world coords; return
   const en={type,x,y,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:!!b.shoot,orb:!!b.orb,
     shield:!!b.shield,guard:b.shield?3:0,face:0,tp:!!b.tp,tpCd:0,poison:!!b.poison,expl:!!b.expl,
     pilfer:!!b.pilfer,heal:!!b.heal,beam:!!b.beam,burrow:!!b.burrow,
-    hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}};
+    hp:b.hp+L*6, hpMax:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}};
   G.enemies.push(en);
   return en;
 }
@@ -839,14 +839,14 @@ function spawnEnemy(){
       shield:!!b.shield,guard:b.shield?3:0,face:Math.atan2(G.player.y-y,G.player.x-x),
       tp:!!b.tp,tpCd:0,poison:!!b.poison,expl:!!b.expl,
       pilfer:!!b.pilfer,heal:!!b.heal,beam:!!b.beam,burrow:!!b.burrow,
-      hp:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}});
+      hp:b.hp+L*6, hpMax:b.hp+L*6, sc:1+rand()*1.5, wx:rand()*6.28, wt:1, kbx:0, kby:0, hit:0, ang:0, status:{}});
     if(type==='spider'){ // spiders come in packs of 4
       for(let i=1;i<4;i++){
         const a=rand()*6.28,d2=14+rand()*16,sx=x+Math.cos(a)*d2,sy=y+Math.sin(a)*d2;
         if(!hitWall(sx,sy,b.r))
         G.enemies.push({type,x:sx,y:sy,r:b.r,spd:b.spd*(1+L*0.045),dmg:b.dmg,shoot:false,orb:false,
           shield:false,guard:0,face:0,tp:false,tpCd:0,poison:true,expl:false,
-          hp:b.hp+L*6,sc:1+rand()*1.5,wx:rand()*6.28,wt:1,kbx:0,kby:0,hit:0,ang:0,status:{}});
+          hp:b.hp+L*6,hpMax:b.hp+L*6,sc:1+rand()*1.5,wx:rand()*6.28,wt:1,kbx:0,kby:0,hit:0,ang:0,status:{}});
       }
     }
     return;
@@ -1499,6 +1499,18 @@ function updateWorld(dt){
       }
     }
     else if(e.flee>0){ e.flee-=dt; vx=-dx/d*e.spd*1.25; vy=-dy/d*e.spd*1.25; } // thief bolts from the scene
+    else if(e.heal){ // healer keeps mid-range and pulse-heals wounded allies
+      if(d<150){vx=-dx/d*e.spd;vy=-dy/d*e.spd;}
+      else if(d>250){vx=dx/d*e.spd*0.7;vy=dy/d*e.spd*0.7;}
+      if(e.sc<=0){
+        let healed=false;
+        for(const q of G.enemies) if(q!==e&&!q.dead&&q.hp<q.hpMax&&dist(e.x,e.y,q.x,q.y)<140&&hasLOS(e.x,e.y,q.x,q.y)){
+          q.hp=Math.min(q.hpMax,q.hp+q.hpMax*0.18);healed=true;floater('+HP',q.x,q.y-24,'#7dff9a');
+        }
+        if(healed)SND.potion();
+        e.sc=2.4;
+      }
+    }
     else if(cloaked){
       e.wt-=dt; if(e.wt<=0){e.wx=rand()*6.28;e.wt=1+rand()*2;}
       vx=Math.cos(e.wx)*e.spd*0.4; vy=Math.sin(e.wx)*e.spd*0.4;
