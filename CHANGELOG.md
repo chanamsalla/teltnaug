@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-21 — Content breadth (phases A–E)
+
+### Added
+- **Four enemy archetypes** — Thief (pilfers gold, flees, hoards a bounty), Healer (LOS-gated pulse heal of nearby wounded), Sniper (telegraphed hitscan beam, LOS-gated, hops out of melee), Burrower (hunts underground through walls, unhittable until its lunge). Level-gated across the campaign with silhouette art. Pinned in `tests/archprobe.js`.
+- **Two new biomes** — Ice Crypt (slick ICE tiles: momentum slide, reduced grip) and Toxic Fen (POIS tiles: 4 hp/s green-vignette DoT), joining the 5-theme rotation via `themeAt`. Pinned in `tests/bioprobe.js`.
+- **Two offering rooms** — Blood Shrine (pay 30 hp for +2 run damage) and Gambler's Altar (wager 50 gold on an even-money relic roll); one offering per level. Pinned in `tests/altarprobe.js`.
+- **The Cage Knight** — a rescue NPC: caged rooms from L4+, 1 s hold-E channel with progress ring; freed knight escorts as an ally bot (12 dmg swings, takes contact hits, 15 gold death drop). Pinned in `tests/npcprobe.js`.
+- **The Hollow Crown (true final)** — kill Sabbra with a deathless run and she *ascends* instead of dying: phase 5 combines every prior mechanic (blink volleys, 8-dir storm ring, summons, dashes) at restored 40% health. Slay the Ascended for the HOLLOW CROWN achievement, `'THE HOLLOW CROWN IS YOURS'` win screen, and a +50 soul tithe. Any death in the run keeps the classic ending. Pinned in `tests/crownprobe.js` + `tests/finalbossprobe.js`.
+
+### Fixed
+- **Probe flakiness across the suite** — measurement loops now clear reveal-spawned dart traps and teleporter-pad blinks per frame (both could strike the pinned test hero mid-assertion), theme-mix sampling runs on a fixed seed, and the co-op camera pin measures against the edge-clamped center after smoothing settles. 300–400 green hammer runs each.
+
+Plan: `docs/plans/2026-11-19-content-breadth.md`. Published to `https://erickorth.com/teltnaug/`.
+
 ## 2026-11-19
 
 ### Fixed
