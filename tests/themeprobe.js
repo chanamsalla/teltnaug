@@ -23,7 +23,7 @@ down('1'); // get into play state so __build works
   ok('distinct palettes', new Set([a.floorA,b.floorA,c.floorA,a.wallA,b.wallA,c.wallA]).size===6, 'floor/wall colors unique');
 }
 // 3. enemy mix shifts: CATACOMBS ghost-heavy, LAIR dragon-heavy (400 spawns each)
-function mixAt(lvl){
+function mixAt(lvl){globalThis.__setSeed(1337); // fixed sample: statistical mix pins must not flake run-to-run
   globalThis.__build(lvl);
   const g=globalThis.__dbg();
   const count={};

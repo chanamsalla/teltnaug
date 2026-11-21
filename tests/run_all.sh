@@ -46,6 +46,7 @@ run archetypes archprobe.js   ALL_ARCHETYPES_PASS
 run bio      bioprobe.js     ALL_BIOMES_PASS
 run altars   altarprobe.js  ALL_ALTARS_PASS
 run npc      npcprobe.js      ALL_NPC_PASS
+run crown    crownprobe.js    ALL_CROWN_PASS
 run cards    cardsprobe.js    ALL_CARDS_TESTS_PASS
 run xp       xpprobe.js       ALL_XP_TESTS_PASS
 run tiers    probtiers.js     ALL_TIER_TESTS_PASS

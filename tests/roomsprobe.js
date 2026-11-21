@@ -64,9 +64,12 @@ const T=32; // world tile px (matches engine const); used only for probe math
   step(2);
   const partyGap=dist(gg.player.x,gg.player.y,gg.player2.x,gg.player2.y);
   const cam=globalThis.__cam;
+  step(38); // let camera smoothing settle on the post-portal positions
   const camCx=cam.x+canvas.width/2,camCy=cam.y+(canvas.height-48)/2;
+  const mapW=64*32,mapH=(gg.map.length/64)*32; // the camera can't center past the map edge — measure vs the clamped center
+  const expX=Math.min(Math.max(tc.x,canvas.width/2),mapW-canvas.width/2),expY=Math.min(Math.max(tc.y,(canvas.height-48)/2),mapH-(canvas.height-48)/2);
   ok('co-op portal moves both players together', dist(gg.player.x,gg.player.y,tc.x,tc.y)<2&&partyGap<48, 'gap='+partyGap.toFixed(0));
-  ok('camera remains centered on teleported party', dist(camCx,camCy,tc.x,tc.y)<300, 'camera distance='+dist(camCx,camCy,tc.x,tc.y).toFixed(0));
+  ok('camera remains centered on teleported party', dist(camCx,camCy,expX,expY)<80, 'camera distance='+dist(camCx,camCy,expX,expY).toFixed(0));
 }
 // Dead teammates travel with the party so they can be revived at the destination.
 {

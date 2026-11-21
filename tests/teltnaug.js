@@ -221,6 +221,7 @@ const ACH_DEFS=[
  {id:'combo',n:'COMBO KING',d:'chain a x10 kill streak'},
  {id:'hoard',n:'GOLD HOARDER',d:'carry 2000 gold at once'},
  {id:'victor',n:'SABBRA-BANE',d:'defeat Sabbra-Man'},
+ {id:'crown',n:'HOLLOW CROWN',d:'slay the Ascended'},
  {id:'coop',n:'BROTHERHOOD',d:'finish a co-op run'},
  {id:'daily',n:'DAILY DEVOTEE',d:'finish a daily challenge run'},
  {id:'rush',n:'TELTNAUG PURIST',d:'survive to wave 4 in boss rush'},
@@ -326,6 +327,7 @@ function startRun(cls){
   const netJoin=NET.role==='host'&&NET.greeted; // online friend waiting at the room -> offer class pick as soon as the run begins
   if(G.rushMode){ buildRushWave(cls); applyStartUnlocks(); G.pendingP2=!!armed; if(netJoin){G.pendingP2=true;G.p2pick=true;netSend({t:'pickreq'});} return; } // boss rush arena (Task 26)
   G.player2=null; G.pendingP2=false; G.p2pick=false;
+  G.runDeaths=0; G.ascended=false; G.crownWin=false; // HOLLOW CROWN bookkeeping: a flawless run faces the Ascension
   G.player=newPlayer(cls); G.hitStop=0; buildLevel(1,false); applyStartUnlocks(); // after buildLevel: it re-creates the player
   G.pendingP2=!!armed; // if armed at the title, P2 can still join with ENTER
   if(netJoin){G.pendingP2=true;G.p2pick=true;netSend({t:'pickreq'});}
@@ -954,6 +956,12 @@ function milestoneBossBrain(e,tgt,dx,dy,d,dt){
     if(e.skillT<=0){radialBossShots(e,'zap',e.phase===2?16:12,230,14);aimedBossShots(e,tgt,'zap',3,0.13,330,15);e.skillT=e.phase===2?1.5:2.4;floater('THUNDER CROWN!',e.x,e.y-42,e.col);}
     if(e.summonT<=0){summonBossAdds(e,'gargoyle',1,3);e.summonT=8;}
     vx=dx/d*e.spd;vy=dy/d*e.spd;
+  }else if(e.ascend){ // HOLLOW CROWN phase 5: every trick at once
+    e.phase=5;
+    if(e.sc<=0){aimedBossShots(e,tgt,'dark',11,0.13,320,16);e.sc=1.7;floater('THE CROWN DEMANDS!',e.x,e.y-54,'#fff2c8');}
+    if(e.skillT<=0){blinkBoss(e,tgt);radialBossShots(e,'zap',16,250,15);floater('TEMPEST STEP!',e.x,e.y-40,'#9ac8ff');e.skillT=2.0;}
+    if(e.summonT<=0){summonBossAdds(e,'skeleton',3,6);e.summonT=4.0;floater('THE DEAD OBEY!',e.x,e.y-48,'#c8d8ff');}
+    [vx,vy]=chargeBoss(e,dx,dy,d,0.8,640);
   }else{
     const ratio=e.hp/e.hpMax;
     e.phase=ratio>0.75?1:ratio>0.5?2:ratio>0.25?3:4;
@@ -1032,6 +1040,14 @@ function damageEnemy(e,dmg,mul,opts){
   const a=Math.atan2(e.y-att.y,e.x-att.x);
   e.kbx+=Math.cos(a)*230*(mul||1); e.kby+=Math.sin(a)*230*(mul||1);
   if(e.hp<=0){
+    if(e.final&&!G.ascended&&G.runDeaths===0){ // HOLLOW CROWN: undefeated, Sabbra refuses to die
+      G.ascended=true; e.hp=Math.round(e.hpMax*0.4); e.ascend=true; e.col='#fff2c8';
+      e.sc=0; e.skillT=0; e.summonT=0;
+      shake=10; SND.door();
+      floater('SABBRA ASCENDS!',e.x,e.y-40,'#ffd85a');
+      for(let i=0;i<26;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*320,vy:(rand()-0.5)*320,life:.8,col:'#fff2c8',size:4});
+      return;
+    }
     SND.kill();
     bestiaryKill(e); // lifetime counts + achievements (Task 25)
     G.hitStop=Math.max(G.hitStop||0,0.033);
@@ -1056,7 +1072,7 @@ function damageEnemy(e,dmg,mul,opts){
       G.items.push({x:e.x+18,y:e.y+8,type:'potion',sub:'red'});
       floater('BOSS SLAIN! +TREASURE',e.x,e.y-46,'#ffd83a'); shake=12; SND.grail();
     }
-    if(e.final)campaignVictory('SABBRA ASCENDANT FALLS!',e.x,e.y-60);
+    if(e.final)campaignVictory(e.ascend?'THE HOLLOW CROWN IS YOURS!':'SABBRA ASCENDANT FALLS!',e.x,e.y-60,!!e.ascend);
     if(e.expl&&G.players.some(q=>!q.dead&&dist(q.x,q.y,e.x,e.y)<140)){ // imp chain-detonates near a hero
       shake=Math.max(shake||0,6);SND.door();
       for(let i=0;i<20;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*380,vy:(rand()-0.5)*380,life:.5,col:rand()<.5?'#ff5a3a':'#ffae42',size:4});
@@ -1066,10 +1082,11 @@ function damageEnemy(e,dmg,mul,opts){
   }
 }
 
-function campaignVictory(message,x,y){
+function campaignVictory(message,x,y,crown){
   const bonus=Math.max(3,Math.floor(G.player.gold/500)*3); // souls x3 victory bonus
   if(!G.dailyMode){SOULS+=bonus;soulsSave();} // daily wins don't feed the meta
-  G.winSouls=bonus;shake=18;SND.winFanfare();
+  if(crown){ach('crown');if(!G.dailyMode){SOULS+=50;soulsSave();}G.crownWin=true;} // the Ascended crown pays its own tithe
+  G.winSouls=bonus+(crown&&!G.dailyMode?50:0);shake=18;SND.winFanfare();
   floater(message,x===undefined?G.player.x:x,y===undefined?G.player.y-50:y,'#ffd85a');
   G.state='win';
 }
@@ -1183,6 +1200,7 @@ function killPlayer(pk){
   for(let i=0;i<24;i++)G.parts.push({x:p.x,y:p.y,vx:(rand()-0.5)*300,vy:(rand()-0.5)*300,life:.8,col:CLASSES[p.cls].col,size:4});
   if(p.lives<0){
     p.dead=true; // body stays where it fell — a teammate can revive it (Task 23)
+    if(!p.ally)G.runDeaths=(G.runDeaths||0)+1; // a flawless run is now stained: no Ascension
     if(!G.players.filter(q=>!q.dead).length){ // whole team down: the run ends
       if(!G.dailyMode&&!G.rushMode)bankSouls(); // daily/boss-rush runs feed their own boards, not the meta (Task 24/26)
       // made the board? capture the score now (gold is the score) and prompt for initials
@@ -2399,7 +2417,7 @@ function draw(){
   if(G.state==='cards')drawCards();
   if(G.state==='shop')drawShop();
   if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+'  (+'+Math.floor(G.player.gold/500)+' souls banked) — press ENTER','#ff5a5a');
-  if(G.state==='win')drawOverlayMsg('SABBRA ASCENDANT FALLS!','+'+(G.winSouls||0)+' souls (x3 bonus) — ENTER: bank score   E: endless descent','#ffd85a');
+  if(G.state==='win')drawOverlayMsg(G.crownWin?'THE HOLLOW CROWN IS YOURS!':'SABBRA ASCENDANT FALLS!','+'+(G.winSouls||0)+' souls'+(G.crownWin?' (crown +50 + x3 bonus)':' (x3 bonus)')+' — ENTER: bank score   E: endless descent','#ffd85a');
   if(G.p2pick)drawOverlayMsg('P2 — CHOOSE YOUR CLASS','1 WARRIOR  2 VALKYRIE  3 ELF  4 WIZARD  5 PALADIN   ESC cancels','#7ad0ff');
   if(G.state==='entry')drawEntry();
 }

@@ -51,10 +51,11 @@ step(2);
   const spot=openRow(10);if(!spot){ok('open row found',false);process.exit(1);}
   const X=spot.x*32+16,Y=spot.y*32+16;
   const run=(tile)=>{
+    g.teleRooms=null; // no twin pads: a sliding hero must never blink mid-measurement
     for(let d=0;d<8;d++)g.map[spot.y*64+spot.x+d]=tile;
     g.player.x=X;g.player.y=Y;g.player.slx=0;g.player.sly=0;
     globalThis.__keys['ArrowRight']=true;
-    const hold=n=>{for(let i=0;i<n;i++){g.enemies=[];g.spawnT=9e9;step(1);}};
+    const hold=n=>{for(let i=0;i<n;i++){g.enemies=[];g.spawnT=9e9;g.traps=[];g.items=g.items.filter(it=>it.type!=='tpad');g.player.y=Y;step(1);}};
     hold(30);                       // build speed
     globalThis.__keys['ArrowRight']=false;
     const x0=g.player.x;hold(30);   // coast or stop
@@ -73,7 +74,7 @@ step(2);
     for(let d=0;d<4;d++)g.map[spot.y*64+spot.x+d]=tile;
     g.player.x=X;g.player.y=Y;g.player.hp=120;
     const hp0=g.player.hp;
-    for(let i=0;i<120;i++){g.enemies=[];g.spawnT=9e9;g.projs=[];step(1);g.player.x=X;g.player.y=Y;}
+    for(let i=0;i<120;i++){g.enemies=[];g.spawnT=9e9;g.projs=[];g.traps=[];step(1);g.player.x=X;g.player.y=Y;}
     return hp0-g.player.hp;
   };
   const poisLoss=run(8), safeLoss=run(0);

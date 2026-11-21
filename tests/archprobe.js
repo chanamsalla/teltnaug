@@ -64,7 +64,7 @@ step(2); // boot once so the frame callback is live
   const X=spot.x*32+16,Y=spot.y*32+16;
   h.x=X;h.y=Y;ally.x=X+64;ally.y=Y; // open tiles between (same row)
   h.sc=0;ally.hp=10;
-  const pinPair=n=>{for(let i=0;i<n;i++){h.x=X;h.y=Y;ally.x=X+64;ally.y=Y;g.enemies=[h,ally];g.spawnT=9e9;step(1);}};
+  const pinPair=n=>{for(let i=0;i<n;i++){h.x=X;h.y=Y;ally.x=X+64;ally.y=Y;g.enemies=[h,ally];g.spawnT=9e9;g.traps=[];step(1);}};
   pinPair(3);
   ok('healer pulse heals wounded ally',ally.hp>10&&ally.hp<=10+ally.hpMax*0.2,'hp 10→'+ally.hp.toFixed(1));
   g.map[spot.y*64+spot.x+1]=1;ally.hp=10;h.sc=0; // wall on the MID tile of the ray
@@ -81,7 +81,7 @@ step(2); // boot once so the frame callback is live
   g.player.x=PX;g.player.y=PY;g.player.invuln=0;
   s.x=(spot.x+8)*32+16;s.y=PY;s.sc=0;s.charge=0;
   const pin=()=>{g.player.x=PX;g.player.y=PY;}; // hold position against beam knockback
-  const pinStep=n=>{for(let i=0;i<n;i++){pin();g.enemies=[s];g.spawnT=9e9;g.projs=[];step(1);}}; // suppress spawns + stray projectiles
+  const pinStep=n=>{for(let i=0;i<n;i++){pin();g.enemies=[s];g.spawnT=9e9;g.projs=[];g.traps=[];step(1);}}; // suppress spawns, stray projectiles, and darts from mid-run room reveals
   const hp0=g.player.hp;pinStep(90);const lossOpen=hp0-g.player.hp; // beam + drain
   for(let x=spot.x+1;x<spot.x+8;x++)g.map[spot.y*64+x]=1;
   const hp1=g.player.hp;s.sc=0;s.charge=0;g.player.invuln=0;pinStep(90);const lossWall=hp1-g.player.hp; // drain only
