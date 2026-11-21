@@ -500,6 +500,9 @@ function buildLevel(level, keepPlayer){
   const takeR=()=>pool.length?pool.splice(rand()*pool.length|0,1)[0]:null;
   G.vaultRoom=takeR(); G.trapRoom=takeR();
   G.altarRoom=takeR(); G.altarType=rand()<0.5?'shrine':'gambler'; G.altarUsed=false; // one altar per level: blood or gamble
+  // cage knight: one rescue per level from L4 (host worlds only — guest mirrors the host)
+  G.cageRoom=(level>=4&&!(typeof NET!=='undefined'&&NET.role==='guest'))?takeR():null;
+  G.cage=G.cageRoom?{x:(G.cageRoom.x+G.cageRoom.w/2)*T,y:(G.cageRoom.y+G.cageRoom.h/2)*T,free:false}:null;G.cageT=0;
   const tp1=takeR(), tp2=takeR();
   G.teleRooms=(tp1&&tp2)?[tp1,tp2]:null;
   placeSecret();
@@ -1160,6 +1163,20 @@ function openDoor(d,quiet=false){
 function damagePlayer(n,fromX,fromY,pk){
   const p=pk||G.player;
   if(p.invuln>0||G.state!=='play'||p.dead)return;
+  if(p.ally){ // the cage knight: takes a hit like a hero, dies quietly (gold drop), never ends the run
+    p.hp-=n; p.invuln=0.9; p.hurtFx=.18; p.combo=0; p.comboT=0;
+    const aa=Math.atan2(p.y-fromY,p.x-fromX);
+    const akx=Math.cos(aa)*14,aky=Math.sin(aa)*14;
+    if(!hitWall(p.x+akx,p.y,p.r))p.x+=akx;
+    if(!hitWall(p.x,p.y+aky,p.r))p.y+=aky;
+    if(p.hp<=0){
+      p.dead=true; p.hp=0;
+      G.items.push({x:p.x,y:p.y,type:'gold',v:15});
+      floater('KNIGHT FALLS',p.x,p.y-30,'#9aa0b0'); SND.die(); shake=Math.max(shake,4);
+      G.players=G.players.filter(q=>q!==p); // he is gone; his gold is his last gift
+    }
+    return;
+  }
   p.hp-=n; p.invuln=0.9; p.hurtFx=.18; shake=6; SND.hurt(); p.combo=0; p.comboT=0;
   { // THORNS card: contact attackers get zapped
     const th=p.mods.thorns|0;
@@ -1261,6 +1278,81 @@ function altarInteract(){
     }
   }
 }
+function spawnAlly(x,y){ // CAGE KNIGHT: a sword-arm companion, not a player
+  const a={x,y,r:11,hp:60,hpMax:60,maxhp:60,dead:false,ally:true,face:0,atkT:0,kbx:0,kby:0,hit:0,hurtFx:0,
+    status:{},mods:{},invuln:1.5,lives:0,cls:0,combo:0,comboT:0,gold:0,spdT:0,strT:0,flyT:0,cloakT:0,dashCd:0,regenT:0};
+  G.players.push(a);
+  return a;
+}
+function allyBrain(a,dt){ // follow the nearest hero at escort distance, swing at anything that closes
+  a.atkT-=dt; a.invuln-=dt; if(a.hurtFx>0)a.hurtFx-=dt;
+  let h=null,hd=1e9;
+  for(const q of G.players) if(!q.ally&&!q.dead){const d=dist(a.x,a.y,q.x,q.y);if(d<hd){hd=d;h=q;}}
+  let vx=0,vy=0;
+  if(h){
+    const d=hd||1,ux=(h.x-a.x)/d,uy=(h.y-a.y)/d;
+    if(hd>160){vx=ux*125;vy=uy*125;}          // catch up
+    else if(hd<90){vx=-ux*95;vy=-uy*95;}      // hold escort spacing
+  }
+  let e=null,ed=1e9;
+  for(const q of G.enemies){const d=dist(a.x,a.y,q.x,q.y);if(d<ed){ed=d;e=q;}}
+  if(e&&ed<44){ // stand ground and swing
+    vx=0;vy=0;a.face=Math.atan2(e.y-a.y,e.x-a.x);
+    if(a.atkT<=0){
+      a.atkT=0.8;
+      for(const q of G.enemies.slice())
+        if(dist(a.x,a.y,q.x,q.y)<34+q.r&&!lineBlocked(a.x,a.y,q.x,q.y))damageEnemy(q,12,0.8,{att:a});
+    }
+  }
+  const nx=a.x+vx*dt; if(!hitWall(nx,a.y,a.r))a.x=nx;
+  const ny=a.y+vy*dt; if(!hitWall(a.x,ny,a.r))a.y=ny;
+  if(vx||vy)a.face=Math.atan2(vy,vx);
+}
+function cageTick(dt){ // hold E beside the cage for one second to free the knight
+  const cg=G.cage;
+  if(!cg||cg.free){G.cageT=0;return;}
+  const p=G.player;
+  if((keys.e||keys.E)&&dist(p.x,p.y,cg.x,cg.y)<44){
+    G.cageT=(G.cageT||0)+dt;
+    if(G.cageT>=1){
+      cg.free=true;G.cage=null;
+      spawnAlly(cg.x,cg.y+26);
+      SND.door();shake=4;
+      floater('THE CAGE KNIGHT RISES!',cg.x,cg.y-30,'#ffd83a');
+    }
+  }else G.cageT=0;
+}
+function drawAlly(a){ // knight in bars' colors: steel plate, gold visor, sword along facing
+  const x=px(a.x),y=py(a.y);
+  if(x<-30||y<HW-30||x>VW+30||y>VH+30)return;
+  const flash=a.hurtFx>0;
+  ctx.fillStyle=flash?'#fff':'#8a92a8';
+  ctx.beginPath();ctx.arc(x,y-4,6.5,0,7);ctx.fill();
+  ctx.fillStyle=flash?'#fff':'#6a7288';ctx.fillRect(x-5,y+1,10,11);
+  ctx.fillStyle='#ffd83a';ctx.fillRect(x-3,y-6,2,2);ctx.fillRect(x+1,y-6,2,2);
+  ctx.strokeStyle='#d8d0c0';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x+Math.cos(a.face)*7,y+Math.sin(a.face)*7);ctx.lineTo(x+Math.cos(a.face)*16,y+Math.sin(a.face)*16);ctx.stroke();ctx.lineWidth=1;
+  ctx.fillStyle='#1c1620';ctx.fillRect(x-9,y-15,18,3); // hp pip bar
+  ctx.fillStyle='#7aff9a';ctx.fillRect(x-8,y-14,Math.max(0,16*(a.hp/a.hpMax)),1);
+}
+function drawCage(){ // iron cage with a knight inside; hold-E progress ring
+  const c=G.cage;if(!c)return;
+  const x=px(c.x),y=py(c.y);
+  if(x<-40||y<HW-40||x>VW+40||y>VH+40)return;
+  ctx.fillStyle='#7a8296';ctx.beginPath();ctx.arc(x,y-2,6,0,7);ctx.fill(); // captive knight
+  ctx.fillStyle='#5a626f';ctx.fillRect(x-5,y+2,10,10);
+  ctx.fillStyle='#241c14';ctx.fillRect(x-17,y+10,34,4); // base
+  ctx.strokeStyle='#8a7a5a';ctx.lineWidth=2;
+  for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(x+i*7,y-18);ctx.lineTo(x+i*7,y+11);ctx.stroke();}
+  ctx.lineWidth=3;ctx.strokeRect(x-17,y-19,34,31);ctx.lineWidth=1;
+  ctx.fillStyle='#ffe28a';ctx.font='10px monospace';ctx.textAlign='center';
+  ctx.fillText('HOLD E',x,y-26);ctx.textAlign='left';
+  const t=G.cageT||0;
+  if(t>0){
+    ctx.strokeStyle='#ffd83a';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(x,y-2,24,-Math.PI/2,-Math.PI/2+6.283*Math.min(1,t));ctx.stroke();ctx.lineWidth=1;
+  }
+}
 function wonderEffect(pk){
   const p=pk||G.player, roll=rand()*4|0;
   if(roll===0){ // lightning: zaps everything nearby
@@ -1323,6 +1415,8 @@ function update(dt){
   if(G.player2&&!G.player2.dead)updatePlayer(G.player2,CLASSES[G.player2.cls],{
     mx:clamp(vIn.mx+(keys.l?1:0)-(keys.j?1:0),-1,1),my:clamp(vIn.my+(keys.k?1:0)-(keys.i?1:0),-1,1),atk:!!keys.u||vIn.atk},dt);
   if(G.player2)G.player2.gold=G.player.gold; // shared team pool, P1 holds it (Task 23)
+  cageTick(dt);
+  for(const q of G.players) if(q.ally&&!q.dead)allyBrain(q,dt);
   reviveTick(dt);
   {const al=G.players.filter(q=>!q.dead);
    G.lowHp=al.length>0&&Math.min.apply(null,al.map(q=>q.hp/q.maxhp))<0.25;}
@@ -1340,7 +1434,7 @@ function update(dt){
 }
 function reviveTick(dt){
   if(!G.player2){G.revT=0;return;}
-  const dead=G.players.find(q=>q.dead), live=G.players.find(q=>!q.dead);
+  const dead=G.players.find(q=>q.dead&&!q.ally), live=G.players.find(q=>!q.dead&&!q.ally&&q.lives>0);
   if(!dead||!live||live.lives<=0||dist(live.x,live.y,dead.x,dead.y)>30){G.revT=0;return;}
   G.revT=(G.revT||0)+dt;
   if(G.revT>=2){
@@ -1673,7 +1767,7 @@ function updateWorld(dt){
 
   // items: every living hero picks up what they stand on; gold joins the shared pool
   for(const pv of G.players){
-    if(pv.dead)continue;
+    if(pv.dead||pv.ally)continue; // the cage knight carries no loot
     const p=pv;
   for(const it of G.items.slice()){
     if(dist(it.x,it.y,p.x,p.y)>p.r+13)continue;
@@ -2265,10 +2359,12 @@ function draw(){
   }
   for(const it of G.items)drawItem(it);
   drawAltar();
+  drawCage();
   for(const e of G.enemies)drawEnemy(e);
   for(const q of G.players) if(q.dead)drawBody(q);
   drawPlayer();
   if(G.player2)drawPlayer(G.player2);
+  for(const q of G.players) if(q.ally&&!q.dead&&q!==G.player&&q!==G.player2)drawAlly(q);
   if(G.player2){ctx.font='bold 10px monospace';ctx.textAlign='center';
     if(!G.player.dead){ctx.fillStyle='#ffe28a';ctx.fillText('P1',px(G.player.x),py(G.player.y)-20);}
     if(!G.player2.dead){ctx.fillStyle='#7ad0ff';ctx.fillText('P2',px(G.player2.x),py(G.player2.y)-20);}}
@@ -2865,7 +2961,7 @@ function buildSnap(){ // host -> guest world state (map travels separately, once
 function applySnap(s){ // guest: become a mirror of the host world; guest never simulates
   if(G.state==='netmenu'||G.state==='netjoin'||G.state==='netpick')return; // still in handshake screens
   G.state=s.st;G.level=s.lv;G.lowHp=!!s.low;
-  G.players=s.pl;G.player=s.pl[0]||G.player;G.player2=s.pl[1]||null;
+  G.players=s.pl;G.player=s.pl[0]||G.player;G.player2=s.pl.find(q=>q&&q!==s.pl[0]&&!q.ally)||null; // allies ride the roster; never mistake one for P2
   G.shopStock=Array.isArray(s.shop)?s.shop.map(v=>({it:{n:v.it.n,p:v.it.p,d:v.it.d},sold:!!v.sold})):null;
   G.enemies=s.en;G.items=s.it;G.projs=s.pr;G.traps=s.tp;G.crumbs=s.cr;G.rooms=s.rm;
   if(s.card){G.cardChoices=s.card.ch;G.cardKind=s.card.kind;G.xpP=s.card.xp>=0?G.players[s.card.xp]:null;}
