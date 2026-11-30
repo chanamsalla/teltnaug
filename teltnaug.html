@@ -536,12 +536,14 @@ function scatterHazards(level){ // theme-gated: catacombs crumble, dragon's lair
   }
 }
 function collapseCrumbs(ks){
+  const ch=[];
   for(const k of ks){
-    G.map[k]=HOLE; delete G.crumbs[k];
+    G.map[k]=HOLE; delete G.crumbs[k]; ch.push([k,HOLE]);
     const x=(k%MW+0.5)*T, y=(Math.floor(k/MW)+0.5)*T;
     for(let i=0;i<10;i++)G.parts.push({x,y,vx:(rand()-0.5)*240,vy:(rand()-0.5)*240,life:.5,col:'#6a5a4a',size:3});
     SND.door();
   }
+  netTiles(ch,'crumb');
 }
 
 function placePlayerAtStart(pk){
@@ -1172,8 +1174,10 @@ function bumpDoor(p,dx,dy){
   }else openDoor(d);
 }
 function openDoor(d,quiet=false){
-  for(const [tx,ty] of d.tiles) if(inMap(tx,ty)){G.map[ty*MW+tx]=F;G.dg[ty*MW+tx]=-1;}
+  const ch=[];
+  for(const [tx,ty] of d.tiles) if(inMap(tx,ty)){G.map[ty*MW+tx]=F;G.dg[ty*MW+tx]=-1;ch.push([ty*MW+tx,F]);}
   if(!quiet){SND.door();shake=Math.max(shake,2);}
+  netTiles(ch,'door');
 }
 
 /* ---------------- combat ---------------- */
@@ -1513,6 +1517,7 @@ function updatePlayer(p,c,ctl,dt){
       if(Math.abs(p.x-sx)<30&&Math.abs(p.y-sy)<30){
         sec.opened=true;
         G.map[sec.dy*MW+sec.dx]=F; G.map[sec.y*MW+sec.x]=F;
+        netTiles([[sec.dy*MW+sec.dx,F],[sec.y*MW+sec.x,F]],'secret'); // guest mirror: the alcove opens there too
         G.items.push({x:(sec.x+0.5)*T,y:(sec.y+0.5)*T,type:'gold',v:120+(rand()*90|0)});
         if(rand()<0.5)G.items.push({x:(sec.x+0.5)*T,y:(sec.y+0.5)*T-6,type:'potion',sub:rand()<0.5?'orange':'blue'});
         for(let i=0;i<14;i++)G.parts.push({x:sx,y:sy,vx:(rand()-0.5)*220,vy:(rand()-0.5)*220,life:.6,col:'#8a7a5a',size:3});
@@ -2947,6 +2952,7 @@ function netUrl(){
 }
 function netCode(){let s='';for(let i=0;i<4;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s;}
 function netSend(o){if(NET.sock&&NET.sock.readyState===1)NET.sock.send(JSON.stringify(o));}
+function netTiles(e,s){ if(NET.role==='host'&&NET.peerV)netSend({t:'tl',e,s}); } // in-place map edits (doors, crumble, secrets) never retrigger the once-per-level map sync — broadcast tile deltas so the guest mirror opens them too
 function netSendIn(){ // guest: stream own-control state up on change (P1 bindings — guest is P2 to the host)
   if(NET.role!=='guest'||!NET.peerV||G.state!=='play')return;
   const o={t:'in',
@@ -3058,6 +3064,12 @@ function netMsg(m){
     if((i===0||i===1||i===2)&&G.cardKind==='xp'&&G.xpP===G.player2)chooseCard(i);
   }
   else if(m.t==='m'&&NET.role==='guest'&&NET.peerV){try{G.map=b64d(m.b);G.level=m.lv;}catch(e){}}
+  else if(m.t==='tl'&&NET.role==='guest'&&NET.peerV){ // tile delta from host: doors opening / crumble collapse / secret walls — apply so the mirror world matches
+    if(Array.isArray(m.e)&&G.map)for(const [i,v] of m.e){
+      if(i>=0&&i<G.map.length&&Number.isInteger(v)){G.map[i]=v;if(G.dg&&G.dg.length===G.map.length)G.dg[i]=-1;}
+    }
+    if(m.s==='door'||m.s==='secret'){SND.door();shake=Math.max(shake||0,2);}
+  }
   else if(m.t==='s'&&NET.role==='guest'&&NET.peerV&&m.v===NETVER){applySnap(m);}
   else if(m.t==='welcome'&&NET.role==='guest'){
     if(m.v!==NETVER){NET.err='host version mismatch';netDown();G.state='netmenu';}
@@ -3097,6 +3109,7 @@ function drawNetWait(){const host=NET.role==='host';
   ...(NET.greeted&&host?[{t:'friend connected!',c:'#8aff9a',y:440}]:[])]);}
 
 globalThis.__net=()=>NET;
+globalThis.__bumpdoor=(dx,dy)=>bumpDoor(G.player,dx,dy); // probe hook: open doors through the real gameplay path
 globalThis.__setNetFactory=f=>{NET.makeWs=f;};
 globalThis.__netMsg=m=>netMsg(m);
 globalThis.__build=lv=>{if(G.state==='title')G.player=newPlayer(0);buildLevel(lv,false);};
