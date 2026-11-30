@@ -1402,8 +1402,8 @@ function wonderEffect(pk){
     }
   }
 }
-function bombAtPlayer(){
-  const p=G.player;
+function bombAtPlayer(pk){ // pk lets the host detonate at the guest's hero (P2) when a bomb edge arrives over the wire
+  const p=pk||G.player;
   if(p.bombs<=0||G.state!=='play')return;
   p.bombs--; shake=8; SND.door();
   for(const d of G.doors.slice()){
@@ -2793,14 +2793,15 @@ function onKeyDown(e){
     if(k==='Enter'||k==='Escape'||k==='h'||k==='H'||k==='a'||k==='A') G.state='title';
   }else if(G.state==='over'){
     if(k==='Enter'){ if(typeof NET!=='undefined'&&NET.role)netLeave(); G={state:'title'}; } // ending an online run closes the room for the peer
-  }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')){
-    G.paused=!G.paused;
-  }else if((k==='e'||k==='E')&&G.state==='play'&&!G.paused&&G.altarRoom&&!G.altarUsed){
-    altarInteract(); // shrines: blood and gold, one offering per level
+  }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')&&NET.role!=='guest'){
+    G.paused=!G.paused; // the guest pausing would only freeze its own mirror while the host sim runs on — no-op
+  }else if((k==='e'||k==='E')&&G.state==='play'&&!G.paused&&NET.role!=='guest'&&G.altarRoom&&!G.altarUsed){
+    altarInteract(); // shrines: blood and gold, one offering per level (host-owned world: the guest's E is not relayed)
   }else if((k==='b'||k==='B')&&G.state==='play'&&!G.paused){
-    bombAtPlayer();
+    if(NET.role==='guest'){NET.inEdgeBomb=1;netSendIn();}else bombAtPlayer(); // guest bombs ride the wire; detonating locally would be a snapshot-wiped phantom
   }else if(keyHit(k,OPTS.dash)&&G.state==='play'&&!G.paused){
-    if(G.player.cls===2)elfDash(G.player);
+    if(NET.role==='guest')NET.inEdgeDash=1,netSendIn();
+    else if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
   }else if(k==='o'&&G.state==='play'&&!G.paused&&G.player2&&!G.player2.dead){ // P2 dash
     if(G.player2.cls===2)elfDash(G.player2);
@@ -2830,11 +2831,16 @@ function pollGamepad(){
   keys.padA=padPressed(gp,0);
   if(padEdge(gp,0)&&G.state!=='play'&&G.state!=='trans')onKeyDown({key:'Enter',preventDefault(){}}); // A confirms in every menu
   if((padEdge(gp,2)||padEdge(gp,1))&&G.state==='play'&&!G.paused){
-    if(G.player.cls===2)elfDash(G.player);
+    if(NET.role==='guest')NET.inEdgeDash=1; // guest elf-dash rides the wire; local execution would be a phantom
+    else if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
   }
-  if(padEdge(gp,9)&&(G.state==='play'||G.state==='trans'))G.paused=!G.paused;
-  if(padEdge(gp,7)&&G.state==='play'&&!G.paused)bombAtPlayer();
+  if(padEdge(gp,9)&&NET.role!=='guest'&&(G.state==='play'||G.state==='trans'))G.paused=!G.paused;
+  if(padEdge(gp,7)&&G.state==='play'&&!G.paused){
+    if(NET.role==='guest')NET.inEdgeBomb=1;
+    else bombAtPlayer();
+  }
+  if(NET.role==='guest')netSendIn(); // sticks produce no key events — stream pad state on change (netSendIn dedups)
 }
 
 document.addEventListener('visibilitychange',()=>{
@@ -2965,9 +2971,11 @@ function netTiles(e,s){ if(NET.role==='host'&&NET.peerV)netSend({t:'tl',e,s}); }
 function netSendIn(){ // guest: stream own-control state up on change (P1 bindings — guest is P2 to the host)
   if(NET.role!=='guest'||!NET.peerV||G.state!=='play')return;
   const o={t:'in',
-    mx:(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),
-    my:(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0),
-    atk:!!(keys[keySlot(OPTS.attack)]||keys[' '])};
+    mx:(keys.ArrowRight||keys.d||keys.padR?1:0)-(keys.ArrowLeft||keys.a||keys.padL?1:0),
+    my:(keys.ArrowDown||keys.s||keys.padD?1:0)-(keys.ArrowUp||keys.w||keys.padU?1:0),
+    atk:!!(keys[keySlot(OPTS.attack)]||keys[' ']||keys.padA)};
+  if(NET.inEdgeBomb){o.bomb=1;NET.inEdgeBomb=0;} // one-shot edges: the host sees a 0→1 blip and detonates at P2
+  if(NET.inEdgeDash){o.dash=1;NET.inEdgeDash=0;}
   const s=JSON.stringify(o);
   if(s!==NET.lastInS){NET.lastInS=s;NET.tLastIn=performance.now();netSend(o);}
 }
@@ -3071,6 +3079,9 @@ function netMsg(m){
   }
   else if(m.t==='in'&&NET.role==='host'&&NET.peerV){ // guest control state (numbers arrive as sent: -1/0/1 + bools)
     vIn.mx=+m.mx||0;vIn.my=+m.my||0;vIn.atk=!!m.atk;
+    if(m.bomb&&!NET.inBombPrev&&G.state==='play'&&!G.paused&&G.player2&&!G.player2.dead)bombAtPlayer(G.player2);
+    if(m.dash&&!NET.inDashPrev&&G.state==='play'&&!G.paused&&G.player2&&!G.player2.dead&&G.player2.cls===2)elfDash(G.player2);
+    NET.inBombPrev=!!m.bomb;NET.inDashPrev=!!m.dash; // edges, not levels: a held blip must not machine-gun bombs
   }
   else if(m.t==='card'&&NET.role==='host'&&NET.peerV&&G.state==='cards'){ // guest pick: honored only for the guest's own xp card
     const i=parseInt(m.i);

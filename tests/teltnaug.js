@@ -93,7 +93,7 @@ function beep(f0,f1,dur,type,vol){
     o.start(); o.stop(a.currentTime+dur);
   }catch(e){}
 }
-const SND={
+let SND={
   swing:()=>beep(300,110,.06,'square',.04),
   hit:  ()=>beep(520,90,.10,'sawtooth',.07),
   kill: ()=>beep(320,40,.25,'sawtooth',.09),
@@ -115,6 +115,15 @@ const SND={
   bossRoar:()=>{beep(120,60,.6,'sawtooth',.11);setTimeout(()=>beep(90,40,.7,'sawtooth',.09),120);},
   winFanfare:()=>{[523,659,784,1047,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,f,.22,'square',.08),i*160));},
 };
+// Online SFX relay: the guest never simulates, so host-fired gameplay sounds would be silent there.
+// Wrap SND so host calls (only while a peer is connected) queue the key once per snapshot window;
+// applySnap replays them on the guest. SNDTAP lets probes observe playback without audio hardware.
+let SNDQ=[], SNDTAP=null;
+{
+  const raw=SND;
+  SND=new Proxy(raw,{get(t,p){const f=t[p];if(typeof f!=='function')return f;
+    return(...a)=>{ if(SNDTAP)SNDTAP(p); if(typeof NET!=='undefined'&&NET.role==='host'&&NET.peerV&&SNDQ.length<16&&!SNDQ.includes(p))SNDQ.push(p); return f(...a); };}});
+}
 
 /* ---- mute + escalating procedural music (Task 22) ---- */
 function storageGet(key){
@@ -523,12 +532,14 @@ function scatterHazards(level){ // theme-gated: catacombs crumble, dragon's lair
   }
 }
 function collapseCrumbs(ks){
+  const ch=[];
   for(const k of ks){
-    G.map[k]=HOLE; delete G.crumbs[k];
+    G.map[k]=HOLE; delete G.crumbs[k]; ch.push([k,HOLE]);
     const x=(k%MW+0.5)*T, y=(Math.floor(k/MW)+0.5)*T;
     for(let i=0;i<10;i++)G.parts.push({x,y,vx:(rand()-0.5)*240,vy:(rand()-0.5)*240,life:.5,col:'#6a5a4a',size:3});
     SND.door();
   }
+  netTiles(ch,'crumb');
 }
 
 function placePlayerAtStart(pk){
@@ -1159,8 +1170,10 @@ function bumpDoor(p,dx,dy){
   }else openDoor(d);
 }
 function openDoor(d,quiet=false){
-  for(const [tx,ty] of d.tiles) if(inMap(tx,ty)){G.map[ty*MW+tx]=F;G.dg[ty*MW+tx]=-1;}
+  const ch=[];
+  for(const [tx,ty] of d.tiles) if(inMap(tx,ty)){G.map[ty*MW+tx]=F;G.dg[ty*MW+tx]=-1;ch.push([ty*MW+tx,F]);}
   if(!quiet){SND.door();shake=Math.max(shake,2);}
+  netTiles(ch,'door');
 }
 
 /* ---------------- combat ---------------- */
@@ -1376,8 +1389,8 @@ function wonderEffect(pk){
     }
   }
 }
-function bombAtPlayer(){
-  const p=G.player;
+function bombAtPlayer(pk){ // pk lets the host detonate at the guest's hero (P2) when a bomb edge arrives over the wire
+  const p=pk||G.player;
   if(p.bombs<=0||G.state!=='play')return;
   p.bombs--; shake=8; SND.door();
   for(const d of G.doors.slice()){
@@ -1500,6 +1513,7 @@ function updatePlayer(p,c,ctl,dt){
       if(Math.abs(p.x-sx)<30&&Math.abs(p.y-sy)<30){
         sec.opened=true;
         G.map[sec.dy*MW+sec.dx]=F; G.map[sec.y*MW+sec.x]=F;
+        netTiles([[sec.dy*MW+sec.dx,F],[sec.y*MW+sec.x,F]],'secret'); // guest mirror: the alcove opens there too
         G.items.push({x:(sec.x+0.5)*T,y:(sec.y+0.5)*T,type:'gold',v:120+(rand()*90|0)});
         if(rand()<0.5)G.items.push({x:(sec.x+0.5)*T,y:(sec.y+0.5)*T-6,type:'potion',sub:rand()<0.5?'orange':'blue'});
         for(let i=0;i<14;i++)G.parts.push({x:sx,y:sy,vx:(rand()-0.5)*220,vy:(rand()-0.5)*220,life:.6,col:'#8a7a5a',size:3});
@@ -2766,14 +2780,15 @@ function onKeyDown(e){
     if(k==='Enter'||k==='Escape'||k==='h'||k==='H'||k==='a'||k==='A') G.state='title';
   }else if(G.state==='over'){
     if(k==='Enter'){ if(typeof NET!=='undefined'&&NET.role)netLeave(); G={state:'title'}; } // ending an online run closes the room for the peer
-  }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')){
-    G.paused=!G.paused;
-  }else if((k==='e'||k==='E')&&G.state==='play'&&!G.paused&&G.altarRoom&&!G.altarUsed){
-    altarInteract(); // shrines: blood and gold, one offering per level
+  }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')&&NET.role!=='guest'){
+    G.paused=!G.paused; // the guest pausing would only freeze its own mirror while the host sim runs on — no-op
+  }else if((k==='e'||k==='E')&&G.state==='play'&&!G.paused&&NET.role!=='guest'&&G.altarRoom&&!G.altarUsed){
+    altarInteract(); // shrines: blood and gold, one offering per level (host-owned world: the guest's E is not relayed)
   }else if((k==='b'||k==='B')&&G.state==='play'&&!G.paused){
-    bombAtPlayer();
+    if(NET.role==='guest'){NET.inEdgeBomb=1;netSendIn();}else bombAtPlayer(); // guest bombs ride the wire; detonating locally would be a snapshot-wiped phantom
   }else if(keyHit(k,OPTS.dash)&&G.state==='play'&&!G.paused){
-    if(G.player.cls===2)elfDash(G.player);
+    if(NET.role==='guest')NET.inEdgeDash=1,netSendIn();
+    else if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
   }else if(k==='o'&&G.state==='play'&&!G.paused&&G.player2&&!G.player2.dead){ // P2 dash
     if(G.player2.cls===2)elfDash(G.player2);
@@ -2803,11 +2818,16 @@ function pollGamepad(){
   keys.padA=padPressed(gp,0);
   if(padEdge(gp,0)&&G.state!=='play'&&G.state!=='trans')onKeyDown({key:'Enter',preventDefault(){}}); // A confirms in every menu
   if((padEdge(gp,2)||padEdge(gp,1))&&G.state==='play'&&!G.paused){
-    if(G.player.cls===2)elfDash(G.player);
+    if(NET.role==='guest')NET.inEdgeDash=1; // guest elf-dash rides the wire; local execution would be a phantom
+    else if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
   }
-  if(padEdge(gp,9)&&(G.state==='play'||G.state==='trans'))G.paused=!G.paused;
-  if(padEdge(gp,7)&&G.state==='play'&&!G.paused)bombAtPlayer();
+  if(padEdge(gp,9)&&NET.role!=='guest'&&(G.state==='play'||G.state==='trans'))G.paused=!G.paused;
+  if(padEdge(gp,7)&&G.state==='play'&&!G.paused){
+    if(NET.role==='guest')NET.inEdgeBomb=1;
+    else bombAtPlayer();
+  }
+  if(NET.role==='guest')netSendIn(); // sticks produce no key events — stream pad state on change (netSendIn dedups)
 }
 
 document.addEventListener('visibilitychange',()=>{
@@ -2934,12 +2954,15 @@ function netUrl(){
 }
 function netCode(){let s='';for(let i=0;i<4;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s;}
 function netSend(o){if(NET.sock&&NET.sock.readyState===1)NET.sock.send(JSON.stringify(o));}
+function netTiles(e,s){ if(NET.role==='host'&&NET.peerV)netSend({t:'tl',e,s}); } // in-place map edits (doors, crumble, secrets) never retrigger the once-per-level map sync — broadcast tile deltas so the guest mirror opens them too
 function netSendIn(){ // guest: stream own-control state up on change (P1 bindings — guest is P2 to the host)
   if(NET.role!=='guest'||!NET.peerV||G.state!=='play')return;
   const o={t:'in',
-    mx:(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),
-    my:(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0),
-    atk:!!(keys[keySlot(OPTS.attack)]||keys[' '])};
+    mx:(keys.ArrowRight||keys.d||keys.padR?1:0)-(keys.ArrowLeft||keys.a||keys.padL?1:0),
+    my:(keys.ArrowDown||keys.s||keys.padD?1:0)-(keys.ArrowUp||keys.w||keys.padU?1:0),
+    atk:!!(keys[keySlot(OPTS.attack)]||keys[' ']||keys.padA)};
+  if(NET.inEdgeBomb){o.bomb=1;NET.inEdgeBomb=0;} // one-shot edges: the host sees a 0→1 blip and detonates at P2
+  if(NET.inEdgeDash){o.dash=1;NET.inEdgeDash=0;}
   const s=JSON.stringify(o);
   if(s!==NET.lastInS){NET.lastInS=s;NET.tLastIn=performance.now();netSend(o);}
 }
@@ -2961,7 +2984,8 @@ function buildSnap(){ // host -> guest world state (map travels separately, once
     tp:jsonish(G.traps||[]),cr:jsonish(G.crumbs||[]),
     card:G.cardChoices?{ch:jsonish(G.cardChoices),kind:G.cardKind,xp:G.xpP?G.players.indexOf(G.xpP):-1}:null,
     pend:jsonish(G.pending||null),rush:!!G.rushMode,daily:!!G.dailyMode,
-    p2:!!G.player2&&G.player2.dead?1:0};
+    p2:!!G.player2&&G.player2.dead?1:0,
+    sh:shake>0?Math.round(shake):0}; // relayed screen-shake peak (guest decays it in netTick)
 }
 function applySnap(s){ // guest: become a mirror of the host world; guest never simulates
   if(G.state==='netmenu'||G.state==='netjoin'||G.state==='netpick')return; // still in handshake screens
@@ -2974,16 +2998,19 @@ function applySnap(s){ // guest: become a mirror of the host world; guest never 
   G.pending=s.pend;G.rushMode=!!s.rush;G.dailyMode=!!s.daily;
   G.parts=G.parts||[];G.floaters=G.floaters||[];
   if(s.st==='trans'&&!G.transT)G.transT=1.2; // guest-local transition animation
+  if(Array.isArray(s.q))for(const k of s.q){try{SND[k]&&SND[k]();}catch(e){}} // replay host-fired gameplay SFX so the mirror world sounds alive
+  if(s.sh>0)shake=Math.max(shake||0,s.sh*0.8); // relayed shake peak (decays locally in netTick)
   if(NET.tLastIn){NET.rtt=Math.min(9999,Math.round(performance.now()-NET.tLastIn));NET.tLastIn=0;} // in->s round trip
   NET.gotSnap=true;
 }
 function netTick(dt){ // per-frame online duty
+  if(NET.role==='guest'&&shake>0)shake=Math.max(0,shake-dt*24); // guest skips update(), so decay relayed shake locally at the host's rate
   if(NET.role==='host'&&NET.peerV){
     if(G.map!==NET.lastMap){NET.lastMap=G.map;
       try{netSend({t:'m',b:b64e(G.map),lv:G.level});}catch(e){}
     }
     NET.snapT+=dt;
-    if(NET.snapT>=0.05){NET.snapT=0;netSend(buildSnap());}
+    if(NET.snapT>=0.05){NET.snapT=0;const s=buildSnap();if(SNDQ.length){s.q=SNDQ.slice(0,16);SNDQ.length=0;}netSend(s);}
   }
 }
 function netOpen(code,role){
@@ -3039,12 +3066,21 @@ function netMsg(m){
   }
   else if(m.t==='in'&&NET.role==='host'&&NET.peerV){ // guest control state (numbers arrive as sent: -1/0/1 + bools)
     vIn.mx=+m.mx||0;vIn.my=+m.my||0;vIn.atk=!!m.atk;
+    if(m.bomb&&!NET.inBombPrev&&G.state==='play'&&!G.paused&&G.player2&&!G.player2.dead)bombAtPlayer(G.player2);
+    if(m.dash&&!NET.inDashPrev&&G.state==='play'&&!G.paused&&G.player2&&!G.player2.dead&&G.player2.cls===2)elfDash(G.player2);
+    NET.inBombPrev=!!m.bomb;NET.inDashPrev=!!m.dash; // edges, not levels: a held blip must not machine-gun bombs
   }
   else if(m.t==='card'&&NET.role==='host'&&NET.peerV&&G.state==='cards'){ // guest pick: honored only for the guest's own xp card
     const i=parseInt(m.i);
     if((i===0||i===1||i===2)&&G.cardKind==='xp'&&G.xpP===G.player2)chooseCard(i);
   }
   else if(m.t==='m'&&NET.role==='guest'&&NET.peerV){try{G.map=b64d(m.b);G.level=m.lv;}catch(e){}}
+  else if(m.t==='tl'&&NET.role==='guest'&&NET.peerV){ // tile delta from host: doors opening / crumble collapse / secret walls — apply so the mirror world matches
+    if(Array.isArray(m.e)&&G.map)for(const [i,v] of m.e){
+      if(i>=0&&i<G.map.length&&Number.isInteger(v)){G.map[i]=v;if(G.dg&&G.dg.length===G.map.length)G.dg[i]=-1;}
+    }
+    if(m.s==='door'||m.s==='secret'){SND.door();shake=Math.max(shake||0,2);}
+  }
   else if(m.t==='s'&&NET.role==='guest'&&NET.peerV&&m.v===NETVER){applySnap(m);}
   else if(m.t==='welcome'&&NET.role==='guest'){
     if(m.v!==NETVER){NET.err='host version mismatch';netDown();G.state='netmenu';}
@@ -3084,6 +3120,10 @@ function drawNetWait(){const host=NET.role==='host';
   ...(NET.greeted&&host?[{t:'friend connected!',c:'#8aff9a',y:440}]:[])]);}
 
 globalThis.__net=()=>NET;
+globalThis.__sndFire=k=>SND[k]&&SND[k](); // probe hook: fire a gameplay SFX through the relay wrapper (object export __snd already exists above)
+globalThis.__sndTap=f=>{SNDTAP=f;}; // probe hook: observe every SFX played in this process
+globalThis.__shake=()=>shake; // probe hook: read the screen-shake value
+globalThis.__bumpdoor=(dx,dy)=>bumpDoor(G.player,dx,dy); // probe hook: open doors through the real gameplay path
 globalThis.__setNetFactory=f=>{NET.makeWs=f;};
 globalThis.__netMsg=m=>netMsg(m);
 globalThis.__build=lv=>{if(G.state==='title')G.player=newPlayer(0);buildLevel(lv,false);};

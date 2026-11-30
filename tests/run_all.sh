@@ -49,6 +49,7 @@ run npc      npcprobe.js      ALL_NPC_PASS
 run crown    crownprobe.js    ALL_CROWN_PASS
 run door     doorprobe.js     ALL_DOOR_PASS
 run snd      sndprobe.js      ALL_SND_PASS
+run gpad     guestpadprobe.js ALL_GUEST_PAD_PASS
 run cards    cardsprobe.js    ALL_CARDS_TESTS_PASS
 run xp       xpprobe.js       ALL_XP_TESTS_PASS
 run tiers    probtiers.js     ALL_TIER_TESTS_PASS
