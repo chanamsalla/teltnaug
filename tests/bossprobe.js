@@ -45,13 +45,24 @@ function startLevel(lv){
 {
   const g=startLevel(5);
   const b=g.enemies.find(e=>e.boss), p=g.player;
-  const d=Math.max(64, Math.min(140, g.start.w*32/2-64)); // stay inside the open start room
-  b.x=p.x+d; b.y=p.y;
-  b.spd=0; b.chargeT=0.05;
-  const x0=b.x;
-  step(18); // 0.3s: charge speed 430 -> ~130px west across open floor
+  // the dash is aimed AT the hero and the hero's body blocks it (enemyOverlapsPlayers):
+  // place both at opposite ends of the start room's widest fully-open row so the lane is long and clear
+  const r=g.start; let best=null;
+  for(let ty=r.y+1;ty<r.y+r.h-1;ty++){
+    let sx0=null,run=0,bestRun=0;
+    for(let tx=r.x;tx<r.x+r.w;tx++){
+      if(g.map[ty*64+tx]===0){run++;if(run>bestRun){bestRun=run;sx0=tx-run+1;}}else run=0;
+    }
+    if(sx0!==null&&(!best||bestRun>best.len))best={y:ty,x:sx0,len:bestRun};
+  }
+  ok('dash lane exists in start room', !!best&&best.len>=6, best?'lane '+best.len+' tiles':'');
+  const ly=(best.y+0.5)*32;
+  p.x=(best.x+0.7)*32; p.y=ly;
+  b.x=(best.x+best.len-0.7)*32; b.y=ly;
+  p.invuln=9999; b.spd=0; b.chargeT=0.05;
+  const x0=b.x; step(12); // 0.2s window: dash 440+ px/s => ~84px; hero-contact can't clamp it (lane gap ~150px)
   const moved=Math.abs(b.x-x0);
-  ok('boss charge dash burst', moved>40, 'moved '+moved.toFixed(0)+'px in 0.3s (spd 0 without charge)');
+  ok('boss charge dash burst', moved>40, 'moved '+moved.toFixed(0)+'px in 0.2s (spd 0 without charge)');
 }
 // 4. killing the boss drops 250+ gold and a potion
 {
