@@ -106,7 +106,7 @@ function beep(f0,f1,dur,type,vol){
     o.start(); o.stop(a.currentTime+dur);
   }catch(e){}
 }
-const SND={
+let SND={
   swing:()=>beep(300,110,.06,'square',.04),
   hit:  ()=>beep(520,90,.10,'sawtooth',.07),
   kill: ()=>beep(320,40,.25,'sawtooth',.09),
@@ -128,6 +128,15 @@ const SND={
   bossRoar:()=>{beep(120,60,.6,'sawtooth',.11);setTimeout(()=>beep(90,40,.7,'sawtooth',.09),120);},
   winFanfare:()=>{[523,659,784,1047,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,f,.22,'square',.08),i*160));},
 };
+// Online SFX relay: the guest never simulates, so host-fired gameplay sounds would be silent there.
+// Wrap SND so host calls (only while a peer is connected) queue the key once per snapshot window;
+// applySnap replays them on the guest. SNDTAP lets probes observe playback without audio hardware.
+let SNDQ=[], SNDTAP=null;
+{
+  const raw=SND;
+  SND=new Proxy(raw,{get(t,p){const f=t[p];if(typeof f!=='function')return f;
+    return(...a)=>{ if(SNDTAP)SNDTAP(p); if(typeof NET!=='undefined'&&NET.role==='host'&&NET.peerV&&SNDQ.length<16&&!SNDQ.includes(p))SNDQ.push(p); return f(...a); };}});
+}
 
 /* ---- mute + escalating procedural music (Task 22) ---- */
 function storageGet(key){
@@ -2980,7 +2989,8 @@ function buildSnap(){ // host -> guest world state (map travels separately, once
     tp:jsonish(G.traps||[]),cr:jsonish(G.crumbs||[]),
     card:G.cardChoices?{ch:jsonish(G.cardChoices),kind:G.cardKind,xp:G.xpP?G.players.indexOf(G.xpP):-1}:null,
     pend:jsonish(G.pending||null),rush:!!G.rushMode,daily:!!G.dailyMode,
-    p2:!!G.player2&&G.player2.dead?1:0};
+    p2:!!G.player2&&G.player2.dead?1:0,
+    sh:shake>0?Math.round(shake):0}; // relayed screen-shake peak (guest decays it in netTick)
 }
 function applySnap(s){ // guest: become a mirror of the host world; guest never simulates
   if(G.state==='netmenu'||G.state==='netjoin'||G.state==='netpick')return; // still in handshake screens
@@ -2993,16 +3003,19 @@ function applySnap(s){ // guest: become a mirror of the host world; guest never 
   G.pending=s.pend;G.rushMode=!!s.rush;G.dailyMode=!!s.daily;
   G.parts=G.parts||[];G.floaters=G.floaters||[];
   if(s.st==='trans'&&!G.transT)G.transT=1.2; // guest-local transition animation
+  if(Array.isArray(s.q))for(const k of s.q){try{SND[k]&&SND[k]();}catch(e){}} // replay host-fired gameplay SFX so the mirror world sounds alive
+  if(s.sh>0)shake=Math.max(shake||0,s.sh*0.8); // relayed shake peak (decays locally in netTick)
   if(NET.tLastIn){NET.rtt=Math.min(9999,Math.round(performance.now()-NET.tLastIn));NET.tLastIn=0;} // in->s round trip
   NET.gotSnap=true;
 }
 function netTick(dt){ // per-frame online duty
+  if(NET.role==='guest'&&shake>0)shake=Math.max(0,shake-dt*24); // guest skips update(), so decay relayed shake locally at the host's rate
   if(NET.role==='host'&&NET.peerV){
     if(G.map!==NET.lastMap){NET.lastMap=G.map;
       try{netSend({t:'m',b:b64e(G.map),lv:G.level});}catch(e){}
     }
     NET.snapT+=dt;
-    if(NET.snapT>=0.05){NET.snapT=0;netSend(buildSnap());}
+    if(NET.snapT>=0.05){NET.snapT=0;const s=buildSnap();if(SNDQ.length){s.q=SNDQ.slice(0,16);SNDQ.length=0;}netSend(s);}
   }
 }
 function netOpen(code,role){
@@ -3109,6 +3122,9 @@ function drawNetWait(){const host=NET.role==='host';
   ...(NET.greeted&&host?[{t:'friend connected!',c:'#8aff9a',y:440}]:[])]);}
 
 globalThis.__net=()=>NET;
+globalThis.__sndFire=k=>SND[k]&&SND[k](); // probe hook: fire a gameplay SFX through the relay wrapper (object export __snd already exists above)
+globalThis.__sndTap=f=>{SNDTAP=f;}; // probe hook: observe every SFX played in this process
+globalThis.__shake=()=>shake; // probe hook: read the screen-shake value
 globalThis.__bumpdoor=(dx,dy)=>bumpDoor(G.player,dx,dy); // probe hook: open doors through the real gameplay path
 globalThis.__setNetFactory=f=>{NET.makeWs=f;};
 globalThis.__netMsg=m=>netMsg(m);
