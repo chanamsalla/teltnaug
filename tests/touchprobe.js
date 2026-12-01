@@ -213,6 +213,24 @@ function playElf(){
   tap(480,300);
   ok('over screen tap returns to title',g().state==='title','state='+g().state);
 }
+// 18) guest touch buttons ride the wire exactly like the guest gamepad: bomb/dash edges + attack hold
+{
+  const G=playElf();
+  N().role='guest'; N().peerV=1; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  SENT.length=0;
+  Tstart(tt(1,0.71*960,0.85*624)); // bomb
+  ok('guest touch bomb sends wire edge',SENT.some(m=>m.t==='in'&&m.bomb===1),JSON.stringify(SENT));
+  Tend(tt(1,0.71*960,0.85*624));
+  SENT.length=0;
+  Tstart(tt(1,0.955*960,0.55*624)); // dash
+  ok('guest touch dash sends wire edge',SENT.some(m=>m.t==='in'&&m.dash===1),JSON.stringify(SENT));
+  Tend(tt(1,0.955*960,0.55*624));
+  SENT.length=0;
+  Tstart(tt(1,0.86*960,0.74*624)); // attack held
+  ok('guest touch attack streams atk=true',SENT.some(m=>m.t==='in'&&m.atk===true),JSON.stringify(SENT));
+  Tend(tt(1,0.86*960,0.74*624));
+  ok('guest touch release streams atk=false',SENT.some(m=>m.t==='in'&&m.atk===false),JSON.stringify(SENT));
+}
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_TOUCH_PASS':'ALL_TOUCH_FAILED');
 process.exit(results.every(r=>r.startsWith('PASS'))?0:1);
