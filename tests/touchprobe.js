@@ -179,7 +179,7 @@ function playElf(){
   const idx=globalThis.__optRows.findIndex(r=>r.id==='drain');
   tap(480,190+idx*38);
   ok('opts row tap toggles that row',globalThis.__opts().drain===true&&g().optSel===idx,'drain='+globalThis.__opts().drain+' sel='+g().optSel);
-  tap(70,46); // ✕ BACK
+  tap(480,580); // ✕ BACK chip (bottom sheet)
   ok('opts BACK chip returns to title',g().state==='title','state='+g().state);
 }
 // 14) in-game pause icon pauses; any tap resumes
@@ -230,6 +230,34 @@ function playElf(){
   ok('guest touch attack streams atk=true',SENT.some(m=>m.t==='in'&&m.atk===true),JSON.stringify(SENT));
   Tend(tt(1,0.86*960,0.74*624));
   ok('guest touch release streams atk=false',SENT.some(m=>m.t==='in'&&m.atk===false),JSON.stringify(SENT));
+}
+// 19) merchant: row taps buy without leaving; the big bottom BACK chip exits (the old corner chip was missed on phones)
+{
+  globalThis.__dbg().state='title'; globalThis.__setSouls(999);
+  press('m'); ok('merchant open',g().state==='merchant','state='+g().state);
+  globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  tap(480,290); // item row 1
+  ok('merchant row tap buys and stays',g().state==='merchant','state='+g().state);
+  tap(480,580); // BACK chip (sheet)
+  ok('merchant BACK exits to title',g().state==='title','state='+g().state);
+}
+// 20) opts: BACK chip exits to title
+{
+  g().state='opts'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  tap(480,580);
+  ok('opts BACK chip exits to title',g().state==='title','state='+g().state);
+}
+// 21) netready: was a keyboard-only dead-end — class row taps start the run, CANCEL exits
+{
+  N().role='host'; g().state='netready'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  tap(480,340); // class row 3 (y=260+2*40)
+  ok('netready row tap picks class and starts',g().state==='play','state='+g().state);
+}
+// 22) netwait: CANCEL chip exits the room back to netmenu/title
+{
+  N().role='host'; g().state='netwait'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  tap(480,580);
+  ok('netwait CANCEL leaves room',g().state==='netmenu'||g().state==='title','state='+g().state);
 }
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_TOUCH_PASS':'ALL_TOUCH_FAILED');

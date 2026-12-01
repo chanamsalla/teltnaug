@@ -2361,8 +2361,8 @@ function draw(){
   if(G.state==='netmenu'){drawNetMenu();drawTouch();return;}
   if(G.state==='netjoin'){drawNetJoin();drawTouch();return;}
   if(G.state==='netpick'){drawNetPick();drawTouch();return;}
-  if(G.state==='netready'){drawNetReady();return;}
-  if(G.state==='netwait'){drawNetWait();return;}
+  if(G.state==='netready'){drawNetReady();drawTouch();return;} // touch: class-row taps + CANCEL (was keyboard-only dead-end)
+  if(G.state==='netwait'){drawNetWait();drawTouch();return;}
   if(G.state==='ach'){drawAch();drawTouch();return;}
   if(G.state==='merchant'){drawMerchant();drawTouch();return;}
   if(G.state==='scores'){drawScores();drawTouch();return;}
@@ -2913,13 +2913,13 @@ function touchBtnAt(x,y){
 const TCLASS={cy:500,r:44,sp:163.2}; // class-pick circles (title & netpick), raw bitmap px — sits in the bottom sheet below the game's own text
 const TCHIPS=[{k:'d',l:'DAILY'},{k:'r',l:'RUSH'},{k:'c',l:'CO-OP'},{k:'m',l:'SHOP'},{k:'g',l:'ONLINE'},{k:'a',l:'FEATS'},{k:'o',l:'OPTS'},{k:'h',l:'SCORES'}];
 const TNETBTN=[{k:'h',l:'HOST A RUN',y:500},{k:'j',l:'JOIN WITH CODE',y:566}]; // raw px — below the netmenu's own text lines
-const TBACK={x:70,y:46,w:118,h:40};
+const TBACK={x:480,y:580,w:300,h:44}; // big BACK chip in the bottom sheet (thumb-reach; the old corner chip was missed on real phones)
 function chipXY(i){return[VW/2+(i-(TCHIPS.length-1)/2)*VW*0.117,580];} // raw px row inside the bottom sheet
 function inBox(x,y,cx,cy,w,h){return Math.abs(x-cx)<=w/2&&Math.abs(y-cy)<=h/2;}
 function menuTap(x,y){ // finger on a non-play screen: taps become the same keys the screen already listens for
   const k=key=>{onKeyDown({key,preventDefault(){}});};
   if(G.paused){k(OPTS.pause);return true;} // any tap resumes (rebound key honored)
-  if(['opts','merchant','ach','scores','netmenu','netjoin'].includes(G.state)&&inBox(x,y,TBACK.x,TBACK.y,TBACK.w,TBACK.h)){k('Escape');return true;}
+  if(['opts','merchant','ach','scores','netmenu','netjoin','netwait','netready'].includes(G.state)&&inBox(x,y,TBACK.x,TBACK.y,TBACK.w,TBACK.h)){k('Escape');return true;}
   switch(G.state){
     case 'title':
     case 'netpick':{
@@ -2936,6 +2936,11 @@ function menuTap(x,y){ // finger on a non-play screen: taps become the same keys
     case 'merchant':{
       const i=Math.floor((y-(290-26))/54); // merchant items are rows at y=290+i*54 — tap the row band itself
       if(i>=0&&i<UNLOCK_ITEMS.length){k(String(i+1));return true;}
+      return false;
+    }
+    case 'netready':{
+      const i=Math.floor((y-(260-20))/40); // class rows at y=260+i*40
+      if(i>=0&&i<CLASSES.length){k(String(i+1));return true;}
       return false;
     }
     case 'opts':{
@@ -3050,12 +3055,15 @@ function drawTouch(){
       ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
       for(const b of TNETBTN)chip(VW/2,b.y,340,54,b.l,'#7ad0ff');
     }
-    if(['opts','merchant','ach','scores','netmenu','netjoin'].includes(G.state)){
-      chip(TBACK.x,TBACK.y,TBACK.w,TBACK.h,'✕ BACK','#c8a8a0');
+    if(['opts','merchant','ach','scores','netmenu','netjoin','netwait','netready'].includes(G.state)){
+      chip(TBACK.x,TBACK.y,TBACK.w,TBACK.h,['netjoin','netwait','netready'].includes(G.state)?'CANCEL':'✕ BACK','#c8a8a0');
+    }
+    if(G.state==='netready'){ // class rows: tap = that number key (rows at y=260+i*40)
+      ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP YOUR CLASS',VW/2,452);
     }
     if(G.state==='cards'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';const cxs=[VW/2-230,VW/2,VW/2+230];for(let i=0;i<3;i++)ctx.fillText('TAP '+(i+1),cxs[i],VH/2-100-12);} // labels sit on each card's top edge
     if(G.state==='shop'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<4;i++)ctx.fillText('TAP '+(i+1),VW/2+(i-1.5)*215,VH/2-70-12);} // labels sit on each item box
-    if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM BELOW · BACK TOP-LEFT',VW/2,VH-14);}
+    if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM TO BUY',VW/2,VH-14);}
     if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,VH-14);}
     if(G.paused){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO RESUME',VW/2,VH/2+46);}
     if(G.state==='over'||G.state==='win'){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO CONTINUE',VW/2,VH-40);}
