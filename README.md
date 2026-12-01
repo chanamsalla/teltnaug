@@ -64,7 +64,7 @@ python3 -m http.server 8000
 Online co-op talks to the public relay (`wss://erickorth.com/teltnaug-ws`), so it works from a local file too. Gamepad access requires a secure context (https or localhost).
 
 ### Run the test suite
-Every feature is pinned by headless Node probes (54 suites) — no browser needed:
+Every feature is pinned by headless Node probes (55 suites) — no browser needed:
 
 ```sh
 bash tests/run_all.sh          # exit 0 = all green; regenerates tests/teltnaug.js from the HTML
