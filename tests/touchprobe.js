@@ -138,7 +138,7 @@ function playElf(){
   SENT.length=0;
   Tstart(tt(1,200,312)); Tmove(tt(1,300,312));
   const ins=SENT.filter(m=>m.t==='in');
-  ok('guest finger-stick streams mx',ins.some(m=>m.mx===1),JSON.stringify(ins));
+  ok('guest finger-stick streams mx',ins.some(m=>m.mx>=0.84),JSON.stringify(ins));
   Tend(tt(1,200,312));
 }
 // 10) scaled canvas: rect width != VW must still map stick correctly
@@ -230,6 +230,38 @@ function playElf(){
   ok('guest touch attack streams atk=true',SENT.some(m=>m.t==='in'&&m.atk===true),JSON.stringify(SENT));
   Tend(tt(1,0.86*960,0.74*624));
   ok('guest touch release streams atk=false',SENT.some(m=>m.t==='in'&&m.atk===false),JSON.stringify(SENT));
+}
+// 23) analog stick: eased magnitude — half press distinctly slower than full; full = 85% of keyboard
+{
+  RECT={left:0,top:0,width:960,height:624}; // undo test 10's 2x rect: dx magnitudes matter here
+  const pre=globalThis.__dbg(); pre.dailyMode=false; pre.rushMode=false; pre.pendingP2=false;
+  N().role=''; N().peerV=0; N().sock=null; // test 18 left us as an online guest — guests don't simulate locally by design
+  const G=playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  G.pendingP2=false; G.p2pick=false; G.paused=false;
+  const p=G.player; G.spawnT=0;
+  // find an open direction (maze seed varies with test-run state)
+  p.x=208;p.y=312; // known-open spot (matches fresh-run probe)
+  let D=null;
+  for(const [ux,uy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const sx=p.x,sy=p.y;
+    Tstart(tt(1,400,312)); Tmove(tt(1,400+ux*120,312+uy*120));
+    for(let i=0;i<5;i++)frame();
+    if(Math.hypot(p.x-sx,p.y-sy)>1){D=[ux,uy];Tend(tt(1,400+ux*120,312+uy*120));break;}
+    Tend(tt(1,400,312));
+  }
+  ok('analog test has an open direction',!!D,JSON.stringify(D));
+  if(D){
+    const [ux,uy]=D;
+    Tstart(tt(1,400,312));
+    Tmove(tt(1,400+ux*45,312+uy*45)); // dx=45: eased curve -> ~0.35
+    const x0=p.x,y0=p.y; frame(); const half=Math.hypot(p.x-x0,p.y-y0);
+    Tmove(tt(1,400+ux*120,312+uy*120)); // full deflection -> capped 0.85
+    const x1=p.x,y1=p.y; for(let i=0;i<5;i++)frame(); const full=Math.hypot(p.x-x1,p.y-y1)/5;
+    Tend(tt(1,400+ux*120,312+uy*120));
+    const x2=p.x,y2=p.y; for(let i=0;i<5;i++){kd('ArrowRight');kd('ArrowDown');frame();} const kb=Math.hypot(p.x-x2,p.y-y2)/5; // diagonal normalized to same speed as cardinal ku('ArrowRight');ku('ArrowDown');
+    ok('half stick clearly slower than full',half>0&&half<full*0.6,'half='+half.toFixed(1)+' full='+full.toFixed(1));
+    ok('full stick ~85% of keyboard speed',Math.abs(full-kb*0.85)<kb*0.12,'full='+full.toFixed(2)+' kb='+kb.toFixed(2));
+  }
 }
 // 19) merchant: row taps buy without leaving; the big bottom BACK chip exits (the old corner chip was missed on phones)
 {
