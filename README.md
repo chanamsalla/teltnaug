@@ -1,3 +1,104 @@
 # Teltnaug
 
 A browser-based dungeon action game with procedurally generated levels and online co-op.
+
+**Play now:** <https://erickorth.com/teltnaug/> — single HTML file, zero dependencies, zero install.
+
+## How the game works
+
+You are a hero descending 25 procedurally generated levels of the maze to seize the grail — and whatever waits beyond it.
+
+**The run.** Each level is rooms and corridors carved fresh: clear monsters, find the key, unlock the door, reach the grail stair. Every 5th level a milestone boss guards the way (Bonequake → Cinder → … → Sabbra at level 25). Die and the run ends — but the souls you banked persist.
+
+**Between levels.** Odd levels offer three upgrade **cards** (damage, speed, lifesteal, relics…); even levels summon a **merchant** selling boons for gold. Gold is shared between co-op heroes and becomes souls when the run ends.
+
+**The dungeon fights back.** Five biomes rotate every three levels — Crypt, Catacombs (crumbling floors), Dragon's Lair (lava), Ice Crypt (slick momentum-slide tiles), Toxic Fen (poison). Dart traps, teleporter pads, secret walls that open on a bump, twin-room portals, Blood Shrines (30 hp for +2 damage all run), Gambler's Altars (50 gold, even money), and caged knights you can free into an escort ally.
+
+**Souls & unlocks.** Souls bank at the end of every run (more with better play — the x3 run bonus kicks in at high gold). Spend them at the **Merchant of Boons** on the title screen for permanent unlocks: the Paladin class, starting bombs, regen charm, an extra life.
+
+**The Hollow Crown.** Beat Sabbra without dying once and she *ascends* instead of dying — phase 5, every mechanic at once. Slay the Ascended and the Hollow Crown is yours: a hidden achievement and a +50 soul tithe.
+
+**Extra modes.** Daily Challenge (date-seeded run, private streak), Boss Rush (endless milestone waves), achievements & bestiary, local co-op, and online co-op over a room code.
+
+## How to play
+
+### Keyboard — P1
+| Key | Action |
+|---|---|
+| Arrows **or** WASD | Move |
+| `Space` | Attack (hold to swing) |
+| `Shift` | Dash — invulnerable burst (**Elf only**) |
+| `B` | Bomb (opens locked doors, hurts everything) |
+| `E` | Interact — shrines, altars, rescue caged knight (hold) |
+| `P` | Pause |
+
+### Keyboard — P2 (local co-op)
+| Key | Action |
+|---|---|
+| `J` / `K` / `I` / `L` | Move (left / down / up / right) |
+| `U` | Attack |
+| `O` | Dash (Elf) |
+
+### Controller (P1 / guest)
+Standard Gamepad API — Xbox, PS4/5, Switch Pro. Left stick **and** d-pad move (0.3 deadzone), **A** attack & menu confirm, **X/B** dash (Elf), **right trigger** bomb, **Start** pause. *Online: guest controllers work — bombs and dashes ride the wire to the host.*
+
+### Title screen keys
+`1`–`5` pick class & start (Paladin unlocks at the merchant) · `C` arm local co-op (P2 then presses `Enter` and picks a class) · `G` online co-op · `D` daily challenge · `R` boss rush · `M` merchant of boons · `O` options (rebind attack/dash/pause; assists: reduced drain, gentle, no bosses) · `A` achievements & bestiary.
+
+Shop screens take `1`–`4`; card picks take `1`–`3`.
+
+### Online co-op
+Host: title → `G` → host → share the 4-letter room code.
+Guest: title → `G` → join → type the code. The host simulates everything (including the guest's hero); the guest streams input and mirrors the world at 20 Hz — map, doors, sounds, and screen shake all relay. Guests never touch local saves. If the connection drops, the run continues solo.
+
+## How to run
+
+### Play it
+The whole game is `teltnaug.html`. Either open the file directly in a modern browser (Chrome/Edge/Firefox/Safari), or serve the repo:
+
+```sh
+python3 -m http.server 8000
+# → http://localhost:8000/teltnaug.html
+```
+
+Online co-op talks to the public relay (`wss://erickorth.com/teltnaug-ws`), so it works from a local file too. Gamepad access requires a secure context (https or localhost).
+
+### Run the test suite
+Every feature is pinned by headless Node probes (55 suites) — no browser needed:
+
+```sh
+bash tests/run_all.sh          # exit 0 = all green; regenerates tests/teltnaug.js from the HTML
+bash tests/run_all.sh 2>&1 | grep '^FAIL'   # what broke?
+```
+
+Individual probes run standalone once extracted: `node tests/doorprobe.js`, etc.
+
+### Run the co-op relay yourself (optional)
+The relay is a tiny Node WebSocket server (`server/`) that pairs host and guest by room code:
+
+```sh
+cd server
+npm ci
+npm test        # relay unit tests
+npm start       # ws://127.0.0.1:8790
+```
+
+Production deployment (Docker behind Caddy at `wss://erickorth.com/teltnaug-ws`): see [`docs/DEPLOY-RELAY.md`](docs/DEPLOY-RELAY.md).
+
+## Project layout
+
+```
+teltnaug.html        the entire game (one file: engine, art-as-code, audio synth, netcode)
+assets/              production sprite sheets (manifest + heroes/ + enemies/; vector fallback if missing)
+server/              online co-op relay (Node, Docker)
+tests/               55 headless regression probes + run_all.sh gate
+docs/                design plans, online co-op & relay deployment docs
+tools/ scripts/      asset pipeline and build helpers
+CHANGELOG.md         dated release history
+```
+
+## Docs
+
+- [Online co-op](docs/ONLINE-COOP.md) — protocol, states, guest mirror
+- [Relay deployment](docs/DEPLOY-RELAY.md) — container, Caddy route, update flow
+- Design plans: [`docs/plans/`](docs/plans/)
