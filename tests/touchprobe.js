@@ -258,7 +258,9 @@ function playElf(){
     Tmove(tt(1,400+ux*120,312+uy*120)); // full deflection -> capped 0.85
     const x1=p.x,y1=p.y; for(let i=0;i<5;i++)frame(); const full=Math.hypot(p.x-x1,p.y-y1)/5;
     Tend(tt(1,400+ux*120,312+uy*120));
-    const x2=p.x,y2=p.y; for(let i=0;i<5;i++){kd('ArrowRight');kd('ArrowDown');frame();} const kb=Math.hypot(p.x-x2,p.y-y2)/5; // diagonal normalized to same speed as cardinal ku('ArrowRight');ku('ArrowDown');
+    const kk=D[0]===1?'ArrowRight':D[0]===-1?'ArrowLeft':(D[1]===1?'ArrowDown':'ArrowUp'); // same single axis as the stick so walls affect both references equally
+    const x2=p.x,y2=p.y; for(let i=0;i<5;i++){kd(kk);frame();} const kb=Math.hypot(p.x-x2,p.y-y2)/5; ku(kk);
+
     ok('half stick clearly slower than full',half>0&&half<full*0.6,'half='+half.toFixed(1)+' full='+full.toFixed(1));
     ok('full stick ~85% of keyboard speed',Math.abs(full-kb*0.85)<kb*0.12,'full='+full.toFixed(2)+' kb='+kb.toFixed(2));
   }
