@@ -156,22 +156,22 @@ function playElf(){
   N().role=null;
   const G0=g(); G0.state='title';
   globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
-  tap(480,0.74*624); // elf circle center (bitmap space incl. HUD)
+  tap(480,500); // elf circle center (raw px, bottom sheet)
   ok('title class-circle tap starts run as elf',g().state==='play'&&g().player&&g().player.cls===2,'state='+g().state+' cls='+(g().player&&g().player.cls));
 }
 // 11b) the same tap must NOT start anything on a fine-pointer PC (auto)
 {
   const G0=g(); G0.state='title';
   globalThis.__setOpt('touch','auto'); MEDIA.matches=false;
-  tap(480,0.74*624);
+  tap(480,500);
   ok('fine-pointer title tap is inert',g().state==='title','state='+g().state);
 }
 // 12) title chip row: OPTIONS chip opens opts
 {
   const G0=g(); G0.state='title';
   globalThis.__setOpt('touch','on'); MEDIA.matches=true;
-  tap(480+(6-3.5)*960*0.117,0.90*624); // OPTIONS chip (index 6 of 8)
-  ok('OPTIONS chip opens options',g().state==='opts','state='+g().state);
+  tap(480+(6-3.5)*960*0.117,580); // OPTS chip (index 6 of 8)
+  ok('OPTS chip opens options',g().state==='opts','state='+g().state);
 }
 // 13) options row tap toggles that row; BACK chip returns
 {
@@ -185,7 +185,7 @@ function playElf(){
 // 14) in-game pause icon pauses; any tap resumes
 {
   const G=playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
-  tap(0.965*960,0.055*624);
+  tap(926,80);
   ok('pause icon pauses',G.paused===true,'paused='+G.paused);
   tap(400,300);
   ok('tap resumes from pause',G.paused===false,'paused='+G.paused);
@@ -204,7 +204,7 @@ function playElf(){
 // 16) netpick class circle picks and advances
 {
   const G=playElf(); g().state='netpick'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
-  tap(480,0.74*624);
+  tap(480,500);
   ok('netpick circle tap advances to netwait',g().state==='netwait','state='+g().state);
 }
 // 17) game-over screen: tap continues to title

@@ -1869,8 +1869,9 @@ function updCam(){
   const ps=al.length?al:[G.player];
   let mx=ps.reduce((s,q)=>s+q.x,0)/ps.length, my=ps.reduce((s,q)=>s+q.y,0)/ps.length; // co-op: camera frames both heroes
   if(!isFinite(mx))mx=cam.x+VW/2; if(!isFinite(my))my=cam.y+VH/2; // NaN position must never poison the canvas transform (blank-screen freeze)
-  cam.x=clamp(mx-VW/2,0,MW*T-VW);
-  cam.y=clamp(my-VH/2,0,MH*T-VH);
+  const z=bigOn()?BIGZ:1; // handheld zoom: view shrinks by z, so the camera may run past the old edges symmetrically (z=1 → original clamp exactly)
+  cam.x=clamp(mx-VW/2,VW/(2*z)-VW/2,MW*T-VW/2-VW/(2*z));
+  cam.y=clamp(my-VH/2,VH/(2*z)-VH/2,MH*T-VH/2-VH/(2*z));
 }
 function px(wx){return wx-cam.x;} function py(wy){return wy-cam.y+HW;}
 
@@ -2253,6 +2254,7 @@ function drawPlayer(pk){
   ctx.globalAlpha=1;
 }
 function drawHUD(){
+  ctx.__fsOff=bigOn(); // HUD slots are pixel-positioned (coin at 150, key at 258) — scaling fonts would collide them
   ctx.fillStyle='#0c0a08';ctx.fillRect(0,0,VW,HW);
   ctx.fillStyle='#3a2a1a';ctx.fillRect(0,HW-2,VW,2);
   if(NET.role){ // online badge: host shows the room, guest shows last measured in->snapshot round trip
@@ -2346,6 +2348,7 @@ function drawOverlayMsg(txt,sub,col){
   ctx.textAlign='left';
 }
 function draw(){
+  ctx.__fsOff=false; // per-frame default: fonts scale when big mode is on; screens with fixed-slot layouts opt out locally
   ctx.imageSmoothingEnabled=false;
   ctx.fillStyle='#000';ctx.fillRect(0,0,VW,cvs.height);
   if(window.__gErr){ // a frame threw earlier but the loop survived — surface it, don't hide a real bug
@@ -2367,6 +2370,7 @@ function draw(){
   if(shake>0){ctx.save();ctx.translate((rand()-0.5)*shake,(rand()-0.5)*shake);}
   updCam();
   ctx.save();ctx.beginPath();ctx.rect(0,HW,VW,VH);ctx.clip();
+  if(bigOn()){const z=BIGZ;ctx.translate(VW/2,HW+VH/2);ctx.scale(z,z);ctx.translate(-VW/2,-(HW+VH/2));} // handheld world zoom, matched by the updCam clamp
   drawMap();
   // dart traps + secret-wall crack
   for(const tr of G.traps){
@@ -2422,7 +2426,7 @@ function draw(){
   ctx.globalAlpha=1;ctx.textAlign='left';
   ctx.restore();
   if(shake>0)ctx.restore();
-  drawHUD();
+  drawHUD();ctx.__fsOff=false;
   if(G.lowHp&&G.state==='play'){
     const pulse=0.16+0.10*Math.sin(Date.now()/200);
     const gr=ctx.createRadialGradient(VW/2,HW+VH/2,VH*0.35,VW/2,HW+VH/2,VH*0.95);
@@ -2451,6 +2455,7 @@ function draw(){
   drawTouch(); // finger controls ride on top of everything, only while engaged
 }
 function drawShop(){
+  ctx.__fsOff=bigOn(); // fixed-width item boxes: keep unscaled like cards
   ctx.fillStyle='rgba(8,6,14,.88)';ctx.fillRect(0,0,VW,VH);
   ctx.textAlign='center';
   ctx.fillStyle='#ffd85a';ctx.font='bold 30px monospace';
@@ -2858,13 +2863,14 @@ function pollGamepad(){
    Nothing renders or intercepts input on a desktop. Floating stick: press anywhere on the left half —
    the press point becomes the stick center. Buttons on the right feed the same keys abstraction. ---- */
 const TOUCH={on:false,seen:false,stick:null,ids:{}};
+function COARSE(){try{return matchMedia('(pointer: coarse) and (hover: none)').matches;}catch(e){return false;}} // primary pointer is a finger — the handheld gate (live: dockable tablets change state)
 const TBTN=[
   {id:'atk',lx:0.86,ly:0.74,r:60,label:'A',col:'#ff9a5a'},
   {id:'bomb',lx:0.71,ly:0.85,r:36,label:'B',col:'#ffd85a'},
   {id:'dash',lx:0.955,ly:0.55,r:33,label:'D',col:'#7ad0ff'},
   {id:'e',lx:0.635,ly:0.6,r:30,label:'E',col:'#8aff9a',ctx:true}, // contextual: shown only near a shrine/altar/cage
 ];
-const TPAUSE={x:0.965,y:0.055,r:20}; // corner pause icon, play state
+const TPAUSE={x:926,y:80,r:20}; // corner pause icon, play state — below the HUD strip, clear of its text slots
 function touchENear(){ // an interactable worth an E button?
   if(!G.player||G.state!=='play')return false;
   const p=G.player,T2=56;
@@ -2875,8 +2881,24 @@ function touchENear(){ // an interactable worth an E button?
 function touchAllowed(){
   if(OPTS.touch==='off')return false;
   if(OPTS.touch==='on')return true;
-  try{return TOUCH.seen&&matchMedia('(pointer: coarse) and (hover: none)').matches;}catch(e){return TOUCH.seen;}
+  return TOUCH.seen&&COARSE();
 }
+/* ---- handheld big mode: only when the touch overlay is live (auto+coarse, or forced on).
+   Zooms the world camera and scales canvas text so phones/tablets don't render 7px soup.
+   Desktop: bigOn() is false — zoom math degenerates to the exact original values, zero change. ---- */
+const BIGZ=1.5, BIGFS=1.45;
+function bigOn(){return OPTS.touch!=='off'&&(OPTS.touch==='on'||COARSE());}
+(function hookBigFonts(){ // scale every ctx.font assignment...
+  const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ctx),'font');
+  if(!d||!d.set)return; // headless probe stub: plain-object ctx, nothing to hook
+  Object.defineProperty(ctx,'font',{
+    get(){return d.get.call(ctx);},
+    set(v){
+      if(!bigOn()||ctx.__fsOff){d.set.call(ctx,v);return;}
+      d.set.call(ctx,String(v).replace(/(\d+(?:\.\d+)?)px/g,(m,n)=>Math.round(parseFloat(n)*BIGFS)+'px'));
+    }
+  });
+})();
 function touchHide(){ // keyboard/pad took over: retract overlay, clear finger inputs
   if(!TOUCH.on)return;
   TOUCH.on=false;TOUCH.stick=null;TOUCH.ids={};
@@ -2888,11 +2910,11 @@ function touchBtnAt(x,y){
   for(const b of TBTN){if(b.ctx&&!touchENear())continue;if(dist(x,y,b.lx*VW,b.ly*cvs.height)<=b.r)return b.id;}
   return null;
 }
-const TCLASS={cy:0.74,r:44,sp:0.17}; // class-pick circles (title & netpick)
-const TCHIPS=[{k:'d',l:'DAILY'},{k:'r',l:'RUSH'},{k:'c',l:'CO-OP'},{k:'m',l:'MERCHANT'},{k:'g',l:'ONLINE'},{k:'a',l:'BESTIARY'},{k:'o',l:'OPTIONS'},{k:'h',l:'SCORES'}];
-const TNETBTN=[{k:'h',l:'HOST A RUN',y:0.44},{k:'j',l:'JOIN WITH CODE',y:0.60}];
+const TCLASS={cy:500,r:44,sp:163.2}; // class-pick circles (title & netpick), raw bitmap px — sits in the bottom sheet below the game's own text
+const TCHIPS=[{k:'d',l:'DAILY'},{k:'r',l:'RUSH'},{k:'c',l:'CO-OP'},{k:'m',l:'SHOP'},{k:'g',l:'ONLINE'},{k:'a',l:'FEATS'},{k:'o',l:'OPTS'},{k:'h',l:'SCORES'}];
+const TNETBTN=[{k:'h',l:'HOST A RUN',y:500},{k:'j',l:'JOIN WITH CODE',y:566}]; // raw px — below the netmenu's own text lines
 const TBACK={x:70,y:46,w:118,h:40};
-function chipXY(i){return[VW/2+(i-(TCHIPS.length-1)/2)*VW*0.117,cvs.height*0.90];}
+function chipXY(i){return[VW/2+(i-(TCHIPS.length-1)/2)*VW*0.117,580];} // raw px row inside the bottom sheet
 function inBox(x,y,cx,cy,w,h){return Math.abs(x-cx)<=w/2&&Math.abs(y-cy)<=h/2;}
 function menuTap(x,y){ // finger on a non-play screen: taps become the same keys the screen already listens for
   const k=key=>{onKeyDown({key,preventDefault(){}});};
@@ -2901,19 +2923,19 @@ function menuTap(x,y){ // finger on a non-play screen: taps become the same keys
   switch(G.state){
     case 'title':
     case 'netpick':{
-      for(let i=0;i<CLASSES.length;i++)if(dist(x,y,VW/2+(i-2)*VW*TCLASS.sp,cvs.height*TCLASS.cy)<=TCLASS.r){k(String(i+1));return true;}
-      if(G.state==='title')for(let i=0;i<TCHIPS.length;i++){const[cx,cy]=chipXY(i);if(inBox(x,y,cx,cy,VW*0.11,44)){k(TCHIPS[i].k);return true;}}
+      for(let i=0;i<CLASSES.length;i++)if(dist(x,y,VW/2+(i-2)*TCLASS.sp,TCLASS.cy)<=TCLASS.r){k(String(i+1));return true;}
+      if(G.state==='title')for(let i=0;i<TCHIPS.length;i++){const[cx,cy]=chipXY(i);if(inBox(x,y,cx,cy,VW*0.098,44)){k(TCHIPS[i].k);return true;}}
       return false;
     }
     case 'netmenu':{
-      for(const b of TNETBTN)if(inBox(x,y,VW/2,cvs.height*b.y,340,54)){k(b.k);return true;}
+      for(const b of TNETBTN)if(inBox(x,y,VW/2,b.y,340,54)){k(b.k);return true;}
       return false;
     }
-    case 'cards':{for(let i=0;i<3;i++)if(x>VW*(i/3)&&x<VW*((i+1)/3)){k(String(i+1));return true;}return false;}
-    case 'shop':{for(let i=0;i<4;i++)if(x>VW*(i/4)&&x<VW*((i+1)/4)){k(String(i+1));return true;}return false;}
+    case 'cards':{const xs=[0,VW/2-115,VW/2+115,cvs.width];for(let i=0;i<3;i++)if(x>=xs[i]&&x<xs[i+1]){k(String(i+1));return true;}return false;} // zones = midpoints between actual card boxes
+    case 'shop':{const xs=[0,230,445,660,cvs.width];for(let i=0;i<4;i++)if(x>=xs[i]&&x<xs[i+1]){k(String(i+1));return true;}return false;}
     case 'merchant':{
-      const n=UNLOCK_ITEMS.length;
-      if(y>cvs.height*0.55)for(let i=0;i<n;i++)if(x>VW*(i/n)&&x<VW*((i+1)/n)){k(String(i+1));return true;}
+      const i=Math.floor((y-(290-26))/54); // merchant items are rows at y=290+i*54 — tap the row band itself
+      if(i>=0&&i<UNLOCK_ITEMS.length){k(String(i+1));return true;}
       return false;
     }
     case 'opts':{
@@ -2942,7 +2964,7 @@ function onTouchStart(e){
   for(const t of e.changedTouches){
     const[x,y]=tXY(t);
     if(G.state==='play'&&!G.paused){
-      if(dist(x,y,TPAUSE.x*VW,TPAUSE.y*cvs.height)<=TPAUSE.r+6){onKeyDown({key:OPTS.pause,preventDefault(){}});continue;} // honor a rebound pause key
+      if(dist(x,y,TPAUSE.x,TPAUSE.y)<=TPAUSE.r+6){onKeyDown({key:OPTS.pause,preventDefault(){}});continue;} // honor a rebound pause key
       const b=touchBtnAt(x,y);
       if(b){TOUCH.ids[t.identifier]='b:'+b;pressTouchBtn(b);}
       else if(x<VW*0.5&&(!TOUCH.stick||e.touches.length===1)){TOUCH.ids[t.identifier]='s';TOUCH.stick={id:t.identifier,cx:x,cy:y,dx:0,dy:0};}
@@ -2980,6 +3002,12 @@ function drawTouch(){
   const menu=menuTouchShown();
   if(!TOUCH.on&&!menu)return;
   ctx.save();
+  if(bigOn()&&window.innerWidth<window.innerHeight){ // phone held upright: the 3:2 game letterboxes to a thin strip — nudge to landscape where the chrome is finger-sized
+    const by=G.state==='play'?54:2; // keep clear of the score HUD while playing
+    ctx.fillStyle='rgba(8,6,14,0.85)';ctx.fillRect(VW/2-190,by,380,30);
+    ctx.fillStyle='#ffd85a';ctx.font='bold 15px monospace';ctx.textAlign='center';
+    ctx.fillText('ROTATE YOUR PHONE FOR TOUCH CONTROLS',VW/2,by+21);ctx.textAlign='left';
+  }
   if(TOUCH.on&&G.state==='play'&&!G.paused){
     const s=TOUCH.stick;
     if(s){
@@ -2989,7 +3017,7 @@ function drawTouch(){
       ctx.fillStyle='rgba(255,232,160,0.4)';ctx.beginPath();ctx.arc(kx,ky,24,0,7);ctx.fill();
     }
     ctx.globalAlpha=0.8;ctx.fillStyle='#ffe28a';
-    ctx.fillRect(TPAUSE.x*VW-9,TPAUSE.y*cvs.height-10,6,20);ctx.fillRect(TPAUSE.x*VW+3,TPAUSE.y*cvs.height-10,6,20);
+    ctx.fillRect(TPAUSE.x-9,TPAUSE.y-10,6,20);ctx.fillRect(TPAUSE.x+3,TPAUSE.y-10,6,20);
     for(const b of TBTN){
       if(b.ctx&&!touchENear())continue;
       const bx=b.lx*VW,by=b.ly*cvs.height;
@@ -3007,24 +3035,26 @@ function drawTouch(){
       ctx.fillStyle=col;ctx.font='bold 15px monospace';ctx.fillText(label,cx,cy+5);
     };
     if(G.state==='title'||G.state==='netpick'){
+      ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448); // opaque bottom sheet: covers the keyboard-only footer instead of overlapping it
       for(let i=0;i<CLASSES.length;i++){
-        const cx=VW/2+(i-2)*VW*TCLASS.sp,cy=cvs.height*TCLASS.cy,locked=CLASSES[i].locked&&!UNLOCKS[CLASSES[i].locked];
+        const cx=VW/2+(i-2)*TCLASS.sp,cy=TCLASS.cy,locked=CLASSES[i].locked&&!UNLOCKS[CLASSES[i].locked];
         ctx.globalAlpha=locked?0.3:0.85;ctx.strokeStyle=CLASSES[i].col;ctx.lineWidth=3;
         ctx.beginPath();ctx.arc(cx,cy,TCLASS.r,0,7);ctx.stroke();
         ctx.fillStyle=CLASSES[i].col;ctx.font='bold 22px monospace';ctx.fillText(CLASSES[i].name[0],cx,cy+3);
         ctx.font='10px monospace';ctx.fillText(locked?'LOCKED':CLASSES[i].name,cx,cy+20);
         ctx.globalAlpha=1;
       }
-      if(G.state==='title')for(let i=0;i<TCHIPS.length;i++){const[cx,cy]=chipXY(i);chip(cx,cy,VW*0.11,36,TCHIPS[i].l,'#9a8a7a');}
+      if(G.state==='title')for(let i=0;i<TCHIPS.length;i++){const[cx,cy]=chipXY(i);chip(cx,cy,VW*0.098,36,TCHIPS[i].l,'#9a8a7a');}
     }
     else if(G.state==='netmenu'){
-      for(const b of TNETBTN)chip(VW/2,cvs.height*b.y,340,54,b.l,'#7ad0ff');
+      ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
+      for(const b of TNETBTN)chip(VW/2,b.y,340,54,b.l,'#7ad0ff');
     }
     if(['opts','merchant','ach','scores','netmenu','netjoin'].includes(G.state)){
       chip(TBACK.x,TBACK.y,TBACK.w,TBACK.h,'✕ BACK','#c8a8a0');
     }
-    if(G.state==='cards'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<3;i++)ctx.fillText('TAP = '+(i+1),VW*(i/3+1/6),VH-14);}
-    if(G.state==='shop'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<4;i++)ctx.fillText('TAP = '+(i+1),VW*(i/4+1/8),VH-14);}
+    if(G.state==='cards'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';const cxs=[VW/2-230,VW/2,VW/2+230];for(let i=0;i<3;i++)ctx.fillText('TAP '+(i+1),cxs[i],VH/2-100-12);} // labels sit on each card's top edge
+    if(G.state==='shop'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<4;i++)ctx.fillText('TAP '+(i+1),VW/2+(i-1.5)*215,VH/2-70-12);} // labels sit on each item box
     if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM BELOW · BACK TOP-LEFT',VW/2,VH-14);}
     if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,VH-14);}
     if(G.paused){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO RESUME',VW/2,VH/2+46);}
@@ -3119,6 +3149,7 @@ function drawCards(){
   ctx.textAlign='center';
   ctx.fillStyle='#ffd85a';ctx.font='26px monospace';
   ctx.fillText(G.cardKind==='xp'?'LEVEL UP!  (kill #'+(G.player.xp)+')':'CHOOSE A BOON',VW/2,VH/2-150);
+  ctx.__fsOff=bigOn(); // fixed-width cards: 1.45x names/descriptions would spill across neighbors
   (G.cardChoices||[]).forEach((cd,i)=>{
     const cx=VW/2+(i-1)*230, y=VH/2-100, w=200, h=220;
     const hov=mouseCard===i;
@@ -3334,6 +3365,11 @@ globalThis.__shake=()=>shake; // probe hook: read the screen-shake value
 globalThis.__touchOn=()=>TOUCH.on; // probe hook: is the touch overlay engaged
 globalThis.__optRows=OPT_ROWS; // probe hook: option row layout (touch taps map by row index)
 try{ // phone-friendly co-op join: a ?join=CODE link pre-fills the 4-char code and connects on load (no keyboard needed)
+  const tq=typeof location!=='undefined'&&new URLSearchParams(location.search).get('touch'); // ?touch=on|off debug override (not persisted)
+  if(tq==='on'||tq==='off')OPTS.touch=tq;
+  const tk=typeof location!=='undefined'&&new URLSearchParams(location.search).get('k'); // ?k=<key> debug: press a key shortly after load; ?t=1 simulates the first finger contact
+  if(tk)setTimeout(()=>{try{onKeyDown({key:decodeURIComponent(tk),preventDefault(){}});}catch(e){}},700);
+  if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('t'))setTimeout(()=>{TOUCH.seen=true;TOUCH.on=bigOn();},650);
   const jm=typeof location!=='undefined'&&new URLSearchParams(location.search).get('join');
   if(jm&&/^[A-Za-z0-9]{1,4}$/.test(jm)){NET.buf=jm.toUpperCase();if(NET.buf.length===4){G.state='netjoin';NET.err='';NET.url=netUrl();netOpen(NET.buf,'guest');}}
 }catch(e){}
