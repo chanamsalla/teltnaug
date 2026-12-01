@@ -42,8 +42,11 @@ You are a hero descending 25 procedurally generated levels of the maze to seize 
 ### Controller (P1 / guest)
 Standard Gamepad API — Xbox, PS4/5, Switch Pro. Left stick **and** d-pad move (0.3 deadzone), **A** attack & menu confirm, **X/B** dash (Elf), **right trigger** bomb, **Start** pause. *Online: guest controllers work — bombs and dashes ride the wire to the host.*
 
+### Touch (phones & tablets)
+Appears automatically on touch devices — never on a PC. Press anywhere on the **left half** to drop a floating thumb-stick (drag to move); right-side buttons are **A** attack (hold to swing), **B** bomb, **D** dash (Elf), **E** interact (appears near shrines/cages); corner icon pauses. Menus are fully tappable — class circles, mode chips, card/shop zones, BACK buttons. Keyboard or controller input retracts the overlay instantly. Force it on/off in Options → `TOUCH CONTROLS` (auto / on / off). *Online: a guest's finger-stick streams to the host like a controller, and a `?join=CODE` link lets a phone join without typing the code.*
+
 ### Title screen keys
-`1`–`5` pick class & start (Paladin unlocks at the merchant) · `C` arm local co-op (P2 then presses `Enter` and picks a class) · `G` online co-op · `D` daily challenge · `R` boss rush · `M` merchant of boons · `O` options (rebind attack/dash/pause; assists: reduced drain, gentle, no bosses) · `A` achievements & bestiary.
+`1`–`5` pick class & start (Paladin unlocks at the merchant) · `C` arm local co-op (P2 then presses `Enter` and picks a class) · `G` online co-op · `D` daily challenge · `R` boss rush · `M` merchant of boons · `O` options (rebind attack/dash/pause; assists: reduced drain, gentle, no bosses; touch controls auto/on/off) · `A` achievements & bestiary.
 
 Shop screens take `1`–`4`; card picks take `1`–`3`.
 
@@ -64,7 +67,7 @@ python3 -m http.server 8000
 Online co-op talks to the public relay (`wss://erickorth.com/teltnaug-ws`), so it works from a local file too. Gamepad access requires a secure context (https or localhost).
 
 ### Run the test suite
-Every feature is pinned by headless Node probes (55 suites) — no browser needed:
+Every feature is pinned by headless Node probes (56 suites) — no browser needed:
 
 ```sh
 bash tests/run_all.sh          # exit 0 = all green; regenerates tests/teltnaug.js from the HTML
@@ -91,7 +94,7 @@ Production deployment (Docker behind Caddy at `wss://erickorth.com/teltnaug-ws`)
 teltnaug.html        the entire game (one file: engine, art-as-code, audio synth, netcode)
 assets/              production sprite sheets (manifest + heroes/ + enemies/; vector fallback if missing)
 server/              online co-op relay (Node, Docker)
-tests/               55 headless regression probes + run_all.sh gate
+tests/               56 headless regression probes + run_all.sh gate
 docs/                design plans, online co-op & relay deployment docs
 tools/ scripts/      asset pipeline and build helpers
 CHANGELOG.md         dated release history

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-01 — Touch controls (phones & tablets)
+
+### Added
+- **Play overlay, finger-gated** — floating thumb-stick (press anywhere on the left half; the press point becomes the stick center, 26px deadzone), attack / bomb / elf-dash buttons, contextual **E** that appears only near the cage/shrine/altar, and a corner pause icon (tap anywhere to resume). Pinned in `tests/touchprobe.js` (33 assertions).
+- **Three-layer PC immunity** — the overlay never appears on a desktop: `auto` requires a coarse/no-hover primary pointer *and* a real `touchstart`; any keyboard press or live gamepad input retracts it mid-session; Options → `TOUCH CONTROLS` forces auto/on/off (persisted).
+- **Whole-game finger support** — taps synthesize each screen's own keys: class circles (title & online pick), title mode chips (daily/rush/co-op/merchant/online/bestiary/options/scores), card & shop tap zones, merchant items, options row toggles, ✕ BACK chips, pause-resume, end-screen continue.
+- **Online co-op from a phone** — guest finger-stick streams to the host through the existing input wire (like the guest gamepad fix), and a `?join=CODE` link connects instantly — no code typing required on a touch keyboard.
+
+### Fixed
+- **Touch/menu coordinate space** — finger mapping now uses the raw canvas bitmap space (including the 48px HUD strip) instead of the world viewport, removing a ~40px vertical offset between where menu chrome drew and where taps registered.
+
 ## 2026-11-21 — Content breadth (phases A–E)
 
 ### Added

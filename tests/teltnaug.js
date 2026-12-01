@@ -199,8 +199,9 @@ const OPT_ROWS=[
   {id:'gentle',label:'ASSIST: GENTLE SPAWN RATE',assist:true},
   {id:'noboss',label:'ASSIST: NO BOSSES',assist:true},
   {id:'music',label:'SOUND',mute:true},
+  {id:'touch',label:'TOUCH CONTROLS',cycle:true},
 ];
-const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false};
+const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto'};
 let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
@@ -1427,9 +1428,9 @@ function update(dt){
   if(G.p2pick)return; // co-op: world frozen while P2 picks a class
   const p1=G.player;
   updatePlayer(p1,CLASSES[p1.cls],{
-    mx:(keys.ArrowRight||keys.d||keys.padR?1:0)-(keys.ArrowLeft||keys.a||keys.padL?1:0),
-    my:(keys.ArrowDown||keys.s||keys.padD?1:0)-(keys.ArrowUp||keys.w||keys.padU?1:0),
-    atk:!!(keys[keySlot(OPTS.attack)]||keys.padA)},dt);
+    mx:(keys.ArrowRight||keys.d||keys.padR||keys.tR?1:0)-(keys.ArrowLeft||keys.a||keys.padL||keys.tL?1:0),
+    my:(keys.ArrowDown||keys.s||keys.padD||keys.tD?1:0)-(keys.ArrowUp||keys.w||keys.padU||keys.tU?1:0),
+    atk:!!(keys[keySlot(OPTS.attack)]||keys.padA||keys.tA)},dt);
   if(G.player2&&!G.player2.dead)updatePlayer(G.player2,CLASSES[G.player2.cls],{
     mx:clamp(vIn.mx+(keys.l?1:0)-(keys.j?1:0),-1,1),my:clamp(vIn.my+(keys.k?1:0)-(keys.i?1:0),-1,1),atk:!!keys.u||vIn.atk},dt);
   if(G.player2)G.player2.gold=G.player.gold; // shared team pool, P1 holds it (Task 23)
@@ -2340,16 +2341,16 @@ function draw(){
     ctx.fillText('\u26a0 glitch x'+window.__gErr+' (recovered): '+(window.__gErrMsg||'').slice(0,90),8,cvs.height-9);
   }
   if(ART.state==='loading'&&ART.pending>0){drawArtLoading();return;}
-  if(G.state==='title'){drawTitle();return;}
-  if(G.state==='netmenu'){drawNetMenu();return;}
-  if(G.state==='netjoin'){drawNetJoin();return;}
-  if(G.state==='netpick'){drawNetPick();return;}
+  if(G.state==='title'){drawTitle();drawTouch();return;}
+  if(G.state==='netmenu'){drawNetMenu();drawTouch();return;}
+  if(G.state==='netjoin'){drawNetJoin();drawTouch();return;}
+  if(G.state==='netpick'){drawNetPick();drawTouch();return;}
   if(G.state==='netready'){drawNetReady();return;}
   if(G.state==='netwait'){drawNetWait();return;}
-  if(G.state==='ach'){drawAch();return;}
-  if(G.state==='merchant'){drawMerchant();return;}
-  if(G.state==='scores'){drawScores();return;}
-  if(G.state==='opts'){drawOpts();return;}
+  if(G.state==='ach'){drawAch();drawTouch();return;}
+  if(G.state==='merchant'){drawMerchant();drawTouch();return;}
+  if(G.state==='scores'){drawScores();drawTouch();return;}
+  if(G.state==='opts'){drawOpts();drawTouch();return;}
   if(shake>0){ctx.save();ctx.translate((rand()-0.5)*shake,(rand()-0.5)*shake);}
   updCam();
   ctx.save();ctx.beginPath();ctx.rect(0,HW,VW,VH);ctx.clip();
@@ -2434,6 +2435,7 @@ function draw(){
   if(G.state==='win')drawOverlayMsg(G.crownWin?'THE HOLLOW CROWN IS YOURS!':'SABBRA ASCENDANT FALLS!','+'+(G.winSouls||0)+' souls'+(G.crownWin?' (crown +50 + x3 bonus)':' (x3 bonus)')+' — ENTER: bank score   E: endless descent','#ffd85a');
   if(G.p2pick)drawOverlayMsg('P2 — CHOOSE YOUR CLASS','1 WARRIOR  2 VALKYRIE  3 ELF  4 WIZARD  5 PALADIN   ESC cancels','#7ad0ff');
   if(G.state==='entry')drawEntry();
+  drawTouch(); // finger controls ride on top of everything, only while engaged
 }
 function drawShop(){
   ctx.fillStyle='rgba(8,6,14,.88)';ctx.fillRect(0,0,VW,VH);
@@ -2477,6 +2479,8 @@ function drawOpts(){
       ?(MUTED?'OFF':'ON')
       :r.key
       ?(G.optCap&&sel?'PRESS A KEY...':(OPTS[r.id]===' '?'SPACE':OPTS[r.id]))
+      :r.cycle
+      ?String(OPTS[r.id]).toUpperCase()
       :(OPTS[r.id]?'ON':'OFF');
     ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,190+i*38);
   });
@@ -2734,6 +2738,7 @@ function onKeyDown(e){
     else if(k==='Enter'||k==='ArrowLeft'||k==='ArrowRight'){
       if(row.key){G.optCap=true;SND.key();}
       else if(row.mute){toggleMute();SND.key();}
+      else if(row.cycle){const cyc=['auto','on','off'];OPTS[row.id]=cyc[(cyc.indexOf(OPTS[row.id])+1)%cyc.length];optsSave();SND.key();}
       else{OPTS[row.id]=!OPTS[row.id];optsSave();SND.key();}
     }
   }else if(G.state==='merchant'){
@@ -2795,7 +2800,7 @@ function onKeyDown(e){
     else floater('NO DASH — ELF ONLY',G.player2.x,G.player2.y-24,'#c8a8ff');
   }
 }
-window.addEventListener('keydown',onKeyDown);
+window.addEventListener('keydown',e=>{if(TOUCH.on&&OPTS.touch!=='on')touchHide();onKeyDown(e);}); // a real key press means this player is not on fingers (touch E's synthetic onKeyDown is NOT a takeover)
 window.addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false;if(NET.role==='guest')netSendIn();});
 
 /* ---- gamepad (Task 20): Gamepad API polled each frame, merged into the keys abstraction.
@@ -2808,6 +2813,11 @@ function pollGamepad(){
   let gp=null;
   try{const pads=navigator.getGamepads&&navigator.getGamepads();if(pads)for(const p0 of pads)if(p0&&p0.connected!==false){gp=p0;break;}}catch(e){}
   if(!gp){keys.padL=keys.padR=keys.padU=keys.padD=keys.padA=false;padPrev[0]=padPrev[1]=padPrev[2]=padPrev[9]=padPrev[7]=false;return;}
+  if(TOUCH.on&&OPTS.touch!=='on'){ // a pad player pressing things means takeover — but only real input, not an idle connected pad
+    let live=false;for(let i=0;i<16&&!live;i++)if(padPressed(gp,i))live=true;
+    for(let i=0;i<4&&!live;i++)if(Math.abs((gp.axes&&gp.axes[i])||0)>0.3)live=true;
+    if(live)touchHide();
+  }
   const dz=v=>Math.abs(v)>0.3?v:0;
   const ax=dz(gp.axes[0]||0), ay=dz(gp.axes[1]||0);
   keys.padR=ax>0; keys.padL=ax<0; keys.padD=ay>0; keys.padU=ay<0;
@@ -2829,6 +2839,191 @@ function pollGamepad(){
   }
   if(NET.role==='guest')netSendIn(); // sticks produce no key events — stream pad state on change (netSendIn dedups)
 }
+
+/* ---- touch input: finger-primary devices only. auto = the overlay appears only on a coarse/no-hover
+   device after a real touch, and retracts whenever keyboard or gamepad takes over; on/off force it.
+   Nothing renders or intercepts input on a desktop. Floating stick: press anywhere on the left half —
+   the press point becomes the stick center. Buttons on the right feed the same keys abstraction. ---- */
+const TOUCH={on:false,seen:false,stick:null,ids:{}};
+const TBTN=[
+  {id:'atk',lx:0.86,ly:0.74,r:60,label:'A',col:'#ff9a5a'},
+  {id:'bomb',lx:0.71,ly:0.85,r:36,label:'B',col:'#ffd85a'},
+  {id:'dash',lx:0.955,ly:0.55,r:33,label:'D',col:'#7ad0ff'},
+  {id:'e',lx:0.635,ly:0.6,r:30,label:'E',col:'#8aff9a',ctx:true}, // contextual: shown only near a shrine/altar/cage
+];
+const TPAUSE={x:0.965,y:0.055,r:20}; // corner pause icon, play state
+function touchENear(){ // an interactable worth an E button?
+  if(!G.player||G.state!=='play')return false;
+  const p=G.player,T2=56;
+  if(G.cage&&!G.cage.free&&dist(p.x,p.y,G.cage.x,G.cage.y)<T2)return true;
+  if(G.altarRoom&&!G.altarUsed&&dist(p.x,p.y,(G.altarRoom.x+G.altarRoom.w/2)*T,(G.altarRoom.y+G.altarRoom.h/2)*T)<T2)return true;
+  return false;
+}
+function touchAllowed(){
+  if(OPTS.touch==='off')return false;
+  if(OPTS.touch==='on')return true;
+  try{return TOUCH.seen&&matchMedia('(pointer: coarse) and (hover: none)').matches;}catch(e){return TOUCH.seen;}
+}
+function touchHide(){ // keyboard/pad took over: retract overlay, clear finger inputs
+  if(!TOUCH.on)return;
+  TOUCH.on=false;TOUCH.stick=null;TOUCH.ids={};
+  keys.tL=keys.tR=keys.tU=keys.tD=keys.tA=false;keys.e=false;
+}
+function tXY(t){const r=cvs.getBoundingClientRect();return[(t.clientX-r.left)*cvs.width/r.width,(t.clientY-r.top)*cvs.height/r.height];} // raw bitmap space incl. the HUD strip — where every touch position is defined
+function touchBtnAt(x,y){
+  if(G.state!=='play'||G.paused)return null;
+  for(const b of TBTN){if(b.ctx&&!touchENear())continue;if(dist(x,y,b.lx*VW,b.ly*cvs.height)<=b.r)return b.id;}
+  return null;
+}
+const TCLASS={cy:0.74,r:44,sp:0.17}; // class-pick circles (title & netpick)
+const TCHIPS=[{k:'d',l:'DAILY'},{k:'r',l:'RUSH'},{k:'c',l:'CO-OP'},{k:'m',l:'MERCHANT'},{k:'g',l:'ONLINE'},{k:'a',l:'BESTIARY'},{k:'o',l:'OPTIONS'},{k:'h',l:'SCORES'}];
+const TNETBTN=[{k:'h',l:'HOST A RUN',y:0.44},{k:'j',l:'JOIN WITH CODE',y:0.60}];
+const TBACK={x:70,y:46,w:118,h:40};
+function chipXY(i){return[VW/2+(i-(TCHIPS.length-1)/2)*VW*0.117,cvs.height*0.90];}
+function inBox(x,y,cx,cy,w,h){return Math.abs(x-cx)<=w/2&&Math.abs(y-cy)<=h/2;}
+function menuTap(x,y){ // finger on a non-play screen: taps become the same keys the screen already listens for
+  const k=key=>{onKeyDown({key,preventDefault(){}});};
+  if(G.paused){k(OPTS.pause);return true;} // any tap resumes (rebound key honored)
+  if(['opts','merchant','ach','scores','netmenu','netjoin'].includes(G.state)&&inBox(x,y,TBACK.x,TBACK.y,TBACK.w,TBACK.h)){k('Escape');return true;}
+  switch(G.state){
+    case 'title':
+    case 'netpick':{
+      for(let i=0;i<CLASSES.length;i++)if(dist(x,y,VW/2+(i-2)*VW*TCLASS.sp,cvs.height*TCLASS.cy)<=TCLASS.r){k(String(i+1));return true;}
+      if(G.state==='title')for(let i=0;i<TCHIPS.length;i++){const[cx,cy]=chipXY(i);if(inBox(x,y,cx,cy,VW*0.11,44)){k(TCHIPS[i].k);return true;}}
+      return false;
+    }
+    case 'netmenu':{
+      for(const b of TNETBTN)if(inBox(x,y,VW/2,cvs.height*b.y,340,54)){k(b.k);return true;}
+      return false;
+    }
+    case 'cards':{for(let i=0;i<3;i++)if(x>VW*(i/3)&&x<VW*((i+1)/3)){k(String(i+1));return true;}return false;}
+    case 'shop':{for(let i=0;i<4;i++)if(x>VW*(i/4)&&x<VW*((i+1)/4)){k(String(i+1));return true;}return false;}
+    case 'merchant':{
+      const n=UNLOCK_ITEMS.length;
+      if(y>cvs.height*0.55)for(let i=0;i<n;i++)if(x>VW*(i/n)&&x<VW*((i+1)/n)){k(String(i+1));return true;}
+      return false;
+    }
+    case 'opts':{
+      if(G.optCap){k('Escape');return true;} // a finger can't press 'any key' — tap cancels the binding capture
+      const i=Math.floor((y-(190-19))/38);
+      if(i>=0&&i<OPT_ROWS.length){G.optSel=i;k('Enter');return true;}
+      return false;
+    }
+    case 'over':k('Enter');return true;
+    case 'win':k('Enter');return true; // bank; endless (E) stays keyboard — one clear action per screen on a phone
+  }
+  return false;
+}
+function pressTouchBtn(id){
+  if(id==='atk')keys.tA=true;
+  else if(id==='e'){keys.e=true;if(NET.role!=='guest')onKeyDown({key:'e',preventDefault(){}});} // hold covers the cage channel; edge covers shrines/altars
+  else if(id==='bomb'){if(NET.role==='guest'){NET.inEdgeBomb=1;netSendIn();}else bombAtPlayer();}
+  else if(id==='dash'){if(NET.role==='guest'){NET.inEdgeDash=1;netSendIn();}else if(G.player&&G.player.cls===2)elfDash(G.player);else floater('NO DASH — ELF ONLY',G.player?G.player.x:0,G.player?G.player.y-24:0,'#c8a8ff');}
+  if(NET.role==='guest')netSendIn();
+}
+function onTouchStart(e){
+  e.preventDefault();
+  TOUCH.seen=true; // a touch happened — on 'auto' the coarse/no-hover pointer query decides if that counts
+  if(!touchAllowed())return;
+  TOUCH.on=true;
+  for(const t of e.changedTouches){
+    const[x,y]=tXY(t);
+    if(G.state==='play'&&!G.paused){
+      if(dist(x,y,TPAUSE.x*VW,TPAUSE.y*cvs.height)<=TPAUSE.r+6){onKeyDown({key:OPTS.pause,preventDefault(){}});continue;} // honor a rebound pause key
+      const b=touchBtnAt(x,y);
+      if(b){TOUCH.ids[t.identifier]='b:'+b;pressTouchBtn(b);}
+      else if(x<VW*0.5&&(!TOUCH.stick||e.touches.length===1)){TOUCH.ids[t.identifier]='s';TOUCH.stick={id:t.identifier,cx:x,cy:y,dx:0,dy:0};}
+    }else menuTap(x,y); // menus, shop, cards, end screens: taps become that screen's keys
+  }
+}
+function onTouchMove(e){
+  e.preventDefault();
+  if(!TOUCH.on)return;
+  for(const t of e.changedTouches){
+    const s=TOUCH.stick;if(s&&s.id===t.identifier){const[x,y]=tXY(t);s.dx=x-s.cx;s.dy=y-s.cy;}
+  }
+  applyTouchAxes();
+}
+function onTouchEnd(e){
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    const k=TOUCH.ids[t.identifier];if(!k)continue;
+    delete TOUCH.ids[t.identifier];
+    if(k==='s'&&TOUCH.stick&&TOUCH.stick.id===t.identifier){TOUCH.stick=null;applyTouchAxes();}
+    else if(k.startsWith('b:')){const id=k.slice(2);if(id==='e')keys.e=false;if(id==='atk')keys.tA=false;applyTouchAxes();}
+  }
+}
+function applyTouchAxes(){
+  const s=TOUCH.stick,dz=26; // px deadzone in canvas space
+  keys.tR=s&&s.dx>dz;keys.tL=s&&s.dx<-dz;keys.tU=s&&s.dy<-dz;keys.tD=s&&s.dy>dz;
+  if(NET.role==='guest')netSendIn(); // finger axes produce no key events — stream them
+}
+function menuTouchShown(){ // menu chrome for fingers: coarse device (or forced), never on a PC
+  if(OPTS.touch==='off')return false;
+  if(OPTS.touch==='on')return true;
+  try{return matchMedia('(pointer: coarse) and (hover: none)').matches;}catch(e){return false;}
+}
+function drawTouch(){
+  const menu=menuTouchShown();
+  if(!TOUCH.on&&!menu)return;
+  ctx.save();
+  if(TOUCH.on&&G.state==='play'&&!G.paused){
+    const s=TOUCH.stick;
+    if(s){
+      ctx.strokeStyle='rgba(255,232,160,0.35)';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(s.cx,s.cy,64,0,7);ctx.stroke();
+      const kx=s.cx+clamp(s.dx,-64,64),ky=s.cy+clamp(s.dy,-64,64);
+      ctx.fillStyle='rgba(255,232,160,0.4)';ctx.beginPath();ctx.arc(kx,ky,24,0,7);ctx.fill();
+    }
+    ctx.globalAlpha=0.8;ctx.fillStyle='#ffe28a';
+    ctx.fillRect(TPAUSE.x*VW-9,TPAUSE.y*cvs.height-10,6,20);ctx.fillRect(TPAUSE.x*VW+3,TPAUSE.y*cvs.height-10,6,20);
+    for(const b of TBTN){
+      if(b.ctx&&!touchENear())continue;
+      const bx=b.lx*VW,by=b.ly*cvs.height;
+      ctx.globalAlpha=1;ctx.fillStyle='rgba(20,14,24,0.35)';ctx.beginPath();ctx.arc(bx,by,b.r,0,7);ctx.fill();
+      ctx.strokeStyle=b.col;ctx.globalAlpha=0.6;ctx.lineWidth=3;ctx.beginPath();ctx.arc(bx,by,b.r,0,7);ctx.stroke();
+      ctx.globalAlpha=0.85;ctx.fillStyle=b.col;ctx.font='bold 26px monospace';ctx.textAlign='center';ctx.fillText(b.label,bx,by+9);
+      ctx.globalAlpha=1;
+    }
+  }
+  if(menu){ // touch chrome for menus: taps synthesize the keys these screens already speak
+    ctx.textAlign='center';
+    const chip=(cx,cy,w,h,label,col)=>{
+      ctx.fillStyle='rgba(20,14,24,0.55)';ctx.fillRect(cx-w/2,cy-h/2,w,h);
+      ctx.strokeStyle=col;ctx.globalAlpha=0.7;ctx.lineWidth=2;ctx.strokeRect(cx-w/2,cy-h/2,w,h);ctx.globalAlpha=1;
+      ctx.fillStyle=col;ctx.font='bold 15px monospace';ctx.fillText(label,cx,cy+5);
+    };
+    if(G.state==='title'||G.state==='netpick'){
+      for(let i=0;i<CLASSES.length;i++){
+        const cx=VW/2+(i-2)*VW*TCLASS.sp,cy=cvs.height*TCLASS.cy,locked=CLASSES[i].locked&&!UNLOCKS[CLASSES[i].locked];
+        ctx.globalAlpha=locked?0.3:0.85;ctx.strokeStyle=CLASSES[i].col;ctx.lineWidth=3;
+        ctx.beginPath();ctx.arc(cx,cy,TCLASS.r,0,7);ctx.stroke();
+        ctx.fillStyle=CLASSES[i].col;ctx.font='bold 22px monospace';ctx.fillText(CLASSES[i].name[0],cx,cy+3);
+        ctx.font='10px monospace';ctx.fillText(locked?'LOCKED':CLASSES[i].name,cx,cy+20);
+        ctx.globalAlpha=1;
+      }
+      if(G.state==='title')for(let i=0;i<TCHIPS.length;i++){const[cx,cy]=chipXY(i);chip(cx,cy,VW*0.11,36,TCHIPS[i].l,'#9a8a7a');}
+    }
+    else if(G.state==='netmenu'){
+      for(const b of TNETBTN)chip(VW/2,cvs.height*b.y,340,54,b.l,'#7ad0ff');
+    }
+    if(['opts','merchant','ach','scores','netmenu','netjoin'].includes(G.state)){
+      chip(TBACK.x,TBACK.y,TBACK.w,TBACK.h,'✕ BACK','#c8a8a0');
+    }
+    if(G.state==='cards'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<3;i++)ctx.fillText('TAP = '+(i+1),VW*(i/3+1/6),VH-14);}
+    if(G.state==='shop'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<4;i++)ctx.fillText('TAP = '+(i+1),VW*(i/4+1/8),VH-14);}
+    if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM BELOW · BACK TOP-LEFT',VW/2,VH-14);}
+    if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,VH-14);}
+    if(G.paused){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO RESUME',VW/2,VH/2+46);}
+    if(G.state==='over'||G.state==='win'){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO CONTINUE',VW/2,VH-40);}
+  }
+  ctx.restore();
+}
+cvs.style.touchAction='none'; // no browser scroll/zoom hijacking the fight
+cvs.addEventListener('touchstart',onTouchStart,{passive:false});
+cvs.addEventListener('touchmove',onTouchMove,{passive:false});
+cvs.addEventListener('touchend',onTouchEnd,{passive:false});
+cvs.addEventListener('touchcancel',onTouchEnd,{passive:false});
 
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
@@ -2958,9 +3153,9 @@ function netTiles(e,s){ if(NET.role==='host'&&NET.peerV)netSend({t:'tl',e,s}); }
 function netSendIn(){ // guest: stream own-control state up on change (P1 bindings — guest is P2 to the host)
   if(NET.role!=='guest'||!NET.peerV||G.state!=='play')return;
   const o={t:'in',
-    mx:(keys.ArrowRight||keys.d||keys.padR?1:0)-(keys.ArrowLeft||keys.a||keys.padL?1:0),
-    my:(keys.ArrowDown||keys.s||keys.padD?1:0)-(keys.ArrowUp||keys.w||keys.padU?1:0),
-    atk:!!(keys[keySlot(OPTS.attack)]||keys[' ']||keys.padA)};
+    mx:(keys.ArrowRight||keys.d||keys.padR||keys.tR?1:0)-(keys.ArrowLeft||keys.a||keys.padL||keys.tL?1:0),
+    my:(keys.ArrowDown||keys.s||keys.padD||keys.tD?1:0)-(keys.ArrowUp||keys.w||keys.padU||keys.tU?1:0),
+    atk:!!(keys[keySlot(OPTS.attack)]||keys[' ']||keys.padA||keys.tA)};
   if(NET.inEdgeBomb){o.bomb=1;NET.inEdgeBomb=0;} // one-shot edges: the host sees a 0→1 blip and detonates at P2
   if(NET.inEdgeDash){o.dash=1;NET.inEdgeDash=0;}
   const s=JSON.stringify(o);
@@ -3123,6 +3318,12 @@ globalThis.__net=()=>NET;
 globalThis.__sndFire=k=>SND[k]&&SND[k](); // probe hook: fire a gameplay SFX through the relay wrapper (object export __snd already exists above)
 globalThis.__sndTap=f=>{SNDTAP=f;}; // probe hook: observe every SFX played in this process
 globalThis.__shake=()=>shake; // probe hook: read the screen-shake value
+globalThis.__touchOn=()=>TOUCH.on; // probe hook: is the touch overlay engaged
+globalThis.__optRows=OPT_ROWS; // probe hook: option row layout (touch taps map by row index)
+try{ // phone-friendly co-op join: a ?join=CODE link pre-fills the 4-char code and connects on load (no keyboard needed)
+  const jm=typeof location!=='undefined'&&new URLSearchParams(location.search).get('join');
+  if(jm&&/^[A-Za-z0-9]{1,4}$/.test(jm)){NET.buf=jm.toUpperCase();if(NET.buf.length===4){G.state='netjoin';NET.err='';NET.url=netUrl();netOpen(NET.buf,'guest');}}
+}catch(e){}
 globalThis.__bumpdoor=(dx,dy)=>bumpDoor(G.player,dx,dy); // probe hook: open doors through the real gameplay path
 globalThis.__setNetFactory=f=>{NET.makeWs=f;};
 globalThis.__netMsg=m=>netMsg(m);

@@ -1,0 +1,218 @@
+// touchprobe.js — touch controls: auto/on/off gating (no overlay on a fine-pointer device),
+// floating stick -> move axes, buttons -> attack/bomb/dash/interact, keyboard/pad takeover retracts.
+const H={};
+let RECT={left:0,top:0,width:960,height:624};
+let MEDIA={matches:false};
+const canvas={width:960,height:624,style:{},
+  getContext:()=>ctxP,
+  addEventListener:(t,f)=>{H[t]=f;},
+  getBoundingClientRect:()=>RECT};
+const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
+global.document={getElementById:()=>canvas,addEventListener:()=>{}};
+global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
+let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
+let store={};
+global.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
+global.matchMedia=q=>({matches:/coarse/.test(q)?MEDIA.matches:false});
+Object.defineProperty(global,'navigator',{value:{getGamepads:()=>[]},writable:true,configurable:true});
+require('./teltnaug.js');
+const g=()=>globalThis.__dbg(), N=()=>globalThis.__net(), K=()=>globalThis.__keys;
+const results=[];
+const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));
+let t=0;const frame=()=>{t+=16;rafCb(t);};
+const kd=k=>H.keydown({key:k,preventDefault(){}}), ku=k=>H.keyup({key:k,preventDefault(){}});
+const press=k=>{kd(k);ku(k);};
+const SENT=[];N().sock={readyState:1,send(d){SENT.push(JSON.parse(d));},close(){}};
+// touch event builders; vw=960 vh=624 so client==canvas coords when RECT is 1:1
+const tt=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+const Tstart=(...ts)=>H.touchstart&&H.touchstart({preventDefault(){},changedTouches:ts,touches:ts});
+const Tmove=(...ts)=>H.touchmove&&H.touchmove({preventDefault(){},changedTouches:ts});
+const Tend=(...ts)=>H.touchend&&H.touchend({preventDefault(){},changedTouches:ts});
+const stick=(id,x,y)=>{Tstart(tt(id,x,y));return id;};
+const tap=(x,y)=>{Tstart(tt(1,x,y));Tend(tt(1,x,y));};
+
+// start a solo run so state==='play'
+function playElf(){
+  globalThis.__dbg().state='title';
+  globalThis.__setSouls(999); globalThis.__buy('paladin');
+  press('3'); press('Enter'); // elf
+  const G=g(); G.state='play'; G.spawnT=9e9; G.enemies=[]; G.traps=[]; G.projs=[];
+  G.player.invuln=9999; G.player.bombs=2;
+  return G;
+}
+
+// 0) auto mode, FINE pointer: a touch must NOT engage the overlay (the PC requirement)
+{
+  const G=playElf();
+  globalThis.__setOpt('touch','auto'); MEDIA.matches=false;
+  Tstart(tt(1,200,300));
+  ok('auto+fine-pointer: touch does not engage',K().tR!==true&&K().tA!==true&&!globalThis.__touchOn(),'overlay appeared on a PC-class device');
+  Tend(tt(1,200,300));
+}
+// 1) auto mode, COARSE pointer: touch engages, stick drives move axes
+{
+  const G=playElf();
+  globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
+  // press left half, drag right -> mx right. stick center at x=200, move to x=300 (dx>deadzone 26)
+  Tstart(tt(1,200,312));
+  ok('auto+coarse: touch engages overlay',globalThis.__touchOn()===true,'touchOn='+globalThis.__touchOn());
+  Tmove(tt(1,300,312));
+  ok('stick drag right -> move-right axis',K().tR===true&&K().tL!==true,'tR='+K().tR);
+  Tmove(tt(1,100,312)); // dx=-100 past deadzone
+  ok('stick drag left -> move-left axis',K().tL===true&&K().tR!==true,'tL='+K().tL);
+  Tmove(tt(1,200,200)); // dy=-112 -> up
+  ok('stick drag up -> move-up axis',K().tU===true,'tU='+K().tU);
+  Tend(tt(1,200,200));
+  ok('stick release clears axes',!K().tR&&!K().tL&&!K().tU&&!K().tD,'axes reset='+(K().tR||K().tL||K().tU||K().tD));
+}
+// 2) deadzone: a tiny drag must not move
+{
+  const G=playElf(); globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
+  Tstart(tt(1,200,312)); Tmove(tt(1,210,312)); // dx=10 < 26
+  ok('stick deadzone ignores tiny drift',!K().tR&&!K().tL,'dx10 tR='+K().tR);
+  Tend(tt(1,200,312));
+}
+// 3) attack button (right side) press=down, release=up
+{
+  const G=playElf(); globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
+  const ax=0.86*960, ay=0.74*624;
+  Tstart(tt(1,ax,ay));
+  ok('attack button engages',K().tA===true,'tA='+K().tA);
+  Tend(tt(1,ax,ay));
+  ok('attack button releases',K().tA!==true,'tA='+K().tA);
+}
+// 4) bomb button fires once (edge), spends a bomb
+{
+  const G=playElf(); globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
+  const bx=0.71*960, by=0.85*624;
+  const n0=G.player.bombs;
+  Tstart(tt(1,bx,by));
+  ok('bomb button detonates once',G.player.bombs===n0-1,'bombs '+n0+'→'+G.player.bombs);
+  Tmove(tt(1,bx,by)); // holding/moving must not re-fire
+  ok('bomb is an edge not a level',G.player.bombs===n0-1,'bombs='+G.player.bombs);
+  Tend(tt(1,bx,by));
+}
+// 5) dash button: elf dashes (dashCd set)
+{
+  const G=playElf(); globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
+  G.player.dashCd=0;
+  Tstart(tt(1,0.955*960,0.55*624));
+  ok('dash button dashes for elf',G.player.dashCd>0,'dashCd='+G.player.dashCd);
+  Tend(tt(1,0.955*960,0.55*624));
+}
+// 6) interact button sets e-held (cage channel) and clears on release — E shows only with an interactable near (ctx button)
+{
+  const G=playElf(); globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
+  G.altarRoom=null; G.cage={x:G.player.x,y:G.player.y,free:false};
+  Tstart(tt(1,0.635*960,0.6*624));
+  ok('interact sets E-held',K().e===true,'e='+K().e);
+  Tend(tt(1,0.635*960,0.6*624));
+  ok('interact release clears E',K().e!==true,'e='+K().e);
+}
+// 7) keyboard takeover retracts overlay + clears axes
+{
+  const G=playElf(); globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
+  Tstart(tt(1,200,312)); Tmove(tt(1,300,312));
+  ok('pre-takeover overlay on',globalThis.__touchOn()===true&&K().tR===true,'');
+  kd('a'); // real keyboard press
+  ok('keyboard press retracts overlay',globalThis.__touchOn()===false,'touchOn='+globalThis.__touchOn());
+  ok('keyboard takeover clears touch axes',!K().tR,'tR='+K().tR);
+  ku('a'); // release the takeover key so it can't leak a held-left into later tests
+  Tend(tt(1,300,312));
+}
+// 8) 'off' disables even on a coarse device; 'on' forces even on fine
+{
+  const G=playElf(); globalThis.__setOpt('touch','off'); MEDIA.matches=true;
+  Tstart(tt(1,200,312)); Tmove(tt(1,300,312));
+  ok('off: no overlay even on coarse',!globalThis.__touchOn(),'touchOn='+globalThis.__touchOn());
+  Tend(tt(1,300,312));
+  globalThis.__setOpt('touch','on'); MEDIA.matches=false;
+  Tstart(tt(1,200,312)); Tmove(tt(1,300,312));
+  ok('on: overlay forces even on fine pointer',globalThis.__touchOn()===true&&K().tR===true,'touchOn='+globalThis.__touchOn());
+  Tend(tt(1,300,312));
+}
+// 9) guest stick streams mx over the wire (finger -> host P2)
+{
+  const G=playElf();
+  N().role='guest'; N().peerV=1; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  SENT.length=0;
+  Tstart(tt(1,200,312)); Tmove(tt(1,300,312));
+  const ins=SENT.filter(m=>m.t==='in');
+  ok('guest finger-stick streams mx',ins.some(m=>m.mx===1),JSON.stringify(ins));
+  Tend(tt(1,200,312));
+}
+// 10) scaled canvas: rect width != VW must still map stick correctly
+{
+  const G=playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  RECT={left:0,top:0,width:1920,height:1248}; // 2x display size
+  // drag to client x=200..400 => canvas dx=(400-200)*960/1920=100 > deadzone
+  Tstart(tt(1,400,624)); Tmove(tt(1,600,624));
+  ok('scaled canvas maps finger drag to axes',K().tR===true,'tR='+K().tR);
+  RECT={left:0,top:0,width:960,height:624};
+  Tend(tt(1,400,624));
+}
+// 11) menu touch: title class circle starts the run (coarse + auto)
+{
+  N().role=null;
+  const G0=g(); G0.state='title';
+  globalThis.__setOpt('touch','auto'); MEDIA.matches=true;
+  tap(480,0.74*624); // elf circle center (bitmap space incl. HUD)
+  ok('title class-circle tap starts run as elf',g().state==='play'&&g().player&&g().player.cls===2,'state='+g().state+' cls='+(g().player&&g().player.cls));
+}
+// 11b) the same tap must NOT start anything on a fine-pointer PC (auto)
+{
+  const G0=g(); G0.state='title';
+  globalThis.__setOpt('touch','auto'); MEDIA.matches=false;
+  tap(480,0.74*624);
+  ok('fine-pointer title tap is inert',g().state==='title','state='+g().state);
+}
+// 12) title chip row: OPTIONS chip opens opts
+{
+  const G0=g(); G0.state='title';
+  globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  tap(480+(6-3.5)*960*0.117,0.90*624); // OPTIONS chip (index 6 of 8)
+  ok('OPTIONS chip opens options',g().state==='opts','state='+g().state);
+}
+// 13) options row tap toggles that row; BACK chip returns
+{
+  globalThis.__setOpt('drain',false); g().optSel=0;
+  const idx=globalThis.__optRows.findIndex(r=>r.id==='drain');
+  tap(480,190+idx*38);
+  ok('opts row tap toggles that row',globalThis.__opts().drain===true&&g().optSel===idx,'drain='+globalThis.__opts().drain+' sel='+g().optSel);
+  tap(70,46); // ✕ BACK
+  ok('opts BACK chip returns to title',g().state==='title','state='+g().state);
+}
+// 14) in-game pause icon pauses; any tap resumes
+{
+  const G=playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  tap(0.965*960,0.055*624);
+  ok('pause icon pauses',G.paused===true,'paused='+G.paused);
+  tap(400,300);
+  ok('tap resumes from pause',G.paused===false,'paused='+G.paused);
+}
+// 15) contextual E: hidden far from interactables (tap inert), live near the cage
+{
+  const G=playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  G.cage=null; G.altarRoom=null;
+  tap(0.635*960,0.6*624);
+  ok('E inert when nothing is near',!K().e,'e='+K().e);
+  G.cage={x:G.player.x,y:G.player.y,free:false};
+  Tstart(tt(1,0.635*960,0.6*624)); // assert while held: release clears E by design
+  ok('E live near the cage',K().e===true,'e='+K().e);
+  Tend(tt(1,0.635*960,0.6*624));
+}
+// 16) netpick class circle picks and advances
+{
+  const G=playElf(); g().state='netpick'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  tap(480,0.74*624);
+  ok('netpick circle tap advances to netwait',g().state==='netwait','state='+g().state);
+}
+// 17) game-over screen: tap continues to title
+{
+  const G=playElf(); g().state='over'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  tap(480,300);
+  ok('over screen tap returns to title',g().state==='title','state='+g().state);
+}
+console.log(results.join('\n'));
+console.log(results.every(r=>r.startsWith('PASS'))?'ALL_TOUCH_PASS':'ALL_TOUCH_FAILED');
+process.exit(results.every(r=>r.startsWith('PASS'))?0:1);
