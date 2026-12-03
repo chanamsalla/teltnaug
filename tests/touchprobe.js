@@ -138,7 +138,7 @@ function playElf(){
   SENT.length=0;
   Tstart(tt(1,200,312)); Tmove(tt(1,300,312));
   const ins=SENT.filter(m=>m.t==='in');
-  ok('guest finger-stick streams mx',ins.some(m=>m.mx>=0.84),JSON.stringify(ins));
+  ok('guest finger-stick streams mx',ins.some(m=>m.mx>=0.49&&m.mx<=0.51),JSON.stringify(ins)); // slow default caps at 0.5
   Tend(tt(1,200,312));
 }
 // 10) scaled canvas: rect width != VW must still map stick correctly
@@ -262,8 +262,16 @@ function playElf(){
     const x2=p.x,y2=p.y; for(let i=0;i<5;i++){kd(kk);frame();} const kb=Math.hypot(p.x-x2,p.y-y2)/5; ku(kk);
 
     ok('half stick clearly slower than full',half>0&&half<full*0.6,'half='+half.toFixed(1)+' full='+full.toFixed(1));
-    ok('full stick ~85% of keyboard speed',Math.abs(full-kb*0.85)<kb*0.12,'full='+full.toFixed(2)+' kb='+kb.toFixed(2));
+    ok('full stick = slow option speed (50% of keyboard)',Math.abs(full-kb*0.5)<kb*0.1,'full='+full.toFixed(2)+' kb='+kb.toFixed(2));
   }
+}
+// 24) TOUCH MOVE SPEED option cycles slow -> normal -> fast -> slow via row tap
+{
+  g().state='opts'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  globalThis.__setOpt('touchspd','slow');
+  tap(480,190+8*38); ok('speed row cycles slow->normal',globalThis.__opts().touchspd==='normal',globalThis.__opts().touchspd);
+  tap(480,190+8*38); ok('speed row cycles normal->fast',globalThis.__opts().touchspd==='fast',globalThis.__opts().touchspd);
+  tap(480,190+8*38); ok('speed row cycles fast->slow',globalThis.__opts().touchspd==='slow',globalThis.__opts().touchspd);
 }
 // 19) merchant: row taps buy without leaving; the big bottom BACK chip exits (the old corner chip was missed on phones)
 {

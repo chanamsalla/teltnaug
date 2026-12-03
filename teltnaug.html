@@ -213,8 +213,9 @@ const OPT_ROWS=[
   {id:'noboss',label:'ASSIST: NO BOSSES',assist:true},
   {id:'music',label:'SOUND',mute:true},
   {id:'touch',label:'TOUCH CONTROLS',cycle:true},
+  {id:'touchspd',label:'TOUCH MOVE SPEED',cycle:['slow','normal','fast']},
 ];
-const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto'};
+const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto',touchspd:'slow'}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2)
 let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
@@ -2756,7 +2757,7 @@ function onKeyDown(e){
     else if(k==='Enter'||k==='ArrowLeft'||k==='ArrowRight'){
       if(row.key){G.optCap=true;SND.key();}
       else if(row.mute){toggleMute();SND.key();}
-      else if(row.cycle){const cyc=['auto','on','off'];OPTS[row.id]=cyc[(cyc.indexOf(OPTS[row.id])+1)%cyc.length];optsSave();SND.key();}
+      else if(row.cycle){const cyc=Array.isArray(row.cycle)?row.cycle:['auto','on','off'];OPTS[row.id]=cyc[(cyc.indexOf(OPTS[row.id])+1)%cyc.length];optsSave();SND.key();}
       else{OPTS[row.id]=!OPTS[row.id];optsSave();SND.key();}
     }
   }else if(G.state==='merchant'){
@@ -2996,7 +2997,8 @@ function onTouchEnd(e){
 function applyTouchAxes(){
   const s=TOUCH.stick,dz=26; // px deadzone in canvas space
   keys.tR=s&&s.dx>dz;keys.tL=s&&s.dx<-dz;keys.tU=s&&s.dy<-dz;keys.tD=s&&s.dy>dz;
-  const ag=d=>{const a=Math.abs(d);return a<=dz?0:Math.pow(Math.min(1,(a-dz)/(64-dz)),1.3)*0.85;}; // analog magnitude: eased curve (fine control near center), max 85% of keyboard speed — full keyboard speed felt uncontrollable on glass
+  const spd=OPTS.touchspd==='fast'?1:OPTS.touchspd==='normal'?0.72:0.5; // TOUCH MOVE SPEED option (slow default)
+  const ag=d=>{const a=Math.abs(d);return a<=dz?0:Math.pow(Math.min(1,(a-dz)/(64-dz)),1.3)*spd;}; // analog magnitude: eased curve (fine control near center), capped by TOUCH MOVE SPEED
   keys.tx=s?(s.dx>0?1:-1)*ag(s.dx):0;keys.ty=s?(s.dy>0?1:-1)*ag(s.dy):0;
   if(NET.role==='guest')netSendIn(); // finger axes produce no key events — stream them
 }
