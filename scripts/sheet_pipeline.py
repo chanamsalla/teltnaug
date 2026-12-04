@@ -100,10 +100,30 @@ def transform(subject, tilt=0, bob=0, squash=1.0, stretch=1.0):
     oy = round(CELL - 8 - foot[1] + bob)  # 8px transparent gutter under feet
     return paste_on_cell(img, ox, oy)
 
+def key_source(src):
+    """Flood-key an opaque chroma background, OR pass through an already-keyed RGBA source.
+
+    The boss-refine template pre-keys and palette-snaps the render upstream (see the
+    bone-dominant remap), so re-keying by corner colour would be wrong. Detect existing
+    transparency and skip the flood fill in that case.
+    """
+    im = Image.open(src)
+    if im.mode == 'RGBA':
+        amin, _amax = im.getchannel('A').getextrema()
+        if amin == 0:  # already transparent -> keyed upstream
+            return im
+    return flood_key(im)
+
 def main():
+    global CELL
     src, out = sys.argv[1], sys.argv[2]
     subject_h = int(sys.argv[3]) if len(sys.argv) > 3 else 112
-    base = pixelate(tight_crop(flood_key(Image.open(src))), subject_h)
+    # Bulky milestone bosses overflow a 128px cell once the lunge/tilt frames swing their
+    # shoulders; the art bible allows boss frames at any integer multiple of 32, so allow a
+    # larger cell (e.g. 192) via argv[4]. Default stays 128 for backward compatibility.
+    if len(sys.argv) > 4:
+        CELL = int(sys.argv[4])
+    base = pixelate(tight_crop(key_source(src)), subject_h)
     frames = []
     def add(**kw): frames.append(transform(base, **kw))
     # row 0: idle (breathe), idle2, spare, spare

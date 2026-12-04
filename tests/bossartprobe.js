@@ -38,13 +38,13 @@ const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?
   // --- Part B: manifest + asset-file contract ---
   const spr=manifest.sprites&&manifest.sprites['boss.bone-colossus'];
   ok('manifest declares boss.bone-colossus',!!spr);
-  ok('boss frame is 128x128',!!spr&&spr.frame.w===128&&spr.frame.h===128,JSON.stringify(spr&&spr.frame));
+  ok('boss frame is 192x192',!!spr&&spr.frame.w===192&&spr.frame.h===192,JSON.stringify(spr&&spr.frame));
   ok('boss sheet is 4 columns',!!spr&&spr.columns===4,''+(spr&&spr.columns));
-  ok('boss pivot is bottom-center of footprint',!!spr&&spr.pivot.x===64&&spr.pivot.y===118,JSON.stringify(spr&&spr.pivot));
+  ok('boss pivot is bottom-center of footprint',!!spr&&spr.pivot.x===95&&spr.pivot.y===182,JSON.stringify(spr&&spr.pivot));
   ok('boss image resolves to bosses/bone-colossus.png',!!spr&&manifest.images[spr.image]==='bosses/bone-colossus.png',manifest.images[spr.image]);
   const png=fs.readFileSync(path.join(__dirname,'..','assets','bosses','bone-colossus.png'));
   const pw=png.readUInt32BE(16),ph=png.readUInt32BE(20);
-  ok('sheet png is 512x512 (4x4 of 128)',pw===512&&ph===512,pw+'x'+ph);
+  ok('sheet png is 768x768 (4x4 of 192)',pw===768&&ph===768,pw+'x'+ph);
 
   // --- Part C: draw integration + safe fallback (via real loader) ---
   await Promise.resolve();await Promise.resolve();await new Promise(r=>setImmediate(r));

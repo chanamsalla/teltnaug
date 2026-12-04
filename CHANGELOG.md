@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-04 — Bone Colossus refined: bulky colossus, 192px cells, no clipping
+
+### Changed
+- **Rebuilt to live up to the "colossus" name** — the first bespoke boss sheet read as a thin, lanky skeleton. Regenerated from a new full-body source and palette-snapped to a bone-dominant ramp, it now reads as a massive, broad bone golem: pale bone body, skull head, dark crack lines, ember glow deep in the rib cage. Same 16-frame idle/walk/windup/attack/charge/hurt/cast layout and the same state-driven `bossSpriteFrame` mapping — no gameplay, timing, collision, or AI changes.
+- **Boss cells enlarged 128px → 192px** (an integer multiple of 32, which the art bible permits for boss frames) — the bulkier figure plus its lunge/tilt frames overflowed a 128px cell and clipped (whole right shoulders cut on attack/charge). The larger cell restores ~10px of margin per side and the boss now renders bigger on screen (≈4.4× hero height). `sheet_pipeline.py` takes a cell-size argument and passes already-alpha-keyed sources through without re-keying.
+- **Contract updated to match** — `boss.bone-colossus` is now frame 192×192, pivot 95,182 (the measured idle foot baseline); `tests/bossartprobe.js` pins the 768×768 sheet. The keyed source is archived as `bone-colossus-source-v2.png`, replacing the lanky v1 source.
+
 ## 2026-12-04 — Milestone boss art begins: The Bone Colossus (visual overhaul)
 
 ### Added

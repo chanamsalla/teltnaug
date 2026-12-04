@@ -85,9 +85,9 @@
     },
     "boss.bone-colossus": {
       "image": "boneColossus",
-      "frame": { "w": 128, "h": 128 },
+      "frame": { "w": 192, "h": 192 },
       "columns": 4,
-      "pivot": { "x": 64, "y": 118 }
+      "pivot": { "x": 95, "y": 182 }
     }
   }
 }

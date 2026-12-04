@@ -2179,7 +2179,7 @@ function enemySpriteFrame(e,now=Date.now()){
   return e.hit>0?3:(e.atkT>0?2:(Math.floor(now/ENEMY_IDLE_FRAME_MS)%2?1:0));
 }
 // --- milestone boss sprite mapping (visual overhaul: bosses) ---
-// Dedicated 4x4 boss sheets (128px cells): 0-3 idle, 4-7 walk, 8-9 windup,
+// Dedicated 4x4 boss sheets (cell size comes from the manifest, e.g. bone=192px): 0-3 idle, 4-7 walk, 8-9 windup,
 // 10-11 attack, 12-13 charge, 14 hurt, 15 cast. bossKind -> manifest sprite key.
 const BOSS_SPRITES={bone:'boss.bone-colossus'};
 function bossSpriteFrame(e,now=Date.now()){
