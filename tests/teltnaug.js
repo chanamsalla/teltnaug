@@ -2168,7 +2168,7 @@ function enemySpriteFrame(e,now=Date.now()){
 // --- milestone boss sprite mapping (visual overhaul: bosses) ---
 // Dedicated 4x4 boss sheets (cell size comes from the manifest, e.g. bone=192px): 0-3 idle, 4-7 walk, 8-9 windup,
 // 10-11 attack, 12-13 charge, 14 hurt, 15 cast. bossKind -> manifest sprite key.
-const BOSS_SPRITES={bone:'boss.bone-colossus'};
+const BOSS_SPRITES={bone:'boss.bone-colossus',cinder:'boss.cinder-wyrm'};
 function bossSpriteFrame(e,now=Date.now()){
   if(e.hit>0)return 14; // hurt recoil
   if(e.dashT>0)return 12+(Math.floor(now/90)%2); // charge/dash

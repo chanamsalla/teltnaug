@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-04 — Cinder Wyrm lands: hot ember-core fire boss (boss art 2/5)
+
+### Added
+- **The Cinder Wyrm** (level 10, the medium-range fire caster) is the second bespoke boss: a bulky horned fire wyrm — charcoal basalt body, hot ember-core glow — produced through the committed generate→remap→sheet template and declared as `boss.cinder-wyrm` (frame 192×192, 4 columns, pivot 96,181 measured from the idle foot baseline). The source render is archived as `cinder-wyrm-source-v1.png`. `BOSS_SPRITES` routes bossKind `cinder`; the remaining three milestone bosses keep their generic visuals until their sheets land.
+
+### Changed
+- **`scripts/boss_remap.py`** is now the committed, parameterized remap step the template was missing: flood-key the backdrop, then ramp-map onto art-bible palette tokens with a per-palette driver — bone keeps Rec.709 luminance (reproduces the committed bone v2 byte-for-byte), while saturated chromatic bosses use max-channel value, because Rec.709 luminance badly underestimates bright orange/violet bodies and crushes them into the dark stops. Emissive accents are rank-based (top N% brightest) so they stay sparse by construction. The cinder recipe (hotter ramp, 15% accents, floor 0.45) validated 8/10 on a dark-floor composite vs 4/10 for the first attempt; per-palette tuned defaults make `boss_remap.py SRC OUT cinder` reproduce it exactly.
+- **`tests/bossartprobe.js`** reworked into a table-driven contract (`BOSS_CONTRACT` rows + per-bossKind coverage): every implemented boss must draw all 16 frames, every unimplemented kind must fall back safely, and sprite keys must follow `boss.<kebab-case>`. Landing a future boss is one table row plus the manifest/`BOSS_SPRITES` entries.
+
 ## 2026-12-04 — Bone Colossus refined: bulky colossus, 192px cells, no clipping
 
 ### Changed

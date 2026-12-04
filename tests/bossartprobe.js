@@ -35,16 +35,24 @@ const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?
   ok('moved -> walk frames 4-7',(f=>f>=4&&f<=7)(bsf({...walk},0)),''+bsf({...walk},0));
   ok('stationary on cooldown -> idle 0-3',bsf({hit:0,skillT:3,sc:-1,dashT:0,x:0,y:0,_artX:0,_artY:0},0)<=3);
 
-  // --- Part B: manifest + asset-file contract ---
-  const spr=manifest.sprites&&manifest.sprites['boss.bone-colossus'];
-  ok('manifest declares boss.bone-colossus',!!spr);
-  ok('boss frame is 192x192',!!spr&&spr.frame.w===192&&spr.frame.h===192,JSON.stringify(spr&&spr.frame));
-  ok('boss sheet is 4 columns',!!spr&&spr.columns===4,''+(spr&&spr.columns));
-  ok('boss pivot is bottom-center of footprint',!!spr&&spr.pivot.x===95&&spr.pivot.y===182,JSON.stringify(spr&&spr.pivot));
-  ok('boss image resolves to bosses/bone-colossus.png',!!spr&&manifest.images[spr.image]==='bosses/bone-colossus.png',manifest.images[spr.image]);
-  const png=fs.readFileSync(path.join(__dirname,'..','assets','bosses','bone-colossus.png'));
-  const pw=png.readUInt32BE(16),ph=png.readUInt32BE(20);
-  ok('sheet png is 768x768 (4x4 of 192)',pw===768&&ph===768,pw+'x'+ph);
+  // --- Part B: manifest + asset-file contract (grows per boss via the table) ---
+  const BOSS_CONTRACT={
+    'boss.bone-colossus':{file:'bone-colossus.png',pivot:{x:95,y:182}},
+    'boss.cinder-wyrm':{file:'cinder-wyrm.png',pivot:{x:96,y:181}}
+    // 'boss.mirror-witch' / 'boss.storm-titan' / 'boss.sabbra-ascendant' join as they land
+  };
+  for(const key of Object.keys(BOSS_CONTRACT)){
+    const c=BOSS_CONTRACT[key];
+    const spr=manifest.sprites&&manifest.sprites[key];
+    ok('manifest declares '+key,!!spr);
+    ok(key+' frame is 192x192',!!spr&&spr.frame.w===192&&spr.frame.h===192,JSON.stringify(spr&&spr.frame));
+    ok(key+' sheet is 4 columns',!!spr&&spr.columns===4,''+(spr&&spr.columns));
+    ok(key+' pivot is bottom-center of footprint',!!spr&&spr.pivot.x===c.pivot.x&&spr.pivot.y===c.pivot.y,JSON.stringify(spr&&spr.pivot));
+    ok(key+' image resolves to bosses/'+c.file,!!spr&&manifest.images[spr.image]==='bosses/'+c.file,manifest.images[spr.image]);
+    const png=fs.readFileSync(path.join(__dirname,'..','assets','bosses',c.file));
+    const pw=png.readUInt32BE(16),ph=png.readUInt32BE(20);
+    ok(key+' sheet png is 768x768 (4x4 of 192)',pw===768&&ph===768,pw+'x'+ph);
+  }
 
   // --- Part C: draw integration + safe fallback (via real loader) ---
   await Promise.resolve();await Promise.resolve();await new Promise(r=>setImmediate(r));
@@ -54,7 +62,13 @@ const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?
   ok('every manifest image loads',art.loaded===Object.keys(manifest.images).length&&art.failed===0,JSON.stringify(art));
   ok('bone colossus sheet draws',globalThis.__drawSprite('boss.bone-colossus',0,100,100,{})===true,'draws '+calls.length);
   ok('every animated boss frame index draws',[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].every(f=>globalThis.__drawSprite('boss.bone-colossus',f,100,100,{})===true));
-  ok('unimplemented boss sprite falls back (no blank screen)',globalThis.__drawSprite('boss.cinder-wyrm',0,0,0,{})===false);
+  // per-boss coverage: implemented kinds must draw, unimplemented must fall back
+  const KIND2KEY={bone:'bone-colossus',cinder:'cinder-wyrm',mirror:'mirror-witch',storm:'storm-titan',sabbra:'sabbra-ascendant'};
+  const bmap=globalThis.__bossSprites||{};
+  const FR=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+  ok('boss sprite map follows boss.<kebab-case> naming',Object.keys(KIND2KEY).every(k=>!bmap[k]||bmap[k]==='boss.'+KIND2KEY[k]),JSON.stringify(bmap));
+  ok('every implemented boss draws all 16 frames',Object.keys(KIND2KEY).filter(k=>bmap[k]).every(k=>FR.every(f=>globalThis.__drawSprite(bmap[k],f,100,100,{})===true)));
+  ok('unimplemented boss kinds fall back safely (no blank screen)',Object.keys(KIND2KEY).filter(k=>!bmap[k]).every(k=>globalThis.__drawSprite('boss.'+KIND2KEY[k],0,0,0,{})===false));
   ok('unknown sprite key falls back',globalThis.__drawSprite('nope',0,0,0,{})===false);
 
   console.log(results.join('\n'));

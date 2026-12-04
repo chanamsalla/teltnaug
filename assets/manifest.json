@@ -8,7 +8,8 @@
     "paladin": "heroes/paladin.png",
     "foundationalEnemies": "enemies/foundational.png",
     "rangedEnemies": "enemies/ranged.png",
-    "boneColossus": "bosses/bone-colossus.png"
+    "boneColossus": "bosses/bone-colossus.png",
+    "cinderWyrm": "bosses/cinder-wyrm.png"
   },
   "sprites": {
     "hero.warrior": {
@@ -88,6 +89,12 @@
       "frame": { "w": 192, "h": 192 },
       "columns": 4,
       "pivot": { "x": 95, "y": 182 }
+    },
+    "boss.cinder-wyrm": {
+      "image": "cinderWyrm",
+      "frame": { "w": 192, "h": 192 },
+      "columns": 4,
+      "pivot": { "x": 96, "y": 181 }
     }
   }
 }
