@@ -16,9 +16,15 @@ scripts/sheet_pipeline.py consumes:
      emissive sparse the way the art bible requires (fire/magic/boss cues only).
 
 Ramps follow the Semantic Palette tokens in docs/art/art-bible.md.
+Each palette picks its ramp driver: 'lum' (Rec.709 luminance — neutral/grey
+renders, e.g. bone) or 'val' (max channel — saturated chromatic renders, where
+Rec.709 luminance badly underestimates bright orange/violet bodies and crushes
+them into the dark stops; validated on the cinder wyrm).
 
-Usage: boss_remap.py SRC.png OUT.png PALETTE [ACC_PCT=3.0] [S_THRESH=0.50]
-                            [V_FLOOR=0.55] [GAMMA=0.85]
+Usage: boss_remap.py SRC.png OUT.png PALETTE [ACC_PCT] [S_THRESH=0.50]
+                            [V_FLOOR] [GAMMA=0.85]
+Omitted ACC_PCT/V_FLOOR fall back to the palette's validated defaults
+(bone: 3.0/0.55; cinder: 15.0/0.45 with a hotter ramp).
 Palettes: bone | cinder | mirror | storm | sabbra
 
 The output feeds sheet_pipeline.py directly (it detects the transparent
@@ -34,20 +40,27 @@ from PIL import Image
 #   ramp:   material, dark -> light (luminance-mapped; preserves shading)
 #   accent: emissive, cool -> hot  (applied to the hottest ranked pixels)
 PALETTES = {
-    # Bone Colossus: pale bone body, ember glow deep in the cracks
-    'bone':   dict(ramp=[(26, 21, 34), (111, 98, 77), (183, 167, 127), (234, 217, 166)],
+    # Bone Colossus: pale bone body, ember glow deep in the cracks (validated)
+    'bone':   dict(driver='lum', acc_pct=3.0, v_floor=0.55,
+                   ramp=[(26, 21, 34), (111, 98, 77), (183, 167, 127), (234, 217, 166)],
                    accent=[(227, 91, 54), (255, 179, 71), (255, 215, 106)]),
-    # Cinder Wyrm: charcoal basalt scales, ember seams, fiery chest glow
-    'cinder': dict(ramp=[(24, 17, 22), (74, 42, 34), (154, 74, 44), (224, 122, 60)],
+    # Cinder Wyrm: charcoal basalt, hot ember-core glow. Validated 8/10 on the
+    # dark-floor composite: hotter upper stops kill the rust/brown read; the
+    # low floor + high accent% integrate as glowing cores, not speckle.
+    'cinder': dict(driver='val', acc_pct=15.0, v_floor=0.45,
+                   ramp=[(24, 17, 22), (84, 48, 36), (176, 92, 48), (240, 142, 66)],
                    accent=[(227, 91, 54), (255, 179, 71), (255, 224, 150)]),
     # Mirror Witch: violet robes, arcane glow, pale spectral highlights
-    'mirror': dict(ramp=[(20, 15, 32), (58, 42, 88), (141, 98, 199), (214, 186, 246)],
+    'mirror': dict(driver='val',
+                   ramp=[(20, 15, 32), (58, 42, 88), (141, 98, 199), (214, 186, 246)],
                    accent=[(141, 98, 199), (192, 128, 255), (240, 214, 255)]),
     # Storm Titan: dungeon stone and iron, electric storm-blue accents
-    'storm':  dict(ramp=[(16, 13, 24), (48, 43, 61), (86, 82, 105), (137, 134, 154)],
+    'storm':  dict(driver='val',
+                   ramp=[(16, 13, 24), (48, 43, 61), (86, 82, 105), (137, 134, 154)],
                    accent=[(79, 134, 217), (120, 200, 255), (225, 242, 255)]),
     # Sabbra Ascendant: void-black violet flesh, abyssal magenta glow
-    'sabbra': dict(ramp=[(14, 9, 22), (52, 28, 74), (110, 55, 146), (176, 106, 212)],
+    'sabbra': dict(driver='val',
+                   ramp=[(14, 9, 22), (52, 28, 74), (110, 55, 146), (176, 106, 212)],
                    accent=[(141, 98, 199), (208, 92, 255), (245, 190, 255)]),
 }
 
@@ -110,10 +123,11 @@ def remap(im, palette, acc_pct=3.0, s_thresh=0.50, v_floor=0.55, gamma=0.85):
     V = mx / 255.0
     S = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0.0)
     lum = (0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]) / 255.0
+    bright = V if pal.get('driver') == 'val' else lum
     if gamma != 1.0:
-        lum = np.power(np.clip(lum, 0.0, 1.0), gamma)
+        bright = np.power(np.clip(bright, 0.0, 1.0), gamma)
     out = np.zeros_like(rgb)
-    out[alpha] = ramp_color(lum[alpha], pal['ramp'])
+    out[alpha] = ramp_color(bright[alpha], pal['ramp'])
     # emissive accents: rank-based top acc_pct% of fg by brightness (S tie-break),
     # absolute floor keeps dark renders from accented noise
     ys, xs = np.nonzero(alpha & (V >= v_floor))
@@ -133,12 +147,14 @@ def remap(im, palette, acc_pct=3.0, s_thresh=0.50, v_floor=0.55, gamma=0.85):
 
 def main():
     src, out_path, palette = sys.argv[1], sys.argv[2], sys.argv[3]
-    acc_pct = float(sys.argv[4]) if len(sys.argv) > 4 else 3.0
-    s_t = float(sys.argv[5]) if len(sys.argv) > 5 else 0.50
-    v_floor = float(sys.argv[6]) if len(sys.argv) > 6 else 0.55
-    gamma = float(sys.argv[7]) if len(sys.argv) > 7 else 0.85
     if palette not in PALETTES:
         sys.exit('unknown palette %r (have: %s)' % (palette, ', '.join(sorted(PALETTES))))
+    pal = PALETTES[palette]
+    # omitted tuning params fall back to the palette's validated defaults
+    acc_pct = float(sys.argv[4]) if len(sys.argv) > 4 else pal.get('acc_pct', 3.0)
+    s_t = float(sys.argv[5]) if len(sys.argv) > 5 else 0.50
+    v_floor = float(sys.argv[6]) if len(sys.argv) > 6 else pal.get('v_floor', 0.55)
+    gamma = float(sys.argv[7]) if len(sys.argv) > 7 else pal.get('gamma', 0.85)
     im, fg, acc = remap(Image.open(src), palette, acc_pct, s_t, v_floor, gamma)
     im.save(out_path)
     print('%s %s palette=%s fg=%d accent=%d (%.2f%%)' %
