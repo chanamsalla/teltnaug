@@ -1,0 +1,62 @@
+// boss sprite probes: frame-state mapping, manifest/asset-file contract, draw + safe fallback
+const fs=require('fs'), path=require('path');
+const H={};
+const calls=[];
+const canvas={width:960,height:624,style:{},getContext:()=>ctxP,addEventListener:(t,f)=>{H[t]=f;},getBoundingClientRect:()=>({left:0,top:0,width:960,height:624})};
+const ctxP=new Proxy({canvas,drawImage:(...a)=>calls.push(a)},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=()=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
+global.document={getElementById:()=>canvas,addEventListener:(t,f)=>{H[t]=f;}};
+global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
+global.requestAnimationFrame=()=>1;
+
+// pin the REAL production manifest + sheet, not a stub
+const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'..','assets','manifest.json'),'utf8'));
+const pending=[];
+global.fetch=async()=>({ok:true,json:async()=>manifest});
+global.Image=class FakeImage{
+  set src(v){this._src=v;pending.push(this);}
+  get src(){return this._src;}
+};
+
+require('./teltnaug.js');
+const results=[];
+const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));
+
+(async()=>{
+  // --- Part A: bossSpriteFrame state mapping (pure logic) ---
+  const bsf=globalThis.__bossSpriteFrame;
+  ok('boss sprite map routes bone -> boss.bone-colossus',
+    globalThis.__bossSprites&&globalThis.__bossSprites.bone==='boss.bone-colossus',JSON.stringify(globalThis.__bossSprites));
+  ok('hurt beats all other states -> 14',bsf({hit:1,skillT:3,dashT:0,x:0,y:0},0)===14,''+bsf({hit:1,skillT:3,dashT:0,x:0,y:0},0));
+  const dash={hit:0,skillT:3,dashT:.5,x:0,y:0};
+  ok('dash -> charge frames 12/13',bsf({...dash},0)===12&&bsf({...dash},95)===13,bsf({...dash},0)+','+bsf({...dash},95));
+  ok('skill cooldown near fire -> windup 8/9',bsf({hit:0,skillT:.3,sc:-1,dashT:0,x:0,y:0},0)===8,''+bsf({hit:0,skillT:.3,sc:-1,dashT:0,x:0,y:0},0));
+  ok('skill just fired -> cast 15 for 380ms',bsf({hit:0,skillT:3.2,sc:-1,dashT:0,x:0,y:0,_artSkPrev:0.1},1000)===15);
+  const walk={hit:0,skillT:3,sc:-1,dashT:0,x:5,y:5,_artX:0,_artY:0};
+  ok('moved -> walk frames 4-7',(f=>f>=4&&f<=7)(bsf({...walk},0)),''+bsf({...walk},0));
+  ok('stationary on cooldown -> idle 0-3',bsf({hit:0,skillT:3,sc:-1,dashT:0,x:0,y:0,_artX:0,_artY:0},0)<=3);
+
+  // --- Part B: manifest + asset-file contract ---
+  const spr=manifest.sprites&&manifest.sprites['boss.bone-colossus'];
+  ok('manifest declares boss.bone-colossus',!!spr);
+  ok('boss frame is 128x128',!!spr&&spr.frame.w===128&&spr.frame.h===128,JSON.stringify(spr&&spr.frame));
+  ok('boss sheet is 4 columns',!!spr&&spr.columns===4,''+(spr&&spr.columns));
+  ok('boss pivot is bottom-center of footprint',!!spr&&spr.pivot.x===64&&spr.pivot.y===118,JSON.stringify(spr&&spr.pivot));
+  ok('boss image resolves to bosses/bone-colossus.png',!!spr&&manifest.images[spr.image]==='bosses/bone-colossus.png',manifest.images[spr.image]);
+  const png=fs.readFileSync(path.join(__dirname,'..','assets','bosses','bone-colossus.png'));
+  const pw=png.readUInt32BE(16),ph=png.readUInt32BE(20);
+  ok('sheet png is 512x512 (4x4 of 128)',pw===512&&ph===512,pw+'x'+ph);
+
+  // --- Part C: draw integration + safe fallback (via real loader) ---
+  await Promise.resolve();await Promise.resolve();await new Promise(r=>setImmediate(r));
+  pending.forEach(i=>i.onload&&i.onload());
+  await new Promise(r=>setImmediate(r));
+  const art=globalThis.__art();
+  ok('every manifest image loads',art.loaded===Object.keys(manifest.images).length&&art.failed===0,JSON.stringify(art));
+  ok('bone colossus sheet draws',globalThis.__drawSprite('boss.bone-colossus',0,100,100,{})===true,'draws '+calls.length);
+  ok('every animated boss frame index draws',[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].every(f=>globalThis.__drawSprite('boss.bone-colossus',f,100,100,{})===true));
+  ok('unimplemented boss sprite falls back (no blank screen)',globalThis.__drawSprite('boss.cinder-wyrm',0,0,0,{})===false);
+  ok('unknown sprite key falls back',globalThis.__drawSprite('nope',0,0,0,{})===false);
+
+  console.log(results.join('\n'));
+  console.log(results.every(r=>r.startsWith('PASS'))?'ALL_BOSS_ART_TESTS_PASS':'BOSS_ART_TESTS_FAILED');
+})().catch(e=>{console.error(e);console.log('BOSS_ART_TESTS_FAILED');process.exitCode=1;});

@@ -2017,14 +2017,18 @@ function drawEnemy(e){
     ctx.fillStyle=(e.col||'#ff7040')+'33';ctx.beginPath();ctx.arc(x,y,e.r+10+Math.sin(Date.now()/140)*3,0,7);ctx.fill();
     ctx.strokeStyle=e.col||'#ff7040';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,e.r+6,0,7);ctx.stroke();
   }
-  if(e.scale){ctx.save();ctx.translate(x,y);ctx.scale(e.scale,e.scale);ctx.translate(-x,-y);
+  // Dedicated milestone boss sprite: state-mapped 4x4 sheet drawn at native scale,
+  // outside the generic boss-size wrapper. Falls back to the generic path when absent.
+  let bossDrawn=false;
+  if(e.boss&&BOSS_SPRITES[e.bossKind])bossDrawn=drawSprite(BOSS_SPRITES[e.bossKind],bossSpriteFrame(e),x,y,{scale:1});
+  if(e.scale&&!bossDrawn){ctx.save();ctx.translate(x,y);ctx.scale(e.scale,e.scale);ctx.translate(-x,-y);
     ctx.fillStyle='rgba(255,80,40,.18)';ctx.beginPath();ctx.arc(x,y,e.r+8,0,7);ctx.fill();}
   const enemyCols={skeleton:0,knight:1,spider:2,imp:3};
   const rangedCols={ghost:0,mage:1,gargoyle:2,dragon:3};
   const enemyRow=enemySpriteFrame(e);
-  const enemySprite=enemyCols[e.type]!==undefined
+  const enemySprite=bossDrawn?true:(enemyCols[e.type]!==undefined
     ?drawSprite('enemy.foundational',enemyRow*4+enemyCols[e.type],x,y,{scale:.27,alpha:1})
-    :rangedCols[e.type]!==undefined&&drawSprite('enemy.ranged',enemyRow*4+rangedCols[e.type],x,y,{scale:.27,alpha:e.type==='ghost'?.78:1});
+    :rangedCols[e.type]!==undefined&&drawSprite('enemy.ranged',enemyRow*4+rangedCols[e.type],x,y,{scale:.27,alpha:e.type==='ghost'?.78:1}));
   if(enemySprite){ /* sprite sheet carries the shared idle/move/attack/hurt state */
   }else if(e.type==='ghost'){
     ctx.globalAlpha=.72;
@@ -2142,7 +2146,7 @@ function drawEnemy(e){
     ctx.strokeStyle='#9a907a';ctx.beginPath();ctx.moveTo(x+6,y+1);ctx.lineTo(x+12,y-5);ctx.stroke();
     ctx.strokeStyle='#fff';
   }
-  if(e.scale)ctx.restore();
+  if(e.scale&&!bossDrawn)ctx.restore();
   if(e.shield){
     if(e.guard>0){
       ctx.strokeStyle=['#6a6a80','#9a9ab0','#c8c8d8'][e.guard-1];
@@ -2160,6 +2164,23 @@ const HERO_SPRITES=['hero.warrior','hero.valkyrie','hero.elf','hero.wizard','her
 const HERO_WALK_FRAME_MS=132,HERO_IDLE_FRAME_MS=384,ENEMY_IDLE_FRAME_MS=216;
 function enemySpriteFrame(e,now=Date.now()){
   return e.hit>0?3:(e.atkT>0?2:(Math.floor(now/ENEMY_IDLE_FRAME_MS)%2?1:0));
+}
+// --- milestone boss sprite mapping (visual overhaul: bosses) ---
+// Dedicated 4x4 boss sheets (128px cells): 0-3 idle, 4-7 walk, 8-9 windup,
+// 10-11 attack, 12-13 charge, 14 hurt, 15 cast. bossKind -> manifest sprite key.
+const BOSS_SPRITES={bone:'boss.bone-colossus'};
+function bossSpriteFrame(e,now=Date.now()){
+  if(e.hit>0)return 14; // hurt recoil
+  if(e.dashT>0)return 12+(Math.floor(now/90)%2); // charge/dash
+  const sk=Math.max(e.skillT!==undefined?e.skillT:-1,e.sc!==undefined?e.sc:-1);
+  if(e._artSkPrev!==undefined&&sk>e._artSkPrev+.5)e._artCastUntil=now+380; // skill just fired
+  e._artSkPrev=sk;
+  if(now<(e._artCastUntil||0))return 15; // cast (moment of firing)
+  if(sk>0&&sk<.5)return 8+(Math.floor(now/120)%2); // windup telegraph
+  const moved=e._artX!==undefined&&Math.hypot(e.x-e._artX,e.y-e._artY)>.3;
+  e._artX=e.x;e._artY=e.y;
+  if(moved)return 4+(Math.floor(now/130)%4); // walk
+  return Math.floor(now/340)%4; // idle
 }
 function drawBody(p){ // fallen hero: a humble marker, stand on it 2s to revive
   const x=px(p.x), y=py(p.y);
@@ -3107,6 +3128,8 @@ globalThis.__art=artSnapshot;
 globalThis.__drawSprite=drawSprite;
 globalThis.__heroSpriteFrame=heroSpriteFrame;
 globalThis.__enemySpriteFrame=enemySpriteFrame;
+globalThis.__bossSpriteFrame=bossSpriteFrame;
+globalThis.__bossSprites=BOSS_SPRITES;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
 globalThis.__daily=()=>dailyLoad();

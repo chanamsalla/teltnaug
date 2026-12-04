@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-04 — Milestone boss art begins: The Bone Colossus (visual overhaul)
+
+### Added
+- **Bespoke boss sprites** — milestone bosses now support dedicated 4×4 animation sheets (128px cells, drawn at native scale) instead of an upscaled generic enemy sprite. A `bossSpriteFrame` mapper picks frames purely from existing AI state (hurt recoil, dash/charge, cast-on-skill-fire, sub-half-second windup telegraph, walk via position delta, idle) — no gameplay, timing, collision, or AI changes. `drawEnemy` renders the sheet outside the generic size wrapper, keeps the boss aura, and safely falls back to the old sprite path when a sheet is missing or fails to load, so no boss can ever render blank.
+- **The Bone Colossus** (level 5) is the first bespoke boss, produced through the repo's existing generate→sheet pipeline (chroma-key, bone-cream luminance ramp, 4×4 idle/walk/windup/attack/charge/hurt/cast) and declared as `boss.bone-colossus` in the asset manifest (frame 128×128, 4 columns, pivot 64,118 bottom-center). The source render is kept at `assets/bosses/bone-colossus-source-v1.png`. The other four milestone bosses keep their generic visuals until their sheets land.
+- **`tests/bossartprobe.js`** (18 assertions) pins the frame-state mapping, the real manifest + PNG contract (512×512, 128px cells, pivot), and that every frame index draws while missing/unimplemented boss sprites fall back safely. Registered in the suite gate — now 57 probes.
+
 ## 2026-12-04 — HOLLOW CROWN carry-over fix
 
 ### Fixed

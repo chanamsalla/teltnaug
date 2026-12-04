@@ -67,7 +67,7 @@ python3 -m http.server 8000
 Online co-op talks to the public relay (`wss://erickorth.com/teltnaug-ws`), so it works from a local file too. Gamepad access requires a secure context (https or localhost).
 
 ### Run the test suite
-Every feature is pinned by headless Node probes (56 suites) — no browser needed:
+Every feature is pinned by headless Node probes (57 suites) — no browser needed:
 
 ```sh
 bash tests/run_all.sh          # exit 0 = all green; regenerates tests/teltnaug.js from the HTML
@@ -94,7 +94,7 @@ Production deployment (Docker behind Caddy at `wss://erickorth.com/teltnaug-ws`)
 teltnaug.html        the entire game (one file: engine, art-as-code, audio synth, netcode)
 assets/              production sprite sheets (manifest + heroes/ + enemies/; vector fallback if missing)
 server/              online co-op relay (Node, Docker)
-tests/               56 headless regression probes + run_all.sh gate
+tests/               57 headless regression probes + run_all.sh gate
 docs/                design plans, online co-op & relay deployment docs
 tools/ scripts/      asset pipeline and build helpers
 CHANGELOG.md         dated release history
