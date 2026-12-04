@@ -38,8 +38,9 @@ const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?
   // --- Part B: manifest + asset-file contract (grows per boss via the table) ---
   const BOSS_CONTRACT={
     'boss.bone-colossus':{file:'bone-colossus.png',pivot:{x:95,y:182}},
-    'boss.cinder-wyrm':{file:'cinder-wyrm.png',pivot:{x:96,y:181}}
-    // 'boss.mirror-witch' / 'boss.storm-titan' / 'boss.sabbra-ascendant' join as they land
+    'boss.cinder-wyrm':{file:'cinder-wyrm.png',pivot:{x:96,y:181}},
+    'boss.mirror-witch':{file:'mirror-witch.png',pivot:{x:96,y:182}}
+    // 'boss.storm-titan' / 'boss.sabbra-ascendant' join as they land
   };
   for(const key of Object.keys(BOSS_CONTRACT)){
     const c=BOSS_CONTRACT[key];

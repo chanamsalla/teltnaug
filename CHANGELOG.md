@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-04 — Mirror Witch lands: violet cel-shaded sorceress (boss art 3/5)
+
+### Added
+- **The Mirror Witch** (milestone boss) is the third bespoke boss: a hooded sorceress in bulky layered violet robes — flat 4-band cel shading, arcane accents — produced through the committed generate→remap→sheet template and declared as `boss.mirror-witch` (frame 192×192, 4 columns, pivot 96,182 measured from the idle foot baseline). The source render is archived as `mirror-witch-source-v1.png`. `BOSS_SPRITES` routes bossKind `mirror`; storm-titan and sabbra-ascendant keep their generic visuals until their sheets land.
+
+### Changed
+- **`scripts/boss_remap.py`** gains two per-palette cleanup modes for muddy AI-render sources: `smooth` (3×3 foreground-only median pre-pass — collapses checkerboard dither before the ramp; speckle metric 58.6%→40.7%) and `flat` (nearest-stop assignment — exactly `len(ramp)` flat tone bands, no interpolation). Validation: the raw render's linear-interpolation ramp produced a 292-color continuum that read as static at game size (3-4/10 on dark-floor composites); 8-level quantization was worse still (edge density 70.5% vs 64.1% linear — band-boundary wiggle on mottled sources); the winning recipe (smooth + flat4) measures 48.8% pre-sheet edge density and a **7/10 relative read vs the shipped bone-colossus** at native size — "comparable, arguably cleaner". Bone and cinder outputs remain byte-identical (both modes are opt-in per palette).
+- **Mirror source cleanup**: the chosen render carried a detached staff prop as a second connected component; the largest-component pass (pure-Python BFS labeling, no new dependencies) keeps the 204,554-px figure and drops the staff plus 169 speck components. Sheet metrics: WORST L27 R155 T48 B191 → no clipping in any of the 16 frames; idle foot baseline median 182, center-x median 96.
+
 ## 2026-12-04 — Cinder Wyrm lands: hot ember-core fire boss (boss art 2/5)
 
 ### Added

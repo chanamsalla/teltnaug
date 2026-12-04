@@ -50,8 +50,16 @@ PALETTES = {
     'cinder': dict(driver='val', acc_pct=15.0, v_floor=0.45,
                    ramp=[(24, 17, 22), (84, 48, 36), (176, 92, 48), (240, 142, 66)],
                    accent=[(227, 91, 54), (255, 179, 71), (255, 224, 150)]),
-    # Mirror Witch: violet robes, arcane glow, pale spectral highlights
-    'mirror': dict(driver='val',
+    # Mirror Witch: violet robes, arcane glow, pale spectral highlights.
+    # smooth=1: the raw renders are muddy/dithered; a 3x3 fg-only median
+    # pre-pass collapses checkerboard noise into coherent regions before the
+    # ramp (fixes speckle bodies and single-pixel accent scatter).
+    # flat=1: nearest-stop assignment (no interpolation). The source mottling
+    # made every interpolation mode noisy — linear 292 colors read as static
+    # (3-4/10) and 8-level quantization raised edge density above linear
+    # (70.5% vs 64.1%); 4 flat stops measure 48.8% edge density, cleaner than
+    # shipped bone (75.1%) / cinder (58.4%), and won the half-scale read test.
+    'mirror': dict(driver='val', smooth=1, flat=1,
                    ramp=[(20, 15, 32), (58, 42, 88), (141, 98, 199), (214, 186, 246)],
                    accent=[(141, 98, 199), (192, 128, 255), (240, 214, 255)]),
     # Storm Titan: dungeon stone and iron, electric storm-blue accents
@@ -111,6 +119,24 @@ def ramp_color(t, stops):
     return s[idx] * (1.0 - frac) + s[idx + 1] * frac
 
 
+def median3x3_fg(rgb, alpha):
+    """3x3 median of foreground pixels only (dither-collapse pre-pass).
+
+    Non-fg neighbours are replaced by the centre pixel's own value so keyed
+    backdrop can never bleed into the silhouette. np.roll wrap is harmless:
+    boss figures never touch the image border.
+    """
+    stack = np.empty((9,) + rgb.shape)
+    i = 0
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            shifted = np.roll(rgb, (dy, dx), axis=(0, 1))
+            m = np.roll(alpha, (dy, dx), axis=(0, 1))
+            stack[i] = np.where(m[..., None], shifted, rgb)
+            i += 1
+    return np.median(stack, axis=0)
+
+
 def remap(im, palette, acc_pct=3.0, s_thresh=0.50, v_floor=0.55, gamma=0.85):
     pal = PALETTES[palette]
     if im.mode != 'RGBA' or im.getchannel('A').getextrema()[0] > 0:
@@ -118,6 +144,8 @@ def remap(im, palette, acc_pct=3.0, s_thresh=0.50, v_floor=0.55, gamma=0.85):
     arr = np.asarray(im).astype(float)
     alpha = arr[:, :, 3] > 127
     rgb = arr[:, :, :3]
+    if pal.get('smooth'):
+        rgb = median3x3_fg(rgb, alpha)
     mx = rgb.max(axis=2)
     mn = rgb.min(axis=2)
     V = mx / 255.0
@@ -127,7 +155,14 @@ def remap(im, palette, acc_pct=3.0, s_thresh=0.50, v_floor=0.55, gamma=0.85):
     if gamma != 1.0:
         bright = np.power(np.clip(bright, 0.0, 1.0), gamma)
     out = np.zeros_like(rgb)
-    out[alpha] = ramp_color(bright[alpha], pal['ramp'])
+    if pal.get('flat'):
+        # nearest-stop assignment: exactly len(ramp) flat tone bands, no
+        # interpolation — the only mode that reads clean on muddy sources
+        pos = np.linspace(0.0, 1.0, len(pal['ramp']))
+        idx = np.argmin(np.abs(bright[..., None] - pos), axis=-1)
+        out[alpha] = np.asarray(pal['ramp'])[idx[alpha]]
+    else:
+        out[alpha] = ramp_color(bright[alpha], pal['ramp'])
     # emissive accents: rank-based top acc_pct% of fg by brightness (S tie-break),
     # absolute floor keeps dark renders from accented noise
     ys, xs = np.nonzero(alpha & (V >= v_floor))
