@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-04 — Storm Titan lands: electric-blue stone gargoyle (boss art 4/5)
+
+### Added
+- **The Storm Titan** (milestone boss) is the fourth bespoke boss: a hulking stone gargoyle colossus — smooth gray-stone ramp with an electric storm-blue accent glow across chest, shoulders and crest — produced through the committed generate→remap→sheet template and declared as `boss.storm-titan` (frame 192×192, 4 columns, pivot 95,182 measured from the idle foot baseline). The source render is archived as `storm-titan-source-v1.png`. `BOSS_SPRITES` routes bossKind `storm`; sabbra-ascendant keeps its generic visual until its sheet lands.
+
+### Changed
+- **`scripts/boss_remap.py`** — `smooth` mode now handles border-touching figures: when the foreground touches the frame, `remap()` pads a transparent margin before the 3×3 median so the `np.roll` wrap can never pull opposite-border pixels into the window (the storm source's wing/horn tips graze all four borders). Bone/cinder/mirror outputs remain byte-identical (verified by stash A/B re-run).
+- **Storm palette recipe** — `smooth=1` with the *linear* ramp (opposite of mirror's flat bands): the source is a clean painterly render rather than dither mud, and the smooth-linear sheet scored **8.5/10 at half scale** ("most finished 16-bit boss") with the lowest edge density of three tonal variants (20.6% vs 26.5% flat+smooth, 33.8% flat). Accent tuning `acc_pct=10, v_floor=0.45` was calibrated by A/B against the shipped bone-colossus: the defaults (3.0/0.55) put only 0.98% of figure pixels in the blue accent and read as "token pixels" (4/10 NOT SHIP); the tuned pass lands ~5% blue in coherent clusters and scored **7.5/10 SHIP** — glow identity legible at native size, silhouette genre-correct, shading cleaner than the reference (sheet edge density 80.4% vs bone 93.1%).
+- **Source selection**: 8 renders across 2 batches; the winner keyed as a single connected component off a flat backdrop with no detached props (no cleanup pass needed). Sheet metrics: worst margins L10 R16 T43 B3 → no clipping in any of the 16 frames; idle foot baseline median 182, center-x median 95.
+
 ## 2026-12-04 — Mirror Witch lands: violet cel-shaded sorceress (boss art 3/5)
 
 ### Added

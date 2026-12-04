@@ -62,8 +62,16 @@ PALETTES = {
     'mirror': dict(driver='val', smooth=1, flat=1,
                    ramp=[(20, 15, 32), (58, 42, 88), (141, 98, 199), (214, 186, 246)],
                    accent=[(141, 98, 199), (192, 128, 255), (240, 214, 255)]),
-    # Storm Titan: dungeon stone and iron, electric storm-blue accents
-    'storm':  dict(driver='val',
+    # Storm Titan: dungeon stone and iron, electric storm-blue accents.
+    # smooth=1 (linear ramp): validated on the painterly 00046 source — the
+    # smooth linear sheet scored 8.5/10 at half scale ("most finished 16-bit
+    # boss"), edge density 20.6% (cleanest of three; flat bands read muddy on
+    # non-dithery sources, unlike mirror). Border-touch padding in remap()
+    # keeps the median wrap harmless when the figure fills the frame.
+    # acc_pct=10/v_floor=0.45: calibrated A/B vs shipped bone — the default
+    # 3.0/0.55 glow read as "token pixels" (0.98% blue); 10/0.45 lands ~5%
+    # blue in coherent chest/shoulder/head clusters and scored 7.5/10 SHIP.
+    'storm':  dict(driver='val', smooth=1, acc_pct=10.0, v_floor=0.45,
                    ramp=[(16, 13, 24), (48, 43, 61), (86, 82, 105), (137, 134, 154)],
                    accent=[(79, 134, 217), (120, 200, 255), (225, 242, 255)]),
     # Sabbra Ascendant: void-black violet flesh, abyssal magenta glow
@@ -145,7 +153,16 @@ def remap(im, palette, acc_pct=3.0, s_thresh=0.50, v_floor=0.55, gamma=0.85):
     alpha = arr[:, :, 3] > 127
     rgb = arr[:, :, :3]
     if pal.get('smooth'):
-        rgb = median3x3_fg(rgb, alpha)
+        touch = bool(alpha[0].any() or alpha[-1].any()
+                     or alpha[:, 0].any() or alpha[:, -1].any())
+        if touch:
+            # np.roll wrap would pull opposite-border pixels into the median
+            # for figures that touch the frame; pad a transparent margin so
+            # wrapped neighbours are non-fg (replaced by the centre value)
+            rgb = median3x3_fg(np.pad(rgb, ((1, 1), (1, 1), (0, 0))),
+                               np.pad(alpha, 1))[1:-1, 1:-1]
+        else:
+            rgb = median3x3_fg(rgb, alpha)
     mx = rgb.max(axis=2)
     mn = rgb.min(axis=2)
     V = mx / 255.0

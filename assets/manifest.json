@@ -10,7 +10,8 @@
     "rangedEnemies": "enemies/ranged.png",
     "boneColossus": "bosses/bone-colossus.png",
     "cinderWyrm": "bosses/cinder-wyrm.png",
-    "mirrorWitch": "bosses/mirror-witch.png"
+    "mirrorWitch": "bosses/mirror-witch.png",
+    "stormTitan": "bosses/storm-titan.png"
   },
   "sprites": {
     "hero.warrior": {
@@ -102,6 +103,12 @@
       "frame": { "w": 192, "h": 192 },
       "columns": 4,
       "pivot": { "x": 96, "y": 182 }
+    },
+    "boss.storm-titan": {
+      "image": "stormTitan",
+      "frame": { "w": 192, "h": 192 },
+      "columns": 4,
+      "pivot": { "x": 95, "y": 182 }
     }
   }
 }
