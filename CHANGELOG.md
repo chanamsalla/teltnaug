@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 — HOLLOW CROWN carry-over fix
+
+### Fixed
+- **The crown was unreachable in real play** — `startRun` seeded the flawless-run bookkeeping (`runDeaths`/`ascended`/`crownWin`) on the old world object, but `buildLevel` replaces `G` wholesale on every level build and only carried `player`/`player2`/`dailyMode` over. At level 25 `G.runDeaths` was `undefined`, so the `runDeaths===0` flawless check never held: Sabbra could not ascend, and the HOLLOW CROWN, its achievement, and the +50-soul tithe were dead content outside tests. The rebuild now carries the three flags, mirroring `dailyMode`.
+- **Regression coverage** — `tests/crownprobe.js` gains six real-path assertions: a run started with actual keypresses from the title, descended through the real `trans`→`buildLevel` path, and slain through ascension to the crowned win — with no hand-set flags (the old probe masked the bug by assigning them directly). `finalbossprobe.js` kill tests now stain the run explicitly, since a flawless first blow correctly ascends instead of winning.
+
 ## 2026-12-01 — Touch controls (phones & tablets)
 
 ### Added

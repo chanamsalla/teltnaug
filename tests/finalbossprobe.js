@@ -69,9 +69,12 @@ function toFinal(){ // build level 25, stand in the grail room
   ok('phase 4 charge frenzy dashes', dashed&&b.phase===4, 'dashT seen='+dashed+' phase='+b.phase);
 }
 // 6. killing the boss -> win state + souls x3 bonus
+//    (stained run on purpose: a flawless run now ascends on the first killing blow —
+//    that path is pinned end-to-end in crownprobe.js)
 {
   const g=toFinal();
   const b=g.enemies.find(e=>e.final);
+  g.runDeaths=1;
   globalThis.__setSouls(0);
   g.player.gold=1000;
   globalThis.__hurt(b,9999,0,{});
@@ -93,6 +96,7 @@ function toFinal(){ // build level 25, stand in the grail room
 {
   const g=toFinal();
   const b=g.enemies.find(e=>e.final);
+  g.runDeaths=1; // stained: first blow kills instead of triggering ascension
   globalThis.__setSouls(0);
   globalThis.__hurt(b,9999,0,{});
   down('e'); up('e');

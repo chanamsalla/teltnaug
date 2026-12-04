@@ -497,6 +497,7 @@ function buildLevel(level, keepPlayer){
     player: keepPlayer? G.player : newPlayer(G.player? G.player.cls : 0),
     player2: G&&G.player2||null,
     dailyMode: G&&G.dailyMode||false, // daily challenge flag survives every level rebuild
+    runDeaths:(G&&G.runDeaths)||0, ascended:!!(G&&G.ascended), crownWin:!!(G&&G.crownWin), // HOLLOW CROWN bookkeeping survives the rebuild too — startRun seeds these before buildLevel replaces G
   };
   G=ng;
   G.players=[G.player]; if(G.player2)G.players.push(G.player2); // co-op roster (Task 23)
