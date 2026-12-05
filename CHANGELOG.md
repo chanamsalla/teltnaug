@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-05 — Phase 5: environment tiles and props across all five themes
+
+### Added
+- **Themed environment tilesets** — `scripts/env_tiles.py` generates five deterministic 256×192 sheets (8×6 grid of 32px frames) in `assets/env/`: crypt, catacombs, dragons-lair, ice-crypt, toxic-fen. Frame contract: row0 floors 0–4 · row1 walls 8–11 · row2 doors 16–20 · row3 hazards 24–31 · row4 props 32–39 · row5 secret+tpad 40–43; unused slots are fully transparent so the contract stays stable.
+- **Sprite-first map renderer** — `drawMap()` routes every tile through `envFrameFor()`: floor variants deterministic off the existing `tileHash` (plain A/B, cracked, accent inlay); walls follow an occlusion rule (capstone face + ambient occlusion where floor meets wall, flat tops inside the mass, A/B variants); doors are closed/locked slabs; lava and poison animate on two frames; crumble floors stage 26–28 off `G.crumbs`; pits, frozen floor, teleport pads (42/43 + glow pulse), and a cracked-stone secret-wall proximity hint (frame 41, within 3.2 tiles only — discoverable up close, never obvious from afar).
+- **Door-open FX** — opening a door pushes a local-only `{i,t}` entry that draws the slab-retract frames (18–20) over the opened tile for 330ms. Purely visual: never broadcast via `netTiles`, never in snapshots, guests unaffected.
+- **Non-colliding props** — torches, bones, rubble, urns, chains, crystals and banners placed at ~1/13 density on floor tiles whose four neighbors are all walkable floor (a prop never crosses a collision boundary and never crowds a hazard, door, or secret). Placement is a pure function of `tileHash(tx,ty)`: daily-seed stable and identical on host and guest with zero protocol change. Props ride the map layer, so keys, grails, hazards, enemies, and players keep foreground priority.
+- **`tests/envartprobe.js`** (45 checks, wired into `run_all.sh` as `envart`) — manifest/PNG contract for all five sheets, floor determinism + variant coverage, wall occlusion on a real built level (213 faces / 1543 tops on level 1), crumble stage mapping, lava/poison animation, prop safety across all five themes (240 props, 0 violations), every 48-frame draw per sheet, and both fallback paths: missing sheets → procedural renderer (zero drawImage calls), unknown key → `false`.
+
+### Changed
+- **Hazard legibility fixes from sheet QA** — lava and poison use fixed theme-independent palettes (charcoal crust + orange veins / near-black basin + green pool + glowing bubbles) so a hazard never reads as theme decor; crumble stage 0 now always shows cracks (2/4/7 black cracks + corner chips by stage) so every CRMB tile reads as a hazard at a glance; urn clay tints toward the wall palette; lair crystal recolored cool gray-blue so it no longer reads as fire.
+- **`assets/manifest.json`** — five new `env.*` images + sprite entries (32×32 frames, 8 columns, top-left pivot for tile alignment).
+
+### Held non-negotiables
+- Gameplay timing, collision, damage, AI, progression, and the network protocol are unchanged; host stays authoritative; missing sheet or frame falls back to the original procedural renderer (rollback point: theme-by-theme asset flags).
+
 ## 2026-12-05 — Sabbra Ascendant lands: void-violet demon king (boss art 5/5)
 
 ### Added

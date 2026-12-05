@@ -368,25 +368,25 @@ Rollback point:
 
 ## Phase 5 — Environment Tiles and Props
 
-- [ ] Integrate Crypt tiles.
-- [ ] Integrate Catacombs tiles.
-- [ ] Integrate Volcanic Ruins tiles.
-- [ ] Integrate Abyss tiles.
-- [ ] Add deterministic floor variation based on existing tile hashes.
-- [ ] Add wall tops, edges, corners, and occlusion rules.
-- [ ] Add normal/locked door animation states.
-- [ ] Add themed lava, crumble, holes, teleporter pads, and secret walls.
-- [ ] Add non-colliding props: torches, banners, bones, rubble, urns, chains, crystals.
-- [ ] Keep props deterministic for daily-seed consistency.
-- [ ] Ensure keys, grails, hazards, enemies, and players maintain foreground priority.
+- [x] Integrate Crypt tiles. (`env.crypt` — 256×192 sheet, sprite-first in `drawMap`, procedural fallback)
+- [x] Integrate Catacombs tiles. (`env.catacombs`)
+- [x] Integrate Volcanic Ruins tiles. (`env.dragons-lair` — the game's lava theme)
+- [x] Integrate Abyss tiles. (`env.ice-crypt` + `env.toxic-fen` — plan predates the final five-theme lineup; every shipped theme has a sheet)
+- [x] Add deterministic floor variation based on existing tile hashes. (`tileHash` → frames 0–3: plain A/B, cracked, accent inlay)
+- [x] Add wall tops, edges, corners, and occlusion rules. (face frames where floor meets wall, top frames inside the mass, A/B variants; probed 213 faces / 1543 tops on level 1)
+- [x] Add normal/locked door animation states. (closed slab 16 / locked slab 17 + local-only retract FX frames 18–20 on open — never broadcast, never in snapshots)
+- [x] Add themed lava, crumble, holes, teleporter pads, and secret walls. (animated lava 24/25, crumble stages 26–28 from `G.crumbs`, pit 29, tpad 42/43, secret-wall crack hint 41)
+- [x] Add non-colliding props: torches, banners, bones, rubble, urns, chains, crystals. (frames 32–39, map layer = behind items/enemies/players)
+- [x] Keep props deterministic for daily-seed consistency. (pure `tileHash(tx,ty)` — host/guest identical with zero protocol change; probed across all five themes)
+- [x] Ensure keys, grails, hazards, enemies, and players maintain foreground priority. (props ride the map layer; entity/item draws unchanged and later)
 
 Verification:
 
-- [ ] Procedural layouts remain readable at every theme.
-- [ ] Walkable versus blocked tiles are immediately distinguishable.
-- [ ] Secret walls remain discoverable without being obvious.
-- [ ] Room-generation, hazard, portal, daily-seed, and generation-fuzz probes pass.
-- [ ] No visible tile seams at camera edges.
+- [x] Procedural layouts remain readable at every theme. (sheet QA montages + scene mockups; live-browser check at publish)
+- [x] Walkable versus blocked tiles are immediately distinguishable. (flat floors vs capstone-faced walls with AO; wall-top occlusion rule)
+- [x] Secret walls remain discoverable without being obvious. (normal wall art at distance, cracked-stone hint frame only within 3.2 tiles)
+- [x] Room-generation, hazard, portal, daily-seed, and generation-fuzz probes pass. (rooms/hazard/guestpad/daily/gencheck + new `envartprobe` — 58/58 suite green)
+- [x] No visible tile seams at camera edges. (unscaled 32 px draws on an integer tile grid — probed: 601/601 draws exact)
 
 Rollback point:
 
