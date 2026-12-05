@@ -1177,6 +1177,7 @@ function openDoor(d,quiet=false){
   for(const [tx,ty] of d.tiles) if(inMap(tx,ty)){G.map[ty*MW+tx]=F;G.dg[ty*MW+tx]=-1;ch.push([ty*MW+tx,F]);}
   if(!quiet){SND.door();shake=Math.max(shake,2);}
   netTiles(ch,'door');
+  if(G.state==='play'){G.doorFx=G.doorFx||[];for(const [tx,ty] of d.tiles)if(inMap(tx,ty))G.doorFx.push({i:ty*MW+tx,t:Date.now()});} // visual-only slab-retract FX; never broadcast, never in snapshots
 }
 
 /* ---------------- combat ---------------- */
@@ -1864,13 +1865,67 @@ function updCam(){
 }
 function px(wx){return wx-cam.x;} function py(wy){return wy-cam.y+HW;}
 
+/* ---- Phase 5: environment tilesets — sprite-first, procedural fallback ----
+   Sheet contract (scripts/env_tiles.py): 8 cols x 6 rows of 32px frames.
+   row0 floors 0-4 | row1 walls 8-11 | row2 doors 16-20 | row3 hazards 24-31
+   row4 props 32-39 | row5 secret+tpad 40-43. Missing sheet or frame => drawSprite
+   returns false and the original procedural renderer takes over untouched. */
+const ENV_SPRITES={CRYPT:'env.crypt',CATACOMBS:'env.catacombs',"DRAGON'S LAIR":'env.dragons-lair','ICE CRYPT':'env.ice-crypt','TOXIC FEN':'env.toxic-fen'};
+function envFrameFor(t,tx,ty,h,now){
+  now=now===undefined?Date.now():now;
+  if(t===F){
+    if(h%17===0)return 2; // cracked slab variant
+    if(h%19===0)return 3; // accent inlay variant
+    return h%2?1:0;       // deterministic floor variation from the existing tile hash
+  }
+  if(t===W_T){
+    // occlusion rule: wall face (capstone + AO) where floor meets wall, flat top where the wall mass continues
+    const southOpen=!inMap(tx,ty+1)||G.map[(ty+1)*MW+tx]!==W_T;
+    if(southOpen)return h%4?9:10;
+    return h%4?8:11;
+  }
+  if(t===DOOR)return 16;
+  if(t===LDOOR)return 17;
+  if(t===LAVA)return ((tx+ty+Math.floor(now/350))%2)?25:24;
+  if(t===CRMB){const c=(G.crumbs&&G.crumbs[ty*MW+tx])||0;return c>0.67?28:c>0.34?27:26;}
+  if(t===HOLE)return 29;
+  if(t===ICE)return 4;
+  if(t===POIS)return ((tx+ty+Math.floor(now/420))%2)?31:30;
+  return -1;
+}
+// Non-colliding floor props, deterministic from the coordinate hash (daily-seed stable,
+// host/guest identical without any protocol change). Only placed on floor tiles whose
+// four neighbors are all walkable floor, so a prop never crosses a collision boundary
+// and never crowds a hazard, door, secret, or teleport pad.
+function envPropFrame(tx,ty){
+  if(!G.map||G.map[ty*MW+tx]!==F)return -1;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const nx=tx+dx,ny=ty+dy;
+    if(!inMap(nx,ny)||G.map[ny*MW+nx]!==F)return -1;
+  }
+  const h=tileHash(tx,ty);
+  if(h%13!==0)return -1;
+  const PROPS=[32,34,35,36,37,38,39]; // torch, bones, rubble, urn, chain, crystal, banner
+  return PROPS[(h>>>4)%PROPS.length];
+}
 function drawMap(){
   const x0=Math.floor(cam.x/T), x1=Math.ceil((cam.x+VW)/T);
   const y0=Math.floor(cam.y/T), y1=Math.ceil((cam.y+VH)/T);
+  const now=Date.now(), envKey=ENV_SPRITES[themeAt(G.level).name];
+  if(G.doorFx&&G.doorFx.length)G.doorFx=G.doorFx.filter(f=>now-f.t<340);
   for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
     if(!inMap(tx,ty))continue;
     const t=G.map[ty*MW+tx], sx=tx*T-cam.x, sy=ty*T-cam.y+HW;
     const h=tileHash(tx,ty), th=themeAt(G.level);
+    let drewEnv=false;
+    if(envKey){
+      if(G.doorFx)for(const fx of G.doorFx){if(fx.i===ty*MW+tx){const age=now-fx.t;if(age<330){const fr=18+Math.min(2,(age/110)|0);drewEnv=drawSprite(envKey,fr,sx,sy,{pivot:{x:0,y:0}});}break;}}
+      if(!drewEnv){const fr=envFrameFor(t,tx,ty,h,now);if(fr>=0)drewEnv=drawSprite(envKey,fr,sx,sy,{pivot:{x:0,y:0}});}
+    }
+    if(drewEnv){
+      if(t===ICE&&fCount(tx,ty)>0){ctx.strokeStyle='rgba(220,245,255,.5)';ctx.strokeRect(sx+.5,sy+.5,T-1,T-1);} // freeze affordance stays on top
+      continue;
+    }
     if(t===F){
       ctx.fillStyle=h%5===0?th.floorA:th.floorB;
       ctx.fillRect(sx,sy,T,T);
@@ -1915,6 +1970,12 @@ function drawMap(){
       if(t===LDOOR){ctx.fillStyle='#d8a838';ctx.fillRect(sx+T/2-3,sy+T/2-3,6,6);ctx.fillStyle='#241a12';ctx.fillRect(sx+T/2-1,sy+T/2-1,2,2);}
       else{ctx.fillStyle='#9a7a4a';ctx.fillRect(sx+T-9,sy+T/2-2,4,4);}
     }
+  }
+  // props ride the map layer: behind items, enemies and players (foreground priority holds)
+  if(envKey)for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+    if(!inMap(tx,ty))continue;
+    const pf=envPropFrame(tx,ty);
+    if(pf>=0)drawSprite(envKey,pf,tx*T-cam.x,ty*T-cam.y+HW,{pivot:{x:0,y:0}});
   }
 }
 function drawAltar(){ // pedestal + glyph; dimmed after the offering is spent
@@ -1986,10 +2047,14 @@ function drawItem(it){
       ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(x-3,y-1,2,7);break;}
     case 'tpad':{
       const gl=0.5+0.5*Math.sin(Date.now()/220+it.v);
+      const envKey=ENV_SPRITES[themeAt(G.level).name];
+      const drew=envKey&&drawSprite(envKey,42+(Math.floor(Date.now()/260+(it.v||0))%2),x-16,y-16,{pivot:{x:0,y:0},alpha:0.8+0.2*gl});
       ctx.strokeStyle=`rgba(154,184,255,${0.5+0.4*gl})`;ctx.lineWidth=2;
-      ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.stroke();
-      ctx.beginPath();ctx.arc(x,y,4+3*gl,0,7);ctx.stroke();
-      ctx.fillStyle='rgba(154,184,255,.6)';ctx.fillRect(x-1,y-15,2,4);ctx.fillRect(x-1,y+11,2,4);
+      if(!drew){ // procedural rings when the sheet is missing
+        ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.stroke();
+        ctx.fillStyle='rgba(154,184,255,.6)';ctx.fillRect(x-1,y-15,2,4);ctx.fillRect(x-1,y+11,2,4);
+      }
+      ctx.beginPath();ctx.arc(x,y,4+3*gl,0,7);ctx.stroke(); // inner pulse glows over the pad art
       break;}
     case 'weapon':{ // glowing blade
       const gl=0.5+0.3*Math.sin(Date.now()/250+it.v);
@@ -2399,8 +2464,12 @@ function draw(){
       const wx=(sec.dx+0.5)*T, wy=(sec.dy+0.5)*T;
       if(dist(G.player.x,G.player.y,wx,wy)<T*3.2){
         const sx=wx-cam.x, sy=wy-cam.y+HW;
-        ctx.strokeStyle='rgba(8,6,4,.8)';ctx.lineWidth=1;
-        ctx.beginPath();ctx.moveTo(sx-6,sy-11);ctx.lineTo(sx+2,sy-2);ctx.lineTo(sx-3,sy+6);ctx.lineTo(sx+5,sy+12);ctx.stroke();
+        const envKey=ENV_SPRITES[themeAt(G.level).name];
+        const drew=envKey&&drawSprite(envKey,41,sx-16,sy-16,{pivot:{x:0,y:0}}); // cracked-stone hint: discoverable up close, never obvious from afar
+        if(!drew){
+          ctx.strokeStyle='rgba(8,6,4,.8)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(sx-6,sy-11);ctx.lineTo(sx+2,sy-2);ctx.lineTo(sx-3,sy+6);ctx.lineTo(sx+5,sy+12);ctx.stroke();
+        }
       }
     }
   }
@@ -3130,6 +3199,10 @@ globalThis.__heroSpriteFrame=heroSpriteFrame;
 globalThis.__enemySpriteFrame=enemySpriteFrame;
 globalThis.__bossSpriteFrame=bossSpriteFrame;
 globalThis.__bossSprites=BOSS_SPRITES;
+globalThis.__envSprites=ENV_SPRITES;
+globalThis.__envFrameFor=envFrameFor;
+globalThis.__envPropFrame=envPropFrame;
+globalThis.__drawMap=drawMap;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
 globalThis.__daily=()=>dailyLoad();
