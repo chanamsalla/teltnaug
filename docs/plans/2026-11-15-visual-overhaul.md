@@ -31,7 +31,7 @@ Concept reference:
 - Existing game gate: `bash tests/run_all.sh`.
 - Existing relay gate: `(cd server && npm test)`.
 - Production browser errors surface through `window.__gErr` and the on-canvas recovery banner.
-- Current visual overhaul status: Phases 1–5 complete and published — hero/enemy slices, five bespoke boss sheets (2026-12-05), and environment tilesets/props/doors/hazards across all five themes (v3, 2026-12-05). Remaining later phases: items/projectiles, UI/frames, lighting/camera polish.
+- Current visual overhaul status: Phases 1–5 complete and published — hero/enemy slices, five bespoke boss sheets (2026-12-05), and environment tilesets/props/doors/hazards across all five themes (v3, 2026-12-05). Phase 6 steps 1–7 published 2026-12-05 — item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, and low-health feedback; remaining in Phase 6: shake audit + reduced-effects option, then Phase 7 lighting/atmosphere and Phase 8 UI.
 
 Deployment rule: after each feature is complete and the full suite is green, publish it to `https://erickorth.com/teltnaug/`, update the relevant Markdown records, create a recoverable production backup, and verify public responses and checksums.
 
@@ -410,6 +410,14 @@ Verification:
 - [x] Telegraphs remain readable for both color and shape.
 - [ ] Effects do not hide collision-critical information.
 - [ ] Combat, item, status, boss, and accessibility-related tests pass.
+
+Phase 6 partial deployment record (steps 1–7: item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, low-health feedback):
+
+- Published: 2026-12-05 to `https://erickorth.com/teltnaug/` (code through `b7a6a65`).
+- Production backup: `/var/www/html/teltnaug/index.html.bak-phase6-20261205T183157Z`.
+- Asset backup: `/var/www/html/teltnaug/assets.bak-phase6-20261205T183157Z.tar.gz`.
+- Assets uploaded: `assets/items/icons.png`, `assets/proj/projectiles.png`, updated `assets/manifest.json` (manifest-referenced runtime files only; boss `*-source-*` archives stay repo-only).
+- Verification: suite 64/64 green; previously flaky enemiesprobe confirmed 20/20 standalone after the carve hardening (`8d99ce3`); live page, manifest, and both new sheets return HTTP 200; public HTML sha256 `0bab86196b9310a70540e87149d83b87eafe962beaea5fa648153453e13c5649` matches the workspace file and the server file.
 
 Rollback point:
 
