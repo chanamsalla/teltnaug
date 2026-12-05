@@ -31,7 +31,7 @@ Concept reference:
 - Existing game gate: `bash tests/run_all.sh`.
 - Existing relay gate: `(cd server && npm test)`.
 - Production browser errors surface through `window.__gErr` and the on-canvas recovery banner.
-- Current visual overhaul status: Phases 1–7 complete and published — Phases 1–5 (hero/enemy slices, five bespoke boss sheets, environment tilesets/props/doors/hazards across all five themes, v3 2026-12-05), Phase 6 steps 1–7 (item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, low-health feedback) and step 8 (shake audit + reduced-effects option) plus the same-day boss respawn HP-preservation fixes, and Phase 7 lighting/atmosphere (theme darkness mask, torch/lava/player/boss light pools, entity shadows, theme haze, LIGHTING toggle), all published 2026-12-05. Remaining: Phase 8 UI.
+- Current visual overhaul status: Phases 1–7 complete and published — Phases 1–5 (hero/enemy slices, five bespoke boss sheets, environment tilesets/props/doors/hazards across all five themes, v3 2026-12-05), Phase 6 steps 1–7 (item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, low-health feedback) and step 8 (shake audit + reduced-effects option) plus the same-day boss respawn HP-preservation fixes, and Phase 7 lighting/atmosphere (theme darkness mask, torch/lava/player/boss light pools, entity shadows, theme haze, LIGHTING toggle), all published 2026-12-05. Phase 8 §1 (title screen redesign) published 2026-12-05, commit `ff2c6b4`. Remaining: Phase 8 §2 class selection, §3 online co-op, §4 in-game HUD.
 
 Deployment rule: after each feature is complete and the full suite is green, publish it to `https://erickorth.com/teltnaug/`, update the relevant Markdown records, create a recoverable production backup, and verify public responses and checksums.
 
@@ -471,10 +471,18 @@ Phase 7 deployment record (2026-12-05, code through `e7cd19e`):
 
 ### Title and navigation
 
-- [ ] New title treatment and restrained animated backdrop.
-- [ ] Clear primary choices for solo and online co-op.
-- [ ] Preserve keyboard shortcuts while making them visibly discoverable.
-- [ ] Add visible focus/selection states.
+- [x] New title treatment and restrained animated backdrop.
+- [x] Clear primary choices for solo and online co-op.
+- [x] Preserve keyboard shortcuts while making them visibly discoverable.
+- [x] Add visible focus/selection states.
+
+Deployment record (2026-12-05, commit `ff2c6b4`):
+- Published `bak-phase8s1-20261205T232127Z` backup; live sha256 `d5efe03dffa3abd5f56f0da4b21adbaf95cacccfe55be02e958dc717bfadd000` (219,685 B), local == server == public HTTPS, HTTP 200, phase-8 markers ×10.
+- Implementation: `TART` art cache (logo/glow/vignette/gradient built once, `fails` counter, plain-text fallback when offscreen canvas fails); `TITLE_ITEMS` (5 classes + 8 actions); `titleActivate()` SPACE dispatcher mirroring hotkey semantics exactly (incl. locked-class refusal); new `drawTitle()` two-column layout with keycaps, section headers, per-item detail line at fixed y; `drawTitleLegacy()` kept verbatim as the rollback point; dispatch unchanged.
+- Focus cursor: `G.titleSel` (wraps both directions), preserved across `scores`/`over` → title; ArrowUp/ArrowDown + SPACE are purely additive — every pre-phase-8 hotkey (1-5/h/Enter/m/o/c/d/r/a/g) untouched; gamepad d-pad 12/13 edges bridge through the existing key-event path, A still confirms.
+- Backdrop purity: all animation is `f(Date.now())` — no rand(), no sim state, no protocol change; probe pins byte-identical draw calls at a frozen clock, static text layout while the backdrop moves, and zero sim-state mutation across title frames. `reducedfx` drops motes only.
+- Verification: `tests/titleprobe.js` 54/54 (new `run title` gate, suite now 68 groups); full suite 68/68 exit 0 ×2; `menulayoutprobe` 9/9; live browser: art cache `fails:0`, 120 frames avg 16.63 ms / p95 16.8 / max 16.8, 0 frames >33 ms, no errors; vision review — no clipping/overlap/artifacts, focus unambiguous, backdrop atmospheric without hurting readability.
+- Known follow-up (cosmetic, from vision review): PALADIN's gold keycap border can read as a secondary highlight; MERCHANT `souls:` status sits in a fixed column at x=742 and reads orphaned — candidate polish with §2 class-selection rework.
 
 ### Class selection
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-05 — Phase 8 §1: title screen redesign
+
+### Added
+- **Two-column title layout** — left "SOLO DESCENT" (5 class rows with numbered keycaps 1–5, hp/spd stats, PALADIN lock state), right "PARTY & SETTINGS" (8 action rows with letter keycaps G/C/M/O/A/H/D/R, ONLINE CO-OP bordered as the primary choice), plus a fixed-position detail line describing the focused item.
+- **Visible focus cursor** — ArrowUp/ArrowDown move a wrapping cursor (`G.titleSel`, preserved across scores/game-over returns), SPACE activates; caret + tinted highlight per column. Purely additive: every pre-existing hotkey (1–5, h/Enter, m, o, c, d, r, a, g) keeps its exact semantics, and the gamepad d-pad now drives the cursor through the existing key-event bridge (A still confirms).
+- **Keycap discoverability** — every shortcut is drawn as a keycap box next to its row, with a full hotkey legend line.
+
+### Changed
+- **Restrained animated backdrop** — cached vertical gradient, two flickering torch glows, 16 drifting motes, and a vignette, all pure functions of `Date.now()` (no RNG, no sim state, no protocol change; identical frames at a frozen clock are probe-pinned). `reducedfx` drops the motes; the whole art layer caches once in `TART` and degrades to the plain legacy title if offscreen canvas fails.
+- **Rollback point preserved** — the old renderer is kept verbatim as `drawTitleLegacy()` until Phase 8 verification closes.
+
+### Tests
+- `tests/titleprobe.js` — 54 checks (fallback safety, cursor navigation/wrap, SPACE↔hotkey parity for all 13 items, locked-class refusal, full hotkey regression, discoverability rendering, focus-state rendering, animation purity, sim invariance, reducedfx, gamepad d-pad, rollback presence) + `run title` gate; suite now 68 groups, green ×2.
+- Published `bak-phase8s1-20261205T232127Z`; live sha256 `d5efe03d…dd000` (219,685 B) verified local == server == public; live 60 fps (p95 16.8 ms, 0 frames >33 ms), vision review clean.
+
 ## 2026-12-05 — Phase 7 complete: lighting & atmosphere
 
 ### Added
