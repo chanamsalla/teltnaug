@@ -394,11 +394,11 @@ Rollback point:
 
 ## Phase 6 — Items, Pickups, and Combat Effects
 
-- [ ] Replace item primitives with a cohesive icon sheet.
-- [ ] Animate gold, keys, food, potions, grail, weapons, bombs, wings, cloak, ring, amulet, and portal pads.
-- [ ] Add pickup glints without reducing item readability.
+- [x] Replace item primitives with a cohesive icon sheet.
+- [x] Animate gold, keys, food, potions, grail, weapons, bombs, wings, cloak, ring, amulet, and portal pads.
+- [x] Add pickup glints without reducing item readability.
 - [ ] Add class-specific attack arcs/projectile sprites.
-- [ ] Add enemy projectile sprites for fire, dark, lightning, bone, orb, poison, and magic.
+- [x] Add enemy projectile sprites for fire, dark, lightning, bone, orb, poison, and magic.
 - [ ] Add attack telegraphs for charges, stomps, cones, radial bursts, and targeted zones.
 - [ ] Add hit sparks, critical-hit effects, shield impacts, guard breaks, explosions, and deaths.
 - [ ] Add low-health feedback that does not obscure gameplay.
@@ -406,7 +406,7 @@ Rollback point:
 
 Verification:
 
-- [ ] Friendly and hostile projectiles cannot be confused.
+- [x] Friendly and hostile projectiles cannot be confused.
 - [ ] Telegraphs remain readable for both color and shape.
 - [ ] Effects do not hide collision-critical information.
 - [ ] Combat, item, status, boss, and accessibility-related tests pass.
