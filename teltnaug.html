@@ -1937,6 +1937,36 @@ function itemSpriteFrame(it){
   // position-derived phase so nearby pickups twinkle out of sync; host/guest identical
   return base+(Math.floor(Date.now()/260+((it.x*7+it.y*13)|0))%2);
 }
+/* ---- Phase 6: projectile sprites — same sprite-first/fallback rules ----
+   Sheet contract (scripts/proj_fx.py): 8 cols x 3 rows of 16px frames.
+   row0 magic/zapP/zapE/fire | row1 orb/bone/dark/poison | row2 reserved.
+   magic+zapP are PLAYER shots (from:'p'); zapE/fire/orb/bone/dark/poison
+   are hostile. All art points +x; drawProjs rotates directional kinds by
+   the velocity angle (orb + player zap are radial, drawn unrotated).
+   Frame N+1 = brightness pulse with an identical silhouette. */
+const PROJ_ART={magic:0,zapP:2,zapE:4,fire:6,orb:8,bone:10,dark:12,poison:14};
+function projSpriteFrame(q){
+  const key=q.kind==='zap'?(q.from==='p'?'zapP':'zapE'):q.kind;
+  const base=PROJ_ART[key];
+  if(base==null)return -1;
+  // fast ~12fps pulse; position-derived phase so volleys shimmer out of sync
+  return base+(Math.floor(Date.now()/80+((q.x*3+q.y*7)|0))&1);
+}
+function drawProjs(){
+  for(const q of G.projs){
+    const x=px(q.x), y=py(q.y);
+    const pf=projSpriteFrame(q);
+    if(pf>=0){
+      const radial=q.kind==='orb'||(q.kind==='zap'&&q.from==='p');
+      const rot=radial?0:Math.atan2(q.vy,q.vx);
+      if(drawSprite('proj.sheet',pf,x,y,{pivot:{x:8,y:8},rotation:rot}))continue;
+    }
+    const col=q.kind==='magic'?'#9ab8ff':q.kind==='orb'?'#7ad0ff':q.kind==='zap'?'#ffe870':q.kind==='dark'?'#b87aff':q.kind==='bone'?'#e8e0c8':'#ff8030';
+    ctx.fillStyle=col;
+    ctx.beginPath();ctx.arc(x,y,q.kind==='fire'?6:q.kind==='zap'?3:5,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.7)';ctx.beginPath();ctx.arc(x,y,2,0,7);ctx.fill();
+  }
+}
 function drawMap(){
   const x0=Math.floor(cam.x/T), x1=Math.ceil((cam.x+VW)/T);
   const y0=Math.floor(cam.y/T), y1=Math.ceil((cam.y+VH)/T);
@@ -2530,13 +2560,7 @@ function draw(){
     if(hasStatus(p,'burn')){ctx.fillStyle='rgba(255,122,42,.30)';ctx.beginPath();ctx.arc(sx,sy,14+2*Math.sin(Date.now()/90),0,7);ctx.fill();}
     if(hasStatus(p,'curse')){ctx.strokeStyle='rgba(200,120,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,16,0,7);ctx.stroke();}
   }
-  for(const q of G.projs){
-    const x=px(q.x), y=py(q.y);
-    const col=q.kind==='magic'?'#9ab8ff':q.kind==='orb'?'#7ad0ff':q.kind==='zap'?'#ffe870':q.kind==='dark'?'#b87aff':q.kind==='bone'?'#e8e0c8':'#ff8030';
-    ctx.fillStyle=col;
-    ctx.beginPath();ctx.arc(x,y,q.kind==='fire'?6:q.kind==='zap'?3:5,0,7);ctx.fill();
-    ctx.fillStyle='rgba(255,255,255,.7)';ctx.beginPath();ctx.arc(x,y,2,0,7);ctx.fill();
-  }
+  drawProjs();
   for(const q of G.parts){ctx.globalAlpha=clamp(q.life*2,0,1);ctx.fillStyle=q.col;ctx.fillRect(px(q.x),py(q.y),q.size,q.size);}
   ctx.globalAlpha=1;
   ctx.font='bold 13px monospace';
@@ -3246,6 +3270,9 @@ globalThis.__ITEM_ART=ITEM_ART;
 globalThis.__POTION_ART=POTION_ART;
 globalThis.__drawItem=drawItem;
 globalThis.__drawMap=drawMap;
+globalThis.__projSpriteFrame=projSpriteFrame;
+globalThis.__PROJ_ART=PROJ_ART;
+globalThis.__drawProjs=drawProjs;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
 globalThis.__daily=()=>dailyLoad();
