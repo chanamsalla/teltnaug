@@ -2412,6 +2412,7 @@ function heroSpriteFrame(p,now=Date.now()){
   if(moved)return row*8+2+(Math.floor(now/HERO_WALK_FRAME_MS)%4);
   return row*8+(Math.floor(now/HERO_IDLE_FRAME_MS)%2);
 }
+const ARC_RGB=['232,135,58','232,106,154','87,208,122','122,138,232','255,216,122']; // per-class colors as rgb triplets (mirrors CLASSES[].col)
 function drawPlayer(pk){
   const p=pk||G.player, c=CLASSES[p.cls];
   if(p.dead)return;
@@ -2446,9 +2447,44 @@ function drawPlayer(pk){
     ctx.beginPath();ctx.moveTo(x,y);
     ctx.lineTo(x+Math.cos(p.ang)*wlen,y+Math.sin(p.ang)*wlen);ctx.stroke();
   }
-  if(p.atkFx>0&&c.melee){
-    ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;
-    ctx.beginPath();ctx.arc(x,y,26,p.ang-c.arc/2,p.ang+c.arc/2);ctx.stroke();
+  if(p.atkFx>0){
+    // Phase 6: class-specific attack arcs. The dim wedge always spans the true
+    // hit width (the same c.arc*mods.arc*(1+0.25*(wTier-1)) playerAttack uses),
+    // so the visual never lies about reach or width; a white leading edge sweeps
+    // a0->a1 as atkFx decays for per-class weight. Cosmetic only — hit detection
+    // is untouched. The wizard (no melee) gets a cast flash at the staff tip.
+    const at=Math.max(0,Math.min(1,p.atkFx/0.13));
+    if(c.melee){
+      const A=c.arc*p.mods.arc*(1+0.25*(p.wTier-1)); // true hit width (rad)
+      const R=c.range; // true base reach (enemies are hit out to R+e.r)
+      const a0=p.ang-A/2, a1=p.ang+A/2;
+      const rgb=ARC_RGB[p.cls]||'255,255,255';
+      const sweep=a0+A*(1-at);
+      ctx.save();ctx.translate(x,y);ctx.lineCap='round';
+      ctx.strokeStyle='rgba('+rgb+','+(0.18+0.30*at)+')';
+      ctx.lineWidth=p.cls===4?5:p.cls===0?4:2.5;
+      ctx.beginPath();ctx.arc(0,0,R,a0,a1);ctx.stroke(); // full true hit zone
+      ctx.strokeStyle='rgba(255,255,255,'+(0.30+0.55*at)+')';
+      ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(0,0,R,Math.max(a0,sweep-0.4),sweep);ctx.stroke(); // leading edge
+      if((p.cls===0||p.cls===4)&&a1-a0>0.3){ // heavy classes: inner echo (weapon weight)
+        ctx.strokeStyle='rgba('+rgb+','+(0.12+0.22*at)+')';
+        ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(0,0,Math.max(6,R-7),a0+0.15,a1-0.15);ctx.stroke();
+      }else if(p.cls===1){ // valkyrie: fast outer flick (berserker speed)
+        ctx.strokeStyle='rgba('+rgb+','+(0.10+0.25*at)+')';
+        ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.arc(0,0,R+6,Math.max(a0,sweep-0.5),sweep);ctx.stroke();
+      }else if(p.cls===2){ // elf: sharp bright tip on the leading edge
+        ctx.fillStyle='rgba(255,255,255,'+(0.25+0.45*at)+')';
+        ctx.beginPath();ctx.arc(Math.cos(sweep)*R,Math.sin(sweep)*R,2.5+2*at,0,7);ctx.fill();
+      }
+      ctx.restore();
+    }else{
+      const gx=x+Math.cos(p.ang)*26, gy=y+Math.sin(p.ang)*26;
+      ctx.fillStyle='rgba(154,200,255,'+(0.45*at)+')';
+      ctx.beginPath();ctx.arc(gx,gy,4+7*at,0,7);ctx.fill();
+    }
   }
   ctx.strokeStyle='#fff';
   // berserker aura
@@ -3348,6 +3384,7 @@ globalThis.__drawTelegraphs=drawTelegraphs;
 globalThis.__drawTfx=drawTfx;
 globalThis.__aimedBossShots=aimedBossShots;
 globalThis.__radialBossShots=radialBossShots;
+globalThis.__drawPlayer=drawPlayer;
 globalThis.__buildSnap=buildSnap;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
