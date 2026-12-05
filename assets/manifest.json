@@ -17,7 +17,8 @@
     "envCatacombs": "env/catacombs.png",
     "envDragonsLair": "env/dragons-lair.png",
     "envIceCrypt": "env/ice-crypt.png",
-    "envToxicFen": "env/toxic-fen.png"
+    "envToxicFen": "env/toxic-fen.png",
+    "itemsIcons": "items/icons.png"
   },
   "sprites": {
     "hero.warrior": {
@@ -151,6 +152,12 @@
       "frame": { "w": 32, "h": 32 },
       "columns": 8,
       "pivot": { "x": 0, "y": 0 }
+    },
+    "items.icons": {
+      "image": "itemsIcons",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 16, "y": 16 }
     }
   }
 }

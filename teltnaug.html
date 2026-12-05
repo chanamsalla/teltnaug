@@ -1923,6 +1923,20 @@ function envPropFrame(tx,ty){
   const PROPS=[32,34,35,36,37,38,39]; // torch, bones, rubble, urn, chain, crystal, banner
   return PROPS[(h>>>4)%PROPS.length];
 }
+/* ---- Phase 6: item icons — sprite-first, procedural fallback ----
+   Sheet contract (scripts/item_icons.py): 8 cols x 4 rows of 32px frames.
+   row0 gold/food/key/potRed | row1 potions orange/blue/gold/amber | row2 grail/weapon/bomb/wings
+   row3 cloak/ring/amulet/reserved. Even frame = rest, odd = 1px bob + corner sparkle.
+   Phase 5 rules unchanged: missing sheet or frame => drawSprite returns false and
+   drawItem's original procedural art takes over untouched. tpad stays on the env sheet. */
+const ITEM_ART={gold:0,food:2,key:4,grail:16,weapon:18,bomb:20,wings:22,cloak:24,ring:26,amulet:28};
+const POTION_ART={red:6,orange:8,blue:10,gold:12,amber:14};
+function itemSpriteFrame(it){
+  const base=it.type==='potion'?(POTION_ART[it.sub]!=null?POTION_ART[it.sub]:6):ITEM_ART[it.type];
+  if(base==null)return -1;
+  // position-derived phase so nearby pickups twinkle out of sync; host/guest identical
+  return base+(Math.floor(Date.now()/260+((it.x*7+it.y*13)|0))%2);
+}
 function drawMap(){
   const x0=Math.floor(cam.x/T), x1=Math.ceil((cam.x+VW)/T);
   const y0=Math.floor(cam.y/T), y1=Math.ceil((cam.y+VH)/T);
@@ -2018,6 +2032,16 @@ function drawAltar(){ // pedestal + glyph; dimmed after the offering is spent
 function drawItem(it){
   const x=px(it.x), y=py(it.y);
   if(x<-24||y<HW-24||x>VW+24||y>VH+24)return;
+  // sprite-first: the icon sheet owns every pickup except the teleport pad
+  const ifr=itemSpriteFrame(it);
+  if(ifr>=0){
+    if(it.type==='grail'){ // objective halo stays under the sprite for visibility
+      const pulse=1+Math.sin(Date.now()/200)*0.15;
+      ctx.fillStyle='rgba(255,220,90,.18)';
+      ctx.beginPath();ctx.arc(x,y,16*pulse,0,7);ctx.fill();
+    }
+    if(drawSprite('items.icons',ifr,x,y,{pivot:{x:16,y:16}}))return;
+  }
   switch(it.type){
     case 'gold':
       ctx.fillStyle='#ffd83a';
@@ -3217,6 +3241,10 @@ globalThis.__bossSprites=BOSS_SPRITES;
 globalThis.__envSprites=ENV_SPRITES;
 globalThis.__envFrameFor=envFrameFor;
 globalThis.__envPropFrame=envPropFrame;
+globalThis.__itemSpriteFrame=itemSpriteFrame;
+globalThis.__ITEM_ART=ITEM_ART;
+globalThis.__POTION_ART=POTION_ART;
+globalThis.__drawItem=drawItem;
 globalThis.__drawMap=drawMap;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);

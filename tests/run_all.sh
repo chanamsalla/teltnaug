@@ -24,6 +24,7 @@ run smoke    smoketest.js     SMOKE_OK
 run art      artprobe.js      ALL_ART_TESTS_PASS
 run bossart  bossartprobe.js  ALL_BOSS_ART_TESTS_PASS
 run envart   envartprobe.js   ALL_ENV_ART_TESTS_PASS
+run itemart  itemartprobe.js  ALL_ITEM_ART_TESTS_PASS
 run class    classprobe.js    ALL_CLASS_TESTS_PASS
 run hitbox   hitboxprobe.js   ALL_HITBOX_TESTS_PASS
 run hosttab  hosttabprobe.js ALL_HOST_TAB_TESTS_PASS
