@@ -31,6 +31,7 @@ run arc arcprobe.js ALL_ARC_TESTS_PASS
 run fx fxprobe.js ALL_FX_TESTS_PASS
 run lowhp lowhpprobe.js ALL_LOWHP_TESTS_PASS
 run bossrespawn bossrespawnprobe.js ALL_BOSSRESPAWN_TESTS_PASS
+run reducedfx reducedfxprobe.js ALL_REDFX_TESTS_PASS
 run class    classprobe.js    ALL_CLASS_TESTS_PASS
 run hitbox   hitboxprobe.js   ALL_HITBOX_TESTS_PASS
 run hosttab  hosttabprobe.js ALL_HOST_TAB_TESTS_PASS

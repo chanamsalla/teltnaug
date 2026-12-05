@@ -201,8 +201,9 @@ const OPT_ROWS=[
   {id:'music',label:'SOUND',mute:true},
   {id:'touch',label:'TOUCH CONTROLS',cycle:true},
   {id:'touchspd',label:'TOUCH MOVE SPEED',cycle:['slow','normal','fast']},
+  {id:'reducedfx',label:'REDUCED EFFECTS'},
 ];
-const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto',touchspd:'slow'}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2)
+const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto',touchspd:'slow',reducedfx:false}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score
 let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
@@ -213,7 +214,7 @@ function optsLoad(){
     const saved=JSON.parse(s);
     if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
       for(const k of ['attack','dash','pause'])if(typeof saved[k]==='string'&&saved[k].length)next[k]=saved[k];
-      for(const k of ['drain','gentle','noboss'])if(typeof saved[k]==='boolean')next[k]=saved[k];
+      for(const k of ['drain','gentle','noboss','reducedfx'])if(typeof saved[k]==='boolean')next[k]=saved[k];
     }
   }catch(e){}
   Object.assign(OPTS,next);
@@ -1437,7 +1438,7 @@ function update(dt){
   doorCd-=dt;
   for(const f of G.floaters){f.life-=dt;f.y-=28*dt;}
   G.floaters=G.floaters.filter(f=>f.life>0);
-  for(const q of G.parts){q.life-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;}
+  for(const q of G.parts){q.life-=dt*(OPTS.reducedfx?2:1);q.x+=q.vx*dt;q.y+=q.vy*dt;} // reduced-effects: bursts fade twice as fast, halving on-screen density
   G.parts=G.parts.filter(q=>q.life>0);
 
   if(G.state==='trans'){
@@ -2670,7 +2671,7 @@ function draw(){
   if(G.state==='merchant'){drawMerchant();drawTouch();return;}
   if(G.state==='scores'){drawScores();drawTouch();return;}
   if(G.state==='opts'){drawOpts();drawTouch();return;}
-  if(shake>0){ctx.save();ctx.translate((rand()-0.5)*shake,(rand()-0.5)*shake);}
+  if(shake>0){const sk=shake*(OPTS.reducedfx?0.35:1);ctx.save();ctx.translate((rand()-0.5)*sk,(rand()-0.5)*sk);} // reduced-effects scales the camera jitter only; HUD stays outside the shake restore
   updCam();
   ctx.save();ctx.beginPath();ctx.rect(0,HW,VW,VH);ctx.clip();
   if(bigOn()){const z=BIGZ;ctx.translate(VW/2,HW+VH/2);ctx.scale(z,z);ctx.translate(-VW/2,-(HW+VH/2));} // handheld world zoom, matched by the updCam clamp
@@ -2796,12 +2797,12 @@ function drawOpts(){
       :r.cycle
       ?String(OPTS[r.id]).toUpperCase()
       :(OPTS[r.id]?'ON':'OFF');
-    ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,190+i*38);
+    ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,184+i*36);
   });
   ctx.fillStyle='#a86a5a';ctx.font='13px monospace';
-  ctx.fillText('assists flag your hiscore (*) and multiply the score by 0.6 each',VW/2,190+OPT_ROWS.length*38+34);
+  ctx.fillText('assists flag your hiscore (*) and multiply the score by 0.6 each',VW/2,184+OPT_ROWS.length*36+34);
   ctx.fillStyle='#ffe28a';ctx.font='15px monospace';
-  ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,190+OPT_ROWS.length*38+68);
+  ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,184+OPT_ROWS.length*36+68);
   ctx.textAlign='left';
 }
 function drawAch(){
@@ -3446,7 +3447,7 @@ globalThis.__muted=()=>MUTED;
 globalThis.__toggleMute=toggleMute;
 globalThis.__muteReload=muteLoad;
 globalThis.__opts=()=>OPTS;
-globalThis.__setOpt=(k,v)=>{OPTS[k]=v;optsSave();};
+globalThis.__setOpt=(k,v)=>{OPTS[k]=v;optsSave();};globalThis.__optsRows=OPT_ROWS;
 globalThis.__optsReload=optsLoad;
 globalThis.__optsReset=()=>{_optsMem=null;try{localStorage.removeItem(OPTS_KEY);}catch(e){}Object.assign(OPTS,OPT_DEFAULTS);for(const k of Object.keys(OPTS))if(!(k in OPT_DEFAULTS))delete OPTS[k];};
 globalThis.__pad=pollGamepad;
