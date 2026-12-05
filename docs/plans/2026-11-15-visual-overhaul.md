@@ -31,7 +31,7 @@ Concept reference:
 - Existing game gate: `bash tests/run_all.sh`.
 - Existing relay gate: `(cd server && npm test)`.
 - Production browser errors surface through `window.__gErr` and the on-canvas recovery banner.
-- Current visual overhaul status: Phase 1 complete; all five hero slices and both common enemy groups (Skeleton, Knight, Spider, Imp, Ghost, Mage, Gargoyle, Dragon) are implemented and published. Bosses and later phases remain.
+- Current visual overhaul status: Phases 1–5 complete and published — hero/enemy slices, five bespoke boss sheets (2026-12-05), and environment tilesets/props/doors/hazards across all five themes (v3, 2026-12-05). Remaining later phases: items/projectiles, UI/frames, lighting/camera polish.
 
 Deployment rule: after each feature is complete and the full suite is green, publish it to `https://erickorth.com/teltnaug/`, update the relevant Markdown records, create a recoverable production backup, and verify public responses and checksums.
 
