@@ -223,8 +223,11 @@ def tile_wall_face(img, ox, oy, pal, variant, seed, theme):
 def tile_door(img, ox, oy, pal, kind, seed):
     """kind: 'closed' | 'locked' | 'open0' | 'open1' | 'open2'"""
     px = img.load()
-    wood = ramp(pal['door'], 4, 0.7, 1.2)
-    dark = pal['doorDk']
+    # Fixed theme-independent door palette (QA: themed doors read as ice grates in
+    # ice-crypt and green cage-bars in toxic-fen; a door is interactive and must
+    # look identical in every theme — same rule as the lava/poison hazard palettes)
+    wood = ramp(hx('6e4322'), 4, 0.7, 1.2)
+    dark = hx('4a2c14')
     if kind.startswith('open'):
         # dark passage with the door slab sliding up
         noise_fill(px, ox, oy, pal['shade'], seed, joint=False)
@@ -255,24 +258,24 @@ def tile_door(img, ox, oy, pal, kind, seed):
             if (x - 2) % 7 == 6:
                 c = seam
             put(px, ox + x, oy + y, c)
-    for x in range(1, T - 1):  # frame
-        put(px, ox + x, oy + 1, shade(pal['edge'], 0.9))
+    for x in range(1, T - 1):  # frame — fixed wood/iron, never the theme edge accent (QA)
+        put(px, ox + x, oy + 1, shade(hx('6e4322'), 1.15))
         put(px, ox + x, oy + T - 1, shade(dark, 0.7))
     for y in range(1, T - 1):
-        put(px, ox + 1, oy + y, shade(pal['edge'], 0.8))
-        put(px, ox + T - 2, oy + y, shade(pal['edge'], 0.8))
-    metal = ramp(pal['metal'], 3, 0.7, 1.25)
+        put(px, ox + 1, oy + y, shade(hx('4a2c14'), 1.05))
+        put(px, ox + T - 2, oy + y, shade(hx('4a2c14'), 1.05))
+    metal = ramp(hx('6a6a72'), 3, 0.7, 1.25)
     for by in (8, 22):  # iron bands
         for y in range(by, by + 3):
             for x in range(2, T - 2):
                 put(px, ox + x, oy + y, metal[(x + y) % 3])
         for x in range(3, T - 3, 6):
-            put(px, ox + x, oy + by + 1, shade(pal['metalDk'], 1.4))
+            put(px, ox + x, oy + by + 1, shade(hx('3a3a42'), 1.4))
     for (dx, dy) in [(1, 0), (2, 0), (0, 1), (3, 1), (0, 2), (3, 2), (1, 3), (2, 3)]:
         put(px, ox + 22 + dx, oy + 14 + dy, metal[2])  # ring handle: openable affordance
     for dy in (15, 16):
         for dx in (23, 24):
-            put(px, ox + dx, oy + dy, shade(pal['metalDk'], 1.2))
+            put(px, ox + dx, oy + dy, shade(hx('3a3a42'), 1.2))
     if kind == 'locked':
         for y in range(13, 20):  # lock plate
             for x in range(12, 20):
