@@ -76,17 +76,18 @@ const ENV_CONTRACT={
     ok('floor variation uses multiple hash-driven variants',seen.size>=2,[...seen].join(','));
   }
   {
-    let bad=0,faces=0,tops=0;
+    let bad=0,faces=0,tops=0,ins=0;
     for(let y=0;y<44;y++)for(let x=0;x<64;x++){
       if(g1.map[y*MW+x]!==W_T)continue;
       const h=tileHash(x,y);
       const fr=eff(W_T,x,y,h,0);
       const southOpen=(y+1>=44)||g1.map[(y+1)*MW+x]!==W_T;
-      const want=southOpen?(h%4?9:10):(h%4?8:11);
+      const northOpen=(y-1<0)||g1.map[(y-1)*MW+x]!==W_T;
+      const want=southOpen?(h%4?9:10):(northOpen?(h%4?8:11):(h%4?12:13));
       if(fr!==want)bad++;
-      if(southOpen)faces++;else tops++;
+      if(southOpen)faces++;else if(northOpen)tops++;else ins++;
     }
-    ok('wall occlusion: face where floor meets wall, top inside the mass',bad===0&&faces>0&&tops>0,'faces '+faces+' tops '+tops);
+    ok('wall occlusion: face at floor edge, capstone top at mass edge, interior blocks inside',bad===0&&faces>0&&tops>0&&ins>0,'faces '+faces+' tops '+tops+' interior '+ins);
   }
   {
     const h=tileHash(5,5);

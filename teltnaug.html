@@ -1895,7 +1895,9 @@ function envFrameFor(t,tx,ty,h,now){
     // occlusion rule: wall face (capstone + AO) where floor meets wall, flat top where the wall mass continues
     const southOpen=!inMap(tx,ty+1)||G.map[(ty+1)*MW+tx]!==W_T;
     if(southOpen)return h%4?9:10;
-    return h%4?8:11;
+    const northOpen=!inMap(tx,ty-1)||G.map[(ty-1)*MW+tx]!==W_T;
+    if(northOpen)return h%4?8:11;   // capstone row on the mass's north edge
+    return h%4?12:13;               // interior mass: block courses, no stripe
   }
   if(t===DOOR)return 16;
   if(t===LDOOR)return 17;
