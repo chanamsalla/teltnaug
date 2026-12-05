@@ -912,6 +912,7 @@ function aimedBossShots(e,tgt,kind,count,spread,speed,dmg){
     const off=(i-(count-1)/2)*spread,ang=a+off;
     G.projs.push({x:e.x,y:e.y,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,dmg,kind,life:3,from:'e'});
   }
+  tfxPush({kind:'cone',x:e.x,y:e.y,ang:a,spread:Math.abs((count-1)/2*spread)+0.12,len:280,t:Date.now(),col:TFX_COL[kind]||'#ffb060'}); // cone flash accent (host-local)
   SND.shot();
 }
 function radialBossShots(e,kind,count,speed,dmg){
@@ -919,6 +920,7 @@ function radialBossShots(e,kind,count,speed,dmg){
     const a=i/count*Math.PI*2;
     G.projs.push({x:e.x,y:e.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,dmg,kind,life:3,from:'e'});
   }
+  tfxPush({kind:'ring',x:e.x,y:e.y,t:Date.now(),col:TFX_COL[kind]||'#ff7040'}); // burst ring accent (host-local)
   SND.door();shake=Math.max(shake||0,7);
 }
 function summonBossAdds(e,type,count,cap){
@@ -2130,9 +2132,86 @@ function drawItem(it){
       ctx.fillStyle='#fff6c8';ctx.fillRect(x-5,y-8,3,3);break;}
   }
 }
+// --- Phase 6: attack telegraphs (all derived from synced enemy state; host AND guest render them) ---
+// Shape language: charge = dashed danger axis + chevrons (dash in flight) / amber arrow (dash imminent),
+// burrower = dashed target-zone ring that pulses harder as surfacing nears,
+// imp = dashed blast-radius ring while a hero is inside the warn band.
+// Procedural, ground-level, drawn under sprites — never hides collision-critical info.
+const TG_CHARGE_RANGE=560, TG_WARN_DIST=130, TG_BLAST_R=52; // chargeBoss trigger distance; imp warn band + blast radius (damage lands within 50+hero r)
+function tgCharges(e){ // only bosses that actually call chargeBoss get the imminent-dash arrow (bone / ascend / sabbra phase 4)
+  return e.bossKind==='bone'||e.ascend===true||(e.bossKind==='sabbra'&&e.phase===4);
+}
+function tgNearest(e){let tgt=null,td=1e9;for(const q of (G.players||[])){if(q.dead)continue;const qd=Math.hypot(q.x-e.x,q.y-e.y);if(qd<td){td=qd;tgt=q;}}return tgt?{p:tgt,d:td}:null;}
+function drawTelegraphs(e){
+  const x=px(e.x),y=py(e.y),now=Date.now();
+  // 1) charge dash in flight: danger axis along the dash vector + chevrons, fades with dashT
+  if(e.dashT>0&&(e.dashX||e.dashY)){
+    const a=Math.atan2(e.dashY,e.dashX),len=260,t=Math.min(1,e.dashT/0.7);
+    ctx.save();ctx.translate(x,y);ctx.rotate(a);
+    ctx.strokeStyle='rgba(255,80,50,'+(0.14+0.30*t)+')';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(e.r+4,0);ctx.lineTo(len,0);ctx.stroke();
+    ctx.lineWidth=1.5;
+    for(let i=1;i<=4;i++){const cx=e.r+4+(len-e.r-4)*i/5;
+      ctx.beginPath();ctx.moveTo(cx-7,-6);ctx.lineTo(cx,0);ctx.lineTo(cx-7,6);ctx.stroke();}
+    ctx.restore();
+  }else if(e.boss&&e.chargeT>0&&e.chargeT<0.5&&tgCharges(e)){ // 2) dash imminent: amber arrow toward the nearest live hero
+    const n=tgNearest(e);
+    if(n&&n.d<TG_CHARGE_RANGE){
+      const a=Math.atan2(n.p.y-e.y,n.p.x-e.x),t=1-e.chargeT/0.5; // 0->1 as the dash becomes imminent
+      ctx.save();ctx.translate(x,y);ctx.rotate(a);
+      ctx.strokeStyle='rgba(255,170,60,'+(0.25+0.55*t)+')';ctx.lineWidth=2;
+      const r0=e.r+8,len=30+70*t;
+      ctx.beginPath();ctx.moveTo(r0,0);ctx.lineTo(r0+len,0);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(r0+len-8,-6);ctx.lineTo(r0+len,0);ctx.lineTo(r0+len-8,6);ctx.stroke();
+      ctx.restore();
+    }
+  }
+  // 3) burrower underground: dashed target-zone ring at the mound; pulses harder as surfacing nears
+  if(e.burrow&&!e.grounded){
+    const n=tgNearest(e),urg=!n?0:n.d<90?1:n.d<160?0.5:0.15;
+    const pulse=0.5+0.5*Math.sin(now/(urg>0.9?90:160));
+    ctx.strokeStyle='rgba(255,140,50,'+((0.18+0.40*urg)*(0.6+0.4*pulse))+')';
+    ctx.lineWidth=2;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.arc(x,y,24+3*pulse,0,7);ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // 4) imp: dashed blast-radius ring while any hero is inside the warn band (detonates on death/contact)
+  if(e.expl){
+    let nd=1e9;for(const q of (G.players||[]))if(!q.dead)nd=Math.min(nd,Math.hypot(q.x-e.x,q.y-e.y));
+    if(nd<TG_WARN_DIST){
+      const t=1-Math.max(0,nd-TG_BLAST_R)/(TG_WARN_DIST-TG_BLAST_R); // ramps as the hero closes on the blast radius
+      ctx.strokeStyle='rgba(255,90,50,'+(0.12+0.30*t)+')';ctx.lineWidth=1.5;ctx.setLineDash([3,4]);
+      ctx.beginPath();ctx.arc(x,y,TG_BLAST_R,0,7);ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+}
+// Phase 6: boss fire flashes — host-local accent (doorFx precedent; never synced —
+// guests still see the projectile spray plus the boss windup/cast sprite frames).
+const TFX_COL={fire:'#ff8040',dark:'#a060ff',zap:'#80c0ff',bone:'#e8e0c8',orb:'#ff70d0',poison:'#8ad040',magic:'#c090ff'};
+function tfxPush(f){(G.tfx=G.tfx||[]).push(f);}
+function drawTfx(){
+  if(!G.tfx||!G.tfx.length)return;
+  const now=Date.now();
+  G.tfx=G.tfx.filter(f=>now-f.t<(f.kind==='cone'?260:340));
+  for(const f of G.tfx){
+    const life=f.kind==='cone'?260:340,age=(now-f.t)/life,fx=px(f.x),fy=py(f.y);
+    ctx.save();
+    if(f.kind==='ring'){
+      ctx.strokeStyle=f.col;ctx.globalAlpha=(1-age)*0.55;ctx.lineWidth=3-age*2;
+      ctx.beginPath();ctx.arc(fx,fy,12+age*84,0,7);ctx.stroke();
+    }else{
+      ctx.translate(fx,fy);ctx.rotate(f.ang);
+      ctx.fillStyle=f.col;ctx.globalAlpha=(1-age)*0.30;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,f.len*0.4+age*f.len*0.6,-f.spread,f.spread);ctx.closePath();ctx.fill();
+    }
+    ctx.restore();
+  }
+}
 function drawEnemy(e){
   const x=px(e.x), y=py(e.y);
   if(x<-40||y<HW-40||x>VW+40||y>VH+40)return;
+  drawTelegraphs(e); // ground markers under everything this enemy draws
   const flash=e.hit>0;
   if(e.boss){
     ctx.fillStyle=(e.col||'#ff7040')+'33';ctx.beginPath();ctx.arc(x,y,e.r+10+Math.sin(Date.now()/140)*3,0,7);ctx.fill();
@@ -2241,7 +2320,10 @@ function drawEnemy(e){
     const ang=e.charge>0?(e.aimA!==undefined?e.aimA:Math.atan2(G.player.y-e.y,G.player.x-e.x)):e.face;
     ctx.save();ctx.translate(x,y-1);ctx.rotate(ang);
     ctx.strokeStyle='#b8c0d0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(20,-6);ctx.stroke();ctx.lineWidth=1;
-    if(e.charge>0){const t=Math.min(1,e.charge/0.9);ctx.strokeStyle=`rgba(255,70,50,${0.18+0.5*t})`;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(50+180*t,0);ctx.stroke();}
+    if(e.charge>0){const t=Math.min(1,e.charge/0.9);const L=50+180*t;ctx.strokeStyle=`rgba(255,70,50,${0.18+0.5*t})`;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(L,0);ctx.stroke();
+      ctx.lineWidth=1.5; // Phase 6: chevrons + end diamond — shape language on top of the color ramp
+      for(let i=1;i<=3;i++){const cx=2+(L-2)*i/4;if(cx<L-8){ctx.beginPath();ctx.moveTo(cx-6,-5);ctx.lineTo(cx,0);ctx.lineTo(cx-6,5);ctx.stroke();}}
+      ctx.beginPath();ctx.moveTo(L+6,0);ctx.lineTo(L,-5);ctx.lineTo(L-6,0);ctx.lineTo(L,5);ctx.closePath();ctx.stroke();}
     ctx.restore();
   }else if(e.burrow){ // burrower: mandibles above ground; dirt-mound + dust trail below
     if(e.grounded){
@@ -2532,6 +2614,7 @@ function draw(){
   for(const it of G.items)drawItem(it);
   drawAltar();
   drawCage();
+  drawTfx(); // ground-level boss fire flashes under enemies (host-local; see drawTfx)
   for(const e of G.enemies)drawEnemy(e);
   for(const q of G.players) if(q.dead)drawBody(q);
   drawPlayer();
@@ -3260,6 +3343,12 @@ globalThis.__drawMap=drawMap;
 globalThis.__projSpriteFrame=projSpriteFrame;
 globalThis.__PROJ_ART=PROJ_ART;
 globalThis.__drawProjs=drawProjs;
+globalThis.__drawEnemy=drawEnemy;
+globalThis.__drawTelegraphs=drawTelegraphs;
+globalThis.__drawTfx=drawTfx;
+globalThis.__aimedBossShots=aimedBossShots;
+globalThis.__radialBossShots=radialBossShots;
+globalThis.__buildSnap=buildSnap;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
 globalThis.__daily=()=>dailyLoad();
