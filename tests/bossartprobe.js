@@ -40,8 +40,9 @@ const ok=(name,cond,detail)=>results.push((cond?'PASS':'FAIL')+' '+name+(detail?
     'boss.bone-colossus':{file:'bone-colossus.png',pivot:{x:95,y:182}},
     'boss.cinder-wyrm':{file:'cinder-wyrm.png',pivot:{x:96,y:181}},
     'boss.mirror-witch':{file:'mirror-witch.png',pivot:{x:96,y:182}},
-    'boss.storm-titan':{file:'storm-titan.png',pivot:{x:95,y:182}}
-    // 'boss.sabbra-ascendant' joins as it lands
+    'boss.storm-titan':{file:'storm-titan.png',pivot:{x:95,y:182}},
+    'boss.sabbra-ascendant':{file:'sabbra-ascendant.png',pivot:{x:95,y:174}}
+    // all five milestone bosses landed
   };
   for(const key of Object.keys(BOSS_CONTRACT)){
     const c=BOSS_CONTRACT[key];

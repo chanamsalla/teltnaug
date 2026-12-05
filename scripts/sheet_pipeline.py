@@ -4,12 +4,13 @@ Keying: flood-fill background from borders (tolerant), so interior colors surviv
 Frames are derived procedurally around the foot pivot: idle bob, walk, windup lean-back,
 attack lunge, charge, hurt recoil, cast lift. Hard pixel edges via NEAREST + alpha threshold.
 
-Usage: sheet_pipeline.py SRC.png OUT_SHEET.png [SUBJECT_HEIGHT_PX=112]
+Usage: sheet_pipeline.py SRC.png OUT_SHEET.png [SUBJECT_HEIGHT_PX=112 [CELL=128 [GUTTER=8]]]
 """
 import sys
 from PIL import Image, ImageDraw, ImageFilter
 
 CELL = 128
+GUTTER = 8
 COLS = ROWS = 4
 
 def flood_key(im, tol=45):
@@ -75,7 +76,7 @@ def paste_on_cell(frame_img, ox, oy):
     cell.paste(frame_img, (ox, oy), frame_img)
     return cell
 
-def transform(subject, tilt=0, bob=0, squash=1.0, stretch=1.0):
+def transform(subject, tilt=0, bob=0, squash=1.0, stretch=1.0, gutter=8):
     """Deform around foot pivot. Returns RGBA CELL image."""
     img = subject
     if squash != 1.0 or stretch != 1.0:
@@ -97,7 +98,7 @@ def transform(subject, tilt=0, bob=0, squash=1.0, stretch=1.0):
     else:
         foot = (img.size[0] / 2, img.size[1])
     ox = round(CELL / 2 - foot[0])
-    oy = round(CELL - 8 - foot[1] + bob)  # 8px transparent gutter under feet
+    oy = round(CELL - gutter - foot[1] + bob)  # transparent gutter under feet
     return paste_on_cell(img, ox, oy)
 
 def key_source(src):
@@ -115,7 +116,7 @@ def key_source(src):
     return flood_key(im)
 
 def main():
-    global CELL
+    global CELL, GUTTER
     src, out = sys.argv[1], sys.argv[2]
     subject_h = int(sys.argv[3]) if len(sys.argv) > 3 else 112
     # Bulky milestone bosses overflow a 128px cell once the lunge/tilt frames swing their
@@ -123,9 +124,16 @@ def main():
     # larger cell (e.g. 192) via argv[4]. Default stays 128 for backward compatibility.
     if len(sys.argv) > 4:
         CELL = int(sys.argv[4])
+    # Gutter under the feet (argv[5], default 8). Wide-stance sources clip on the
+    # deep lunge frames otherwise: the tilt swings the outer foot corners below the
+    # pivot line by ~(foot half-width)*sin(tilt), and the paste clips at the cell
+    # edge. Sabbra (four-claw crouch, tilt -10..-16) needed 16; the default keeps
+    # bone/cinder/mirror/storm byte-identical.
+    if len(sys.argv) > 5:
+        GUTTER = int(sys.argv[5])
     base = pixelate(tight_crop(key_source(src)), subject_h)
     frames = []
-    def add(**kw): frames.append(transform(base, **kw))
+    def add(**kw): frames.append(transform(base, gutter=GUTTER, **kw))
     # row 0: idle (breathe), idle2, spare, spare
     add(); add(bob=-2, squash=1.02, stretch=0.98); add(bob=-1); add(bob=-1)
     # row 1: walk x4 (bob + slight lean)

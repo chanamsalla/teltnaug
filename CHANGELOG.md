@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-05 — Sabbra Ascendant lands: void-violet demon king (boss art 5/5)
+
+### Added
+- **The Sabbra Ascendant** (level 25, the final milestone boss) is the fifth bespoke boss: a broad-shouldered, four-clawed crouching demon king — void-violet body with abyssal-magenta emissive accents across chest, horn rims and eyes — produced through the committed generate→remap→sheet template and declared as `boss.sabbra-ascendant` (frame 192×192, 4 columns, pivot 95,174 measured from the idle foot baseline). The source render is archived as `sabbra-ascendant-source-v1.png`. `BOSS_SPRITES` routes bossKind `sabbra`. **All five milestone bosses now have bespoke art.**
+
+### Changed
+- **Sabbra palette recipe** — `acc_pct=10, v_floor=0.45`, reusing the storm calibration: the source is a high-contrast inked render (fg V p5=0.00 med=0.40 p95=0.83) whose white linework maps onto the violet ramp as bright-violet highlights over a void-dark body; no smooth pre-pass (the 3×3 median would soften the inked linework). The defaults (3.0/0.55) put only 1.22% of figure pixels in the accent ("token pixels"); the tuned pass lands 4.72% in coherent magenta wedges and scored **9/10 SHIP vs the shipped bone-colossus** in the half-scale A/B montage — the highest score of the five bosses.
+- **`scripts/sheet_pipeline.py`** gains a foot-gutter parameter (argv[5], default 8 = the previous hard-coded value). Wide-stance sources clipped on the deep lunge frames: the tilt swings the outer foot corners ~(foot half-width)×sin(tilt) below the pivot line and the paste clips at the cell bottom. Sabbra's four-claw crouch (tilt −10..−16°) clipped frames 10–12 flat at gutter 8 — bottom rows ending in wide flat bands exactly at row 191; gutter 16 restores natural taper (final-row widths 5/5/1 px, worst margins L18 R19 T41 B4, zero frames touching any cell edge). Default behavior proven neutral: pre-/post-patch regeneration of all four existing sheets is byte-identical (stash A/B), and the committed storm-titan.png still reproduces exactly through the full pipeline.
+- **Source selection**: 20 renders across 5 prompt iterations (flat-magenta demand → fixed non-keyable backgrounds; violet/obsidian phrasing → red/orange and gray-backdrop misses; inked-linework phrasing → the winner). The winner keyed as a single connected component (384,208 px, zero stray components — the only render in the set needing no cleanup pass) off a flat backdrop. Sheet metrics: idle foot baseline median 174, center-x median 95.
+
 ## 2026-12-04 — Storm Titan lands: electric-blue stone gargoyle (boss art 4/5)
 
 ### Added

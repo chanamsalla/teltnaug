@@ -74,8 +74,16 @@ PALETTES = {
     'storm':  dict(driver='val', smooth=1, acc_pct=10.0, v_floor=0.45,
                    ramp=[(16, 13, 24), (48, 43, 61), (86, 82, 105), (137, 134, 154)],
                    accent=[(79, 134, 217), (120, 200, 255), (225, 242, 255)]),
-    # Sabbra Ascendant: void-black violet flesh, abyssal magenta glow
-    'sabbra': dict(driver='val',
+    # Sabbra Ascendant: void-black violet flesh, abyssal magenta glow.
+    # Final boss (level 25). Validated on the 00070 source — a high-contrast
+    # inked render (fg V p5=0.00 med=0.40 p95=0.83) whose white linework maps
+    # onto the violet ramp as bright-violet highlights over a void-dark body;
+    # no smooth pre-pass — the 3x3 median would soften the inked linework.
+    # acc_pct=10/v_floor=0.45 (storm's calibration, re-validated here): the
+    # defaults (3.0/0.55) landed 1.22% accent = token pixels; 10/0.45 lands
+    # 4.72% in coherent magenta wedges across chest/shoulders and scored
+    # 9/10 SHIP vs shipped bone in the half-scale A/B montage.
+    'sabbra': dict(driver='val', acc_pct=10.0, v_floor=0.45,
                    ramp=[(14, 9, 22), (52, 28, 74), (110, 55, 146), (176, 106, 212)],
                    accent=[(141, 98, 199), (208, 92, 255), (245, 190, 255)]),
 }
