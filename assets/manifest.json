@@ -12,7 +12,12 @@
     "cinderWyrm": "bosses/cinder-wyrm.png",
     "mirrorWitch": "bosses/mirror-witch.png",
     "stormTitan": "bosses/storm-titan.png",
-    "sabbraAscendant": "bosses/sabbra-ascendant.png"
+    "sabbraAscendant": "bosses/sabbra-ascendant.png",
+    "envCrypt": "env/crypt.png",
+    "envCatacombs": "env/catacombs.png",
+    "envDragonsLair": "env/dragons-lair.png",
+    "envIceCrypt": "env/ice-crypt.png",
+    "envToxicFen": "env/toxic-fen.png"
   },
   "sprites": {
     "hero.warrior": {
@@ -116,6 +121,36 @@
       "frame": { "w": 192, "h": 192 },
       "columns": 4,
       "pivot": { "x": 95, "y": 174 }
+    },
+    "env.crypt": {
+      "image": "envCrypt",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 0, "y": 0 }
+    },
+    "env.catacombs": {
+      "image": "envCatacombs",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 0, "y": 0 }
+    },
+    "env.dragons-lair": {
+      "image": "envDragonsLair",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 0, "y": 0 }
+    },
+    "env.ice-crypt": {
+      "image": "envIceCrypt",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 0, "y": 0 }
+    },
+    "env.toxic-fen": {
+      "image": "envToxicFen",
+      "frame": { "w": 32, "h": 32 },
+      "columns": 8,
+      "pivot": { "x": 0, "y": 0 }
     }
   }
 }
