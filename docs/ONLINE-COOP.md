@@ -17,4 +17,4 @@ the guest's screen mirrors it over `wss://erickorth.com/teltnaug-ws`.
 Server code + deployment: `server/` and `docs/DEPLOY-RELAY.md`.
 Full design: `docs/plans/2026-11-15-online-coop.md`.
 
-Latest visual deployment: 2026-11-15, Paladin sprite slice. Production backup: `index.html.bak-paladin-20261115T2310Z`. See the visual-overhaul plan for all per-hero deployment records.
+Latest visual deployment: 2026-12-05, milestone boss art phase — all five bespoke boss sheets (Bone Colossus, Cinder Wyrm, Mirror Witch, Storm Titan, Sabbra Ascendant) + updated manifest. Production backup: `index.html.bak-bossart-20261205T012148Z`. HTML SHA-256 `2a7b86080286b6e3e74e5f2fee348c5ef50f955cfe5b3af1ed915721740fe550` at commit `228a684`; local/remote/public checksums verified. See the visual-overhaul plan for all per-hero deployment records.

@@ -10,6 +10,9 @@
 - **`scripts/sheet_pipeline.py`** gains a foot-gutter parameter (argv[5], default 8 = the previous hard-coded value). Wide-stance sources clipped on the deep lunge frames: the tilt swings the outer foot corners ~(foot half-width)×sin(tilt) below the pivot line and the paste clips at the cell bottom. Sabbra's four-claw crouch (tilt −10..−16°) clipped frames 10–12 flat at gutter 8 — bottom rows ending in wide flat bands exactly at row 191; gutter 16 restores natural taper (final-row widths 5/5/1 px, worst margins L18 R19 T41 B4, zero frames touching any cell edge). Default behavior proven neutral: pre-/post-patch regeneration of all four existing sheets is byte-identical (stash A/B), and the committed storm-titan.png still reproduces exactly through the full pipeline.
 - **Source selection**: 20 renders across 5 prompt iterations (flat-magenta demand → fixed non-keyable backgrounds; violet/obsidian phrasing → red/orange and gray-backdrop misses; inked-linework phrasing → the winner). The winner keyed as a single connected component (384,208 px, zero stray components — the only render in the set needing no cleanup pass) off a flat backdrop. Sheet metrics: idle foot baseline median 174, center-x median 95.
 
+### Published
+- 2026-12-05: **milestone boss art phase published** to `https://erickorth.com/teltnaug/` — all five boss sheets + updated manifest (12 images). HTML SHA-256 `2a7b86080286b6e3e74e5f2fee348c5ef50f955cfe5b3af1ed915721740fe550` at commit `228a684`; production backup `index.html.bak-bossart-20261205T012148Z`; local, remote, and public HTTPS checksums all verified identical.
+
 ## 2026-12-04 — Storm Titan lands: electric-blue stone gargoyle (boss art 4/5)
 
 ### Added
