@@ -31,7 +31,7 @@ Concept reference:
 - Existing game gate: `bash tests/run_all.sh`.
 - Existing relay gate: `(cd server && npm test)`.
 - Production browser errors surface through `window.__gErr` and the on-canvas recovery banner.
-- Current visual overhaul status: Phases 1–5 complete and published — hero/enemy slices, five bespoke boss sheets (2026-12-05), and environment tilesets/props/doors/hazards across all five themes (v3, 2026-12-05). Phase 6 steps 1–7 published 2026-12-05 — item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, and low-health feedback; remaining in Phase 6: shake audit + reduced-effects option, then Phase 7 lighting/atmosphere and Phase 8 UI.
+- Current visual overhaul status: Phases 1–6 complete and published — Phases 1–5 (hero/enemy slices, five bespoke boss sheets, environment tilesets/props/doors/hazards across all five themes, v3 2026-12-05), Phase 6 steps 1–7 (item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, low-health feedback) and step 8 (shake audit + reduced-effects option) plus the same-day boss respawn HP-preservation fixes, all published 2026-12-05. Remaining: Phase 7 lighting/atmosphere and Phase 8 UI.
 
 Deployment rule: after each feature is complete and the full suite is green, publish it to `https://erickorth.com/teltnaug/`, update the relevant Markdown records, create a recoverable production backup, and verify public responses and checksums.
 
@@ -402,14 +402,14 @@ Rollback point:
 - [x] Add attack telegraphs for charges, stomps, cones, radial bursts, and targeted zones.
 - [x] Add hit sparks, critical-hit effects, shield impacts, guard breaks, explosions, and deaths.
 - [x] Add low-health feedback that does not obscure gameplay.
-- [ ] Audit screen shake intensity and add a reduced-effects option if necessary.
+- [x] Audit screen shake intensity and add a reduced-effects option if necessary.
 
 Verification:
 
 - [x] Friendly and hostile projectiles cannot be confused.
 - [x] Telegraphs remain readable for both color and shape.
-- [ ] Effects do not hide collision-critical information.
-- [ ] Combat, item, status, boss, and accessibility-related tests pass.
+- [x] Effects do not hide collision-critical information.
+- [x] Combat, item, status, boss, and accessibility-related tests pass.
 
 Phase 6 partial deployment record (steps 1–7: item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, low-health feedback):
 
@@ -419,9 +419,21 @@ Phase 6 partial deployment record (steps 1–7: item icon sheet, pickup glints, 
 - Assets uploaded: `assets/items/icons.png`, `assets/proj/projectiles.png`, updated `assets/manifest.json` (manifest-referenced runtime files only; boss `*-source-*` archives stay repo-only).
 - Verification: suite 64/64 green; previously flaky enemiesprobe confirmed 20/20 standalone after the carve hardening (`8d99ce3`); live page, manifest, and both new sheets return HTTP 200; public HTML sha256 `0bab86196b9310a70540e87149d83b87eafe962beaea5fa648153453e13c5649` matches the workspace file and the server file.
 
+Phase 6 close-out deployment record (step 8: shake audit + reduced-effects option; plus the same-day boss respawn fixes):
+
+- Published: 2026-12-05 to `https://erickorth.com/teltnaug/` (code through `cc56f04`).
+- Boss fixes published the same day: `5876e92` restore the boss on player respawn (backup `index.html.bak-bossrespawn-20261205T190309Z`), then `d4084c1` same-entity HP preservation — the boss keeps hp/phase/timers through the respawn wipe (backup `index.html.bak-bosshp-20261205T202145Z`, live sha at the time `c150e1d5538933fff0969c1ea22d9bc0d695c442ffda30fdcf8de0913ed55b8f`).
+- Shake audit: trigger table runs crit 2 → door/boss-roar/death 10 → boss slain 12 → victory 18 (decay 24/s); shake is a camera-only translate at the single draw chokepoint; HUD and the low-health vignette are drawn outside the shake restore; the simulation is never displaced (pinned by reducedfxprobe).
+- Reduced-effects option: new `REDUCED EFFECTS` settings row — camera shake ×0.35 at the render chokepoint and particle bursts fade 2× faster. Deliberately NOT an assist row: no hiscore flag, no score scaling. Persisted via the optsLoad boolean allowlist.
+- Options layout: `drawOpts` row pitch tightened (start 184, 36px rows) so the footer stays inside the 624px canvas with the extra row — the menulayout gate caught the overflow before publish.
+- Verification: new `tests/reducedfxprobe.js` 13/13 (amplitude full vs reduced, simulation never displaced while shaken, particle fade 2×, row wiring, persistence); suite 66/66 probe groups green twice; live HTML sha256 `761003d4cbfa573891b97048be2edd853de92a8b023a7055aa906507d6c3e20e` matches the workspace file and the server file; HTTP 200; `reducedfx` present ×5 in the live file.
+- Production backup: `/var/www/html/teltnaug/index.html.bak-phase6close-20261205T204305Z`.
+- Known follow-up (not Phase 6): `touch`/`touchspd` options are saved but not restored by optsLoad's allowlist — persistence gap predates this change.
+
 Rollback point:
 
 - Effects have individual enable flags or simple fallback branches.
+- Phase 6 combat/ambient effects can be dialed down globally through the persisted REDUCED EFFECTS option (no score impact).
 
 ## Phase 7 — Lighting and Atmosphere
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-05 — Phase 6 complete: shake audit + reduced-effects option (close-out)
+
+### Added
+- **REDUCED EFFECTS option** — a new options-menu settings row (comfort/accessibility, deliberately NOT an assist: no hiscore flag, no score scaling). When on, camera shake scales to 0.35× at the single render chokepoint and particle bursts fade twice as fast, halving on-screen density. Persisted across reloads like the other options.
+- **`tests/reducedfxprobe.js`** (13 checks, wired into `run_all.sh` as `reducedfx`) — full-vs-reduced shake amplitude measured from captured `ctx.translate` calls, the simulation never displaced while the camera shakes (collision-legibility pin), particle fade 2× both ways, row wiring, assist-row isolation, and storage persistence.
+
+### Changed
+- **Screen-shake audit** — trigger table catalogued end to end: crit 2 → door/boss-roar/death 10 → boss slain 12 → victory 18 (decay 24/s, ≈0.4 s from 10). Shake is a camera-only translate; the HUD and the low-health vignette draw outside the shake restore, so no effect can displace collision-critical information. Values kept as-is; the reduced option covers photosensitivity/accessibility.
+- **Options-screen layout** — row pitch tightened (start 184, 36 px rows, was 190/38) so the footer stays inside the 624 px canvas with the extra row; the `menulayout` gate caught the overflow before publish.
+
+### Fixed
+- **`optsLoad` allowlist** — new boolean options were silently dropped on reload; `reducedfx` is now in the boolean list (the same gap predates this change for `touch`/`touchspd`, tracked as a follow-up).
+
+### Published
+- 2026-12-05: published to `https://erickorth.com/teltnaug/` (commit `cc56f04`). Live HTML SHA-256 `761003d4cbfa573891b97048be2edd853de92a8b023a7055aa906507d6c3e20e` — local, server, and public HTTPS identical, HTTP 200. Production backup: `index.html.bak-phase6close-20261205T204305Z`. Full suite: 66/66 probe groups green, run twice. Phase 6 verification boxes (effects don't hide collision-critical information; combat/item/status/boss/accessibility tests pass) ticked in the plan — Phase 6 is complete; next up is Phase 7 (lighting/atmosphere).
+
 ## 2026-12-05 — Boss fix: player death no longer deletes the boss
 
 ### Fixed
