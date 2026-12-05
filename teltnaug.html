@@ -2597,8 +2597,11 @@ function drawHUD(){
   const bw=180,bx=VW-220;
   ctx.fillStyle='#201010';ctx.fillRect(bx,14,bw,20);
   const pct=clamp(p.hp/p.maxhp,0,1);
+  const lowBar=pct>0&&pct<=0.25; // critical HP-bar flash: alpha-only, geometry never moves
   ctx.fillStyle=pct>.5?'#3ac84a':pct>.25?'#e8c83a':'#e83a3a';
+  if(lowBar)ctx.globalAlpha=0.72+0.28*Math.abs(Math.sin(Date.now()/240));
   ctx.fillRect(bx+2,16,(bw-4)*pct,16);
+  if(lowBar)ctx.globalAlpha=1;
   ctx.strokeStyle='#6a5a3a';ctx.strokeRect(bx+.5,14.5,bw,20);
   // XP bar under health (Task 12)
   {
@@ -2613,8 +2616,11 @@ function drawHUD(){
     const q=G.player2,cq=CLASSES[q.cls];
     ctx.fillStyle='#201010';ctx.fillRect(bx,52,bw,14);
     const pq=q.dead?0:clamp(q.hp/q.maxhp,0,1);
+    const lowBar2=!q.dead&&pq>0&&pq<=0.25;
     ctx.fillStyle=q.dead?'#4a4a56':(pq>.5?'#3ac84a':pq>.25?'#e8c83a':'#e83a3a');
+    if(lowBar2)ctx.globalAlpha=0.72+0.28*Math.abs(Math.sin(Date.now()/240));
     ctx.fillRect(bx+2,54,(bw-4)*pq,10);
+    if(lowBar2)ctx.globalAlpha=1;
     ctx.strokeStyle='#6a5a3a';ctx.strokeRect(bx+.5,52.5,bw,14);
     ctx.fillStyle=cq.col;ctx.font='bold 11px monospace';
     ctx.fillText('P2 '+cq.name+(q.dead?' DOWN':' \u2665'+Math.max(0,q.lives)),bx,50);
@@ -2622,6 +2628,23 @@ function drawHUD(){
   }
   if(G.rushMode){ctx.fillStyle='#ff8a5a';ctx.font='bold 12px monospace';ctx.fillText('RUSH WAVE '+G.level,bx,78);ctx.font='18px monospace';}
   else if(G.dailyMode){ctx.fillStyle='#7ae8a8';ctx.font='bold 12px monospace';ctx.fillText('DAILY '+dailySeed(),bx,78);ctx.font='18px monospace';}
+}
+// Phase 6: low-health feedback. Edge-only vignette (screen center always stays
+// transparent so nothing collision-critical is obscured) + a deeper, faster pulse
+// once local HP drops to 12%. Gated by the synced G.lowHp flag (snapshot key 'low').
+function drawLowHpVignette(){
+  if(!G.lowHp||G.state!=='play')return;
+  const ratio=clamp(G.player.hp/G.player.maxhp,0,1);
+  const crit=ratio<=0.12;
+  const pulse=(crit?0.24:0.16)+(crit?0.12:0.10)*Math.sin(Date.now()/(crit?130:200));
+  const gr=ctx.createRadialGradient(VW/2,HW+VH/2,VH*0.35,VW/2,HW+VH/2,VH*0.95);
+  gr.addColorStop(0,'rgba(0,0,0,0)');
+  gr.addColorStop(1,'rgba(170,10,10,'+pulse.toFixed(2)+')');
+  ctx.fillStyle=gr;ctx.fillRect(0,HW,VW,VH);
+  if(crit){ // thin inner rim so the critical state reads even in bright rooms
+    ctx.strokeStyle='rgba(255,40,40,'+(0.30+0.20*Math.sin(Date.now()/130)).toFixed(2)+')';
+    ctx.lineWidth=3;ctx.strokeRect(2.5,HW+2.5,VW-5,VH-5);
+  }
 }
 function drawOverlayMsg(txt,sub,col){
   ctx.textAlign='center';
@@ -2710,13 +2733,7 @@ function draw(){
   ctx.restore();
   if(shake>0)ctx.restore();
   drawHUD();ctx.__fsOff=false;
-  if(G.lowHp&&G.state==='play'){
-    const pulse=0.16+0.10*Math.sin(Date.now()/200);
-    const gr=ctx.createRadialGradient(VW/2,HW+VH/2,VH*0.35,VW/2,HW+VH/2,VH*0.95);
-    gr.addColorStop(0,'rgba(0,0,0,0)');
-    gr.addColorStop(1,'rgba(170,10,10,'+pulse.toFixed(2)+')');
-    ctx.fillStyle=gr;ctx.fillRect(0,HW,VW,VH);
-  }
+  drawLowHpVignette();
   if(G.state==='play'){ // poison stench vignette while standing in the fen
     const ptx=Math.floor(G.player.x/T),pty=Math.floor(G.player.y/T);
     if(inMap(ptx,pty)&&G.map[pty*MW+ptx]===POIS){
@@ -3417,7 +3434,7 @@ globalThis.__drawProjs=drawProjs;
 globalThis.__drawEnemy=drawEnemy;
 globalThis.__drawTelegraphs=drawTelegraphs;
 globalThis.__drawTfx=drawTfx;
-globalThis.__damageEnemy=damageEnemy;globalThis.__damagePlayer=damagePlayer;globalThis.__bombAtPlayer=bombAtPlayer;globalThis.__fxSparks=fxSparks;globalThis.__fxBoom=fxBoom;globalThis.__getShake=()=>shake;
+globalThis.__damageEnemy=damageEnemy;globalThis.__damagePlayer=damagePlayer;globalThis.__bombAtPlayer=bombAtPlayer;globalThis.__fxSparks=fxSparks;globalThis.__fxBoom=fxBoom;globalThis.__getShake=()=>shake;globalThis.__drawHUD=drawHUD;globalThis.__drawLowHpVignette=drawLowHpVignette;
 globalThis.__aimedBossShots=aimedBossShots;
 globalThis.__radialBossShots=radialBossShots;
 globalThis.__drawPlayer=drawPlayer;
