@@ -1089,6 +1089,7 @@ function damageEnemy(e,dmg,mul,opts){
       att.frenzyT=2;
     }
     if(e.boss){ // mini-boss treasure
+      G.bossSlain=true; // the guardian stays dead through player-death respawns (see killPlayer's wipe guard)
       G.items.push({x:e.x,y:e.y,type:'gold',v:150+(rand()*80|0)});
       G.items.push({x:e.x-18,y:e.y+8,type:'gold',v:120+(rand()*60|0)});
       G.items.push({x:e.x+18,y:e.y+8,type:'potion',sub:'red'});
@@ -1242,6 +1243,12 @@ function killPlayer(pk){
     return;
   }
   G.enemies=[]; G.projs=[];
+  // Restore guardians the wipe just erased. The milestone boss spawns once per level in buildLevel, so
+  // without this a player death deletes the boss fight for the rest of the level. In boss rush, re-spawn
+  // the CURRENT wave boss: an empty room would otherwise let the wave timer (:1470) treat the wipe as a
+  // clear and skip the wave entirely.
+  if(G.rushMode)spawnRushBoss(G.level);
+  else if(G.level%5===0&&G.level<=25&&!OPTS.noboss&&!G.bossSlain)spawnMilestoneBoss(G.level);
   p.hp=p.maxhp; G.hitStop=0;
   placePlayerAtStart(p);
   floater(p.lives+' LIVES LEFT',p.x,p.y-30,'#ff8a8a');
@@ -3421,7 +3428,7 @@ globalThis.__drawProjs=drawProjs;
 globalThis.__drawEnemy=drawEnemy;
 globalThis.__drawTelegraphs=drawTelegraphs;
 globalThis.__drawTfx=drawTfx;
-globalThis.__damageEnemy=damageEnemy;globalThis.__damagePlayer=damagePlayer;globalThis.__bombAtPlayer=bombAtPlayer;globalThis.__fxSparks=fxSparks;globalThis.__fxBoom=fxBoom;globalThis.__getShake=()=>shake;globalThis.__drawHUD=drawHUD;globalThis.__drawLowHpVignette=drawLowHpVignette;
+globalThis.__damageEnemy=damageEnemy;globalThis.__damagePlayer=damagePlayer;globalThis.__bombAtPlayer=bombAtPlayer;globalThis.__fxSparks=fxSparks;globalThis.__fxBoom=fxBoom;globalThis.__getShake=()=>shake;globalThis.__drawHUD=drawHUD;globalThis.__drawLowHpVignette=drawLowHpVignette;globalThis.__spawnRushBoss=spawnRushBoss;
 globalThis.__aimedBossShots=aimedBossShots;
 globalThis.__radialBossShots=radialBossShots;
 globalThis.__drawPlayer=drawPlayer;
