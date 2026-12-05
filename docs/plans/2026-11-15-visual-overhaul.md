@@ -397,7 +397,7 @@ Rollback point:
 - [x] Replace item primitives with a cohesive icon sheet.
 - [x] Animate gold, keys, food, potions, grail, weapons, bombs, wings, cloak, ring, amulet, and portal pads.
 - [x] Add pickup glints without reducing item readability.
-- [ ] Add class-specific attack arcs/projectile sprites.
+- [x] Add class-specific attack arcs/projectile sprites.
 - [x] Add enemy projectile sprites for fire, dark, lightning, bone, orb, poison, and magic.
 - [x] Add attack telegraphs for charges, stomps, cones, radial bursts, and targeted zones.
 - [ ] Add hit sparks, critical-hit effects, shield impacts, guard breaks, explosions, and deaths.
