@@ -5,7 +5,7 @@ Deterministic procedural pixel art (no AI gen): tiles must be seamless and
 readable, so every frame is drawn from a fixed palette + seeded RNG.
 Sheet contract (identical for every theme):
   row0  0 floorA  1 floorB  2 floorVar(cracks) 3 floorVar(accent) 4 ice  5-7 reserved
-  row1  8 wallTop 9 wallFace 10 wallFaceB 11 wallTopB  12-15 reserved
+  row1  8 wallTop 9 wallFace 10 wallFaceB 11 wallTopB  12 wallTopIn 13 wallTopInB  14-15 reserved
   row2  16 doorClosed 17 doorLocked 18-20 doorOpenFx0-2  21-23 reserved
   row3  24 lava0 25 lava1 26 crumble0 27 crumble1 28 crumble2 29 hole 30 pois0 31 pois1
   row4  32 torch0 33 torch1 34 bones 35 rubble 36 urn 37 chain 38 crystal 39 banner
@@ -247,12 +247,13 @@ def tile_door(img, ox, oy, pal, kind, seed):
         return
     # closed / locked: plank door with iron bands
     noise_fill(px, ox, oy, pal['shade'], seed, joint=False)
+    seam = mix(shade(dark, 0.9), wood[0], 0.5)  # softened: hard seams read as bars (QA)
     for y in range(2, T - 1):
         for x in range(2, T - 2):
             plank = (x - 2) // 7
             c = wood[(plank + (x - 2) % 7 * 3) % 4]
             if (x - 2) % 7 == 6:
-                c = shade(dark, 0.9)
+                c = seam
             put(px, ox + x, oy + y, c)
     for x in range(1, T - 1):  # frame
         put(px, ox + x, oy + 1, shade(pal['edge'], 0.9))
@@ -267,6 +268,11 @@ def tile_door(img, ox, oy, pal, kind, seed):
                 put(px, ox + x, oy + y, metal[(x + y) % 3])
         for x in range(3, T - 3, 6):
             put(px, ox + x, oy + by + 1, shade(pal['metalDk'], 1.4))
+    for (dx, dy) in [(1, 0), (2, 0), (0, 1), (3, 1), (0, 2), (3, 2), (1, 3), (2, 3)]:
+        put(px, ox + 22 + dx, oy + 14 + dy, metal[2])  # ring handle: openable affordance
+    for dy in (15, 16):
+        for dx in (23, 24):
+            put(px, ox + dx, oy + dy, shade(pal['metalDk'], 1.2))
     if kind == 'locked':
         for y in range(13, 20):  # lock plate
             for x in range(12, 20):
@@ -554,12 +560,30 @@ def _sin(a):
     return math.sin(a)
 
 # ---------------------------------------------------------------- sheet assembly
+def tile_wall_top_in(img, ox, oy, pal, variant, seed):
+    """Interior wall mass: staggered cut-stone blocks with strong mortar —
+    clearly masonry, never a repeating stripe (QA: 'strata bleeding across
+    the canvas'). Stagger is 8px (half a 16px block); +16 would be a no-op."""
+    px = img.load()
+    base = pal['wallA'] if variant % 2 == 0 else pal['wallB']
+    noise_fill(px, ox, oy, base, seed, joint=False)
+    rng = random.Random(seed * 15485863 + variant + 4096)
+    speckle(px, ox, oy, rng, shade(base, 1.3), 5)
+    mortar = shade(pal['shade'], 1.1)
+    for y in range(T):
+        off = 8 if (y // 16) % 2 else 0
+        for x in range(T):
+            if y % 16 == 0 or (x + off) % 16 == 0:
+                put(px, ox + x, oy + y, mortar)
+
 def build_sheet(theme):
     pal = PAL[theme]
     img = Image.new('RGBA', SHEET, (0, 0, 0, 0))
     def at(f):
         return ((f % COLS) * T, (f // COLS) * T)
-    seed = hash(theme) & 0xFFFF
+    # stable seed — Python's hash() is per-process randomized; regeneration
+    # must be byte-identical for audit/rollback (verify: run twice, sha256).
+    seed = sum(ord(c) * (i + 7) for i, c in enumerate(theme)) & 0xFFFF
     tile_floor(img, *at(0), pal, 0, seed + 1)
     tile_floor(img, *at(1), pal, 1, seed + 2)
     tile_floor(img, *at(2), pal, 2, seed + 3)
@@ -569,6 +593,8 @@ def build_sheet(theme):
     tile_wall_face(img, *at(9), pal, 0, seed + 9, theme)
     tile_wall_face(img, *at(10), pal, 1, seed + 10, theme)
     tile_wall_top(img, *at(11), pal, 1, seed + 11)
+    tile_wall_top_in(img, *at(12), pal, 0, seed + 12)
+    tile_wall_top_in(img, *at(13), pal, 1, seed + 13)
     tile_door(img, *at(16), pal, 'closed', seed + 16)
     tile_door(img, *at(17), pal, 'locked', seed + 17)
     tile_door(img, *at(18), pal, 'open0', seed + 18)
