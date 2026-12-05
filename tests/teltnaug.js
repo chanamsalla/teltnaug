@@ -1039,7 +1039,10 @@ function damageEnemy(e,dmg,mul,opts){
     if(Math.abs(fa)<1.22){ // shielded front: chip damage only
       dmg*=0.2; e.guard--;
       floater('CLANG!',e.x,e.y-22,'#c8d8ff');
-      if(e.guard<=0){e.stunT=3;floater('GUARD BROKEN!',e.x,e.y-34,'#ffe870');ach('guard');}
+      fxSparks(e.x+Math.cos(fa+e.face)*e.r,e.y+Math.sin(fa+e.face)*e.r,5,170,'#c8d8ff',0.28,2); // sparks skid off the shield face toward the attacker
+      if(e.guard<=0){e.stunT=3;floater('GUARD BROKEN!',e.x,e.y-34,'#ffe870');
+        fxSparks(e.x,e.y,16,260,'#c8d8ff',0.5,3);fxSparks(e.x,e.y,8,120,'#ffe870',0.6,2); // guard shatter
+        shake=Math.max(shake||0,4);ach('guard');}
     }
   }
   if(opts.crit===true){
@@ -1055,6 +1058,8 @@ function damageEnemy(e,dmg,mul,opts){
   if(!opts.quiet)floater((opts.critHit?'CRIT -':'-')+Math.round(dmg),e.x,e.y-14,opts.critHit?'#ffce2a':'#ff9a6a');
   const a=Math.atan2(e.y-att.y,e.x-att.x);
   e.kbx+=Math.cos(a)*230*(mul||1); e.kby+=Math.sin(a)*230*(mul||1);
+  if(!opts.quiet&&dmg>0)fxSparks(e.x-Math.cos(a)*(e.r+2),e.y-Math.sin(a)*(e.r+2),opts.critHit?9:3,opts.critHit?260:150,opts.critHit?'#ffce2a':'#ffd8a0',opts.critHit?0.38:0.22,opts.critHit?3:2); // contact sparks; crits land as a gold burst
+  if(opts.critHit)shake=Math.max(shake||0,2);
   if(e.hp<=0){
     if(e.final&&!G.ascended&&G.runDeaths===0){ // HOLLOW CROWN: undefeated, Sabbra refuses to die
       G.ascended=true; e.hp=Math.round(e.hpMax*0.4); e.ascend=true; e.col='#fff2c8';
@@ -1067,6 +1072,7 @@ function damageEnemy(e,dmg,mul,opts){
     SND.kill();
     bestiaryKill(e); // lifetime counts + achievements (Task 25)
     G.hitStop=Math.max(G.hitStop||0,0.033);
+    tfxPush({kind:'ring',x:e.x,y:e.y,col:e.boss?'#ffd85a':e.type==='ghost'?'#9ac8ff':'#e8e0c8',t:Date.now()}); // death shockwave ring
     for(let i=0;i<10;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*180,vy:(rand()-0.5)*180,life:.5,col:e.type==='ghost'?'#9ac8ff':'#e8e0c8',size:3});
     if(rand()<0.32)G.items.push({x:e.x,y:e.y,type:'gold',v:3+(rand()*17|0)});
     else if(rand()<0.04)G.items.push({x:e.x,y:e.y,type:'wings'});
@@ -1091,6 +1097,7 @@ function damageEnemy(e,dmg,mul,opts){
     if(e.final)campaignVictory(e.ascend?'THE HOLLOW CROWN IS YOURS!':'SABBRA ASCENDANT FALLS!',e.x,e.y-60,!!e.ascend);
     if(e.expl&&G.players.some(q=>!q.dead&&dist(q.x,q.y,e.x,e.y)<140)){ // imp chain-detonates near a hero
       shake=Math.max(shake||0,6);SND.door();
+      fxBoom(e.x,e.y,'#ff8040');
       for(let i=0;i<20;i++)G.parts.push({x:e.x,y:e.y,vx:(rand()-0.5)*380,vy:(rand()-0.5)*380,life:.5,col:rand()<.5?'#ff5a3a':'#ffae42',size:4});
       for(const q of G.players) if(!q.dead&&dist(q.x,q.y,e.x,e.y)<50+q.r)damagePlayer(12,e.x,e.y,q);
     }
@@ -1217,6 +1224,7 @@ function killPlayer(pk){
   const p=pk||G.player;
   p.lives--; SND.die(); shake=10;
   for(let i=0;i<24;i++)G.parts.push({x:p.x,y:p.y,vx:(rand()-0.5)*300,vy:(rand()-0.5)*300,life:.8,col:CLASSES[p.cls].col,size:4});
+  tfxPush({kind:'ring',x:p.x,y:p.y,col:'#ff5a3a',t:Date.now()}); // hero-down shockwave ring
   if(p.lives<0){
     p.dead=true; // body stays where it fell — a teammate can revive it (Task 23)
     if(!p.ally)G.runDeaths=(G.runDeaths||0)+1; // a flawless run is now stained: no Ascension
@@ -1399,6 +1407,7 @@ function bombAtPlayer(pk){ // pk lets the host detonate at the guest's hero (P2)
   const p=pk||G.player;
   if(p.bombs<=0||G.state!=='play')return;
   p.bombs--; shake=8; SND.door();
+  tfxPush({kind:'ring',x:p.x,y:p.y,col:'#ffae42',t:Date.now()}); // blast ring ~96px: the bomb's damage radius is 70
   for(const d of G.doors.slice()){
     const inBlast=d.tiles.some(([tx,ty])=>{
       if(!inMap(tx,ty)||G.map[ty*MW+tx]!==DOOR)return false;
@@ -2190,16 +2199,29 @@ function drawTelegraphs(e){
 // guests still see the projectile spray plus the boss windup/cast sprite frames).
 const TFX_COL={fire:'#ff8040',dark:'#a060ff',zap:'#80c0ff',bone:'#e8e0c8',orb:'#ff70d0',poison:'#8ad040',magic:'#c090ff'};
 function tfxPush(f){(G.tfx=G.tfx||[]).push(f);}
+// Phase 6: combat impact FX — host-local cosmetics only (G.parts/G.tfx follow the
+// doorFx precedent: never synced, never in snapshots). These never change damage,
+// timing, or hit detection; boom radius (~158px) matches the imp chain blast (140).
+function fxSparks(x,y,n,speed,col,life,size){
+  for(let i=0;i<n;i++){const a=rand()*6.283,s=speed*(0.4+rand()*0.6);
+    G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:life*(0.6+rand()*0.4),col,size:size||3});}
+}
+function fxBoom(x,y,col){tfxPush({kind:'boom',x,y,col:col||'#ff8040',t:Date.now()});}
 function drawTfx(){
   if(!G.tfx||!G.tfx.length)return;
   const now=Date.now();
-  G.tfx=G.tfx.filter(f=>now-f.t<(f.kind==='cone'?260:340));
+  G.tfx=G.tfx.filter(f=>now-f.t<(f.kind==='cone'?260:f.kind==='boom'?300:340));
   for(const f of G.tfx){
-    const life=f.kind==='cone'?260:340,age=(now-f.t)/life,fx=px(f.x),fy=py(f.y);
+    const life=f.kind==='cone'?260:f.kind==='boom'?300:340,age=(now-f.t)/life,fx=px(f.x),fy=py(f.y);
     ctx.save();
     if(f.kind==='ring'){
       ctx.strokeStyle=f.col;ctx.globalAlpha=(1-age)*0.55;ctx.lineWidth=3-age*2;
       ctx.beginPath();ctx.arc(fx,fy,12+age*84,0,7);ctx.stroke();
+    }else if(f.kind==='boom'){
+      ctx.strokeStyle=f.col;ctx.globalAlpha=(1-age)*0.7;ctx.lineWidth=4-age*3;
+      ctx.beginPath();ctx.arc(fx,fy,8+age*150,0,7);ctx.stroke();
+      ctx.globalAlpha=(1-age)*0.25;ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(fx,fy,4+age*90,0,7);ctx.stroke();
     }else{
       ctx.translate(fx,fy);ctx.rotate(f.ang);
       ctx.fillStyle=f.col;ctx.globalAlpha=(1-age)*0.30;
@@ -3382,6 +3404,7 @@ globalThis.__drawProjs=drawProjs;
 globalThis.__drawEnemy=drawEnemy;
 globalThis.__drawTelegraphs=drawTelegraphs;
 globalThis.__drawTfx=drawTfx;
+globalThis.__damageEnemy=damageEnemy;globalThis.__damagePlayer=damagePlayer;globalThis.__bombAtPlayer=bombAtPlayer;globalThis.__fxSparks=fxSparks;globalThis.__fxBoom=fxBoom;globalThis.__getShake=()=>shake;
 globalThis.__aimedBossShots=aimedBossShots;
 globalThis.__radialBossShots=radialBossShots;
 globalThis.__drawPlayer=drawPlayer;
