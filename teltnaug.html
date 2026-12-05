@@ -374,7 +374,7 @@ const CLASSES=[
 ];
 
 /* ---------------- global state ---------------- */
-let G={state:'title'};
+let G={state:'title',titleSel:0};
 const WORLD_STATES=['play','trans','cards','shop','over','win','entry']; // the only states with a live world; menu states may run on a bare G
 let lastT=0, shake=0, doorCd=0, visibilityPaused=false;
 const keys={};
@@ -3052,7 +3052,155 @@ function drawEntry(){
   ctx.fillText('← → pick slot     ↑ ↓ change letter     ENTER carve your name',VW/2,cy+90);
   ctx.textAlign='left';
 }
+/* ---- phase 8 §1: title screen — animated backdrop, two-column layout, focus cursor.
+   Render-only by construction: every animation is a pure function of Date.now() (no rand(),
+   no sim state, no protocol change), all heavy art is cached in TART on first use, and every
+   failure path degrades to the plain old title (drawTitleLegacy is kept as the rollback
+   point until Phase 8 verification closes). Keyboard shortcuts 1-5/H/M/O/C/D/R/A/G are
+   unchanged — arrows + SPACE only ADD a visible focus/selection layer on top. ---- */
+const TART={logo:null,glow:null,vig:null,grad:null,fails:0,tried:false};
+const TITLE_ITEMS=[...CLASSES.map((c,i)=>({kind:'class',i})),
+  {kind:'net'},{kind:'coop'},{kind:'merch'},{kind:'opts'},{kind:'ach'},{kind:'scores'},{kind:'daily'},{kind:'rush'}];
+const TIT_ACTIONS=[
+  {k:'G',label:'ONLINE CO-OP',primary:true,desc:'host or join a 4-letter room over the internet relay',get:()=>null},
+  {k:'C',label:'LOCAL CO-OP',desc:'arm couch co-op — P2 then joins a run with ENTER',get:()=>G.pendingP2?'ARMED — P2: ENTER':''},
+  {k:'M',label:'MERCHANT',desc:'spend souls on permanent class unlocks',get:()=>'souls: '+SOULS},
+  {k:'O',label:'OPTIONS',desc:'keys, sound, lighting, reduced effects',get:()=>null},
+  {k:'A',label:'ACHIEVEMENTS',desc:'achievements and the kill bestiary',get:()=>null},
+  {k:'H',label:'HIGH SCORES',desc:'local boards: classic, daily, boss rush',get:()=>null},
+  {k:'D',label:'DAILY CHALLENGE',desc:'one shared seeded run per day — no souls banked',get:()=>{const o=dailyLoad();return G.dailyMode?'ON — seed '+dailySeed():o.rows.length?'best '+o.rows[0].s+' · streak '+o.streak:'';}},
+  {k:'R',label:'BOSS RUSH',desc:'endless mini-boss waves — no souls',get:()=>G.rushMode?'ON — endless':''},
+];
+function titEnsure(){ // build cached canvases once; any failure pins TART.fails and the plain fallback renders
+  if(TART.tried)return;TART.tried=true;
+  try{
+    TART.grad=ctx.createLinearGradient(0,0,0,cvs.height);
+    TART.grad.addColorStop(0,'#120d1e');TART.grad.addColorStop(.5,'#150e17');TART.grad.addColorStop(1,'#0a0712');
+    let c=document.createElement('canvas');c.width=c.height=64;
+    let g=c.getContext('2d');if(!g)throw 0;
+    let r=g.createRadialGradient(32,32,2,32,32,32);
+    r.addColorStop(0,'rgba(255,176,84,.5)');r.addColorStop(.45,'rgba(255,140,54,.16)');r.addColorStop(1,'rgba(255,120,40,0)');
+    g.fillStyle=r;g.fillRect(0,0,64,64);TART.glow=c;
+    c=document.createElement('canvas');c.width=760;c.height=120;
+    g=c.getContext('2d');if(!g)throw 0;
+    g.textAlign='center';g.font='bold 84px monospace';
+    g.fillStyle='#4a0e0e';g.fillText('TELTNAUG',384,90);
+    g.fillStyle='#e83a3a';g.fillText('TELTNAUG',380,86);
+    g.save();g.globalCompositeOperation='source-atop';
+    const bv=g.createLinearGradient(0,16,0,92);
+    bv.addColorStop(0,'rgba(255,208,170,.45)');bv.addColorStop(.5,'rgba(255,150,110,.08)');bv.addColorStop(1,'rgba(90,14,14,.3)');
+    g.fillStyle=bv;g.fillRect(0,0,760,120);g.restore();
+    TART.logo=c;
+    c=document.createElement('canvas');c.width=VW;c.height=cvs.height;
+    g=c.getContext('2d');if(!g)throw 0;
+    const v=g.createRadialGradient(VW/2,cvs.height*.45,cvs.height*.4,VW/2,cvs.height*.45,cvs.height*.98);
+    v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.5)');
+    g.fillStyle=v;g.fillRect(0,0,VW,cvs.height);
+    TART.vig=c;
+  }catch(e){TART.fails++;TART.logo=TART.glow=TART.vig=null;}
+}
+function titleActivate(){ // SPACE on the focused item — mirrors each hotkey's semantics exactly
+  const it=TITLE_ITEMS[(G.titleSel||0)%TITLE_ITEMS.length];
+  if(it.kind==='class'){const c=CLASSES[it.i];if(c.locked&&!UNLOCKS[c.locked]){SND.locked();return;}startRun(it.i);return;}
+  if(it.kind==='net'){G.state='netmenu';SND.key();}
+  else if(it.kind==='coop'){G.pendingP2=!G.pendingP2;SND.key();}
+  else if(it.kind==='merch'){G.state='merchant';}
+  else if(it.kind==='opts'){G.state='opts';G.optSel=0;G.optCap=false;SND.key();}
+  else if(it.kind==='ach'){G.state='ach';SND.key();}
+  else if(it.kind==='scores'){G.state='scores';}
+  else if(it.kind==='daily'){G.dailyMode=!G.dailyMode;SND.key();}
+  else if(it.kind==='rush'){G.rushMode=!G.rushMode;SND.key();}
+}
+function drawTitleBg(now){ // gradient + two flickering torch glows + drifting motes + vignette — all pure f(now)
+  titEnsure();
+  ctx.fillStyle=TART.grad||'#0e0a18';ctx.fillRect(0,0,VW,cvs.height);
+  if(TART.glow){
+    const fx=OPTS.reducedfx?0:.28;
+    ctx.globalAlpha=Math.max(.35,.74+fx*(Math.sin(now/210)*.6+Math.sin(now/67+1.7)*.4));
+    ctx.drawImage(TART.glow,10,-20,300,300);
+    ctx.globalAlpha=Math.max(.35,.74+fx*(Math.sin(now/190+2.3)*.6+Math.sin(now/71+4.1)*.4));
+    ctx.drawImage(TART.glow,650,-20,300,300);
+    ctx.globalAlpha=1;
+  }
+  if(!OPTS.reducedfx){
+    for(let i=0;i<16;i++){
+      const h1=((i*2654435761)>>>0)%997/997, h2=((i*40503)>>>0)%991/991;
+      const mx=((h1*VW+now*.006*(.4+h2))%VW+VW)%VW;
+      const my=cvs.height+20-((now*(.010+.014*h2)+i*83)%(cvs.height+60));
+      ctx.fillStyle='rgba(255,205,150,'+(.16+.14*Math.sin(now/420+i*2.1)).toFixed(3)+')';
+      ctx.fillRect(mx,my,2,2);
+    }
+  }
+  if(TART.vig)ctx.drawImage(TART.vig,0,0);
+}
+function titCap(x,y,label,col,dim){ // keycap box — makes every shortcut visibly discoverable
+  ctx.fillStyle='rgba(24,18,30,.85)';ctx.fillRect(x-13,y-14,26,23);
+  ctx.strokeStyle=dim?'#6a5a4a':col;ctx.lineWidth=1.5;ctx.strokeRect(x-13.5,y-14.5,27,24);ctx.lineWidth=1;
+  ctx.fillStyle=dim?'#c8b898':'#ffe8c8';ctx.font='bold 14px monospace';ctx.textAlign='center';
+  ctx.fillText(label,x,y+3);
+}
 function drawTitle(){
+  const now=Date.now();
+  drawTitleBg(now);
+  ctx.textBaseline='alphabetic';
+  if(TART.logo)ctx.drawImage(TART.logo,VW/2-380,16);
+  else{ctx.textAlign='center';ctx.fillStyle='#4a0e0e';ctx.font='bold 84px monospace';ctx.fillText('TELTNAUG',VW/2+5,106);
+    ctx.fillStyle='#e83a3a';ctx.fillText('TELTNAUG',VW/2,102);}
+  ctx.textAlign='center';
+  ctx.fillStyle='#c8b090';ctx.font='16px monospace';
+  ctx.fillText('an atari-1985-flavored dungeon crawl',VW/2,158);
+  if(HS.length){ctx.fillStyle='#b09868';ctx.font='13px monospace';
+    ctx.fillText('top runs   '+HS.slice(0,3).map((e,i)=>(i+1)+'. '+e.n+' '+e.s).join('     '),VW/2,182);}
+  const sel=(G.titleSel||0)%TITLE_ITEMS.length;
+  ctx.font='bold 15px monospace';
+  ctx.fillStyle='#e8c87a';ctx.fillText('— SOLO DESCENT —',250,214);
+  ctx.fillStyle='#8ab8e8';ctx.fillText('— PARTY & SETTINGS —',710,214);
+  ctx.strokeStyle='rgba(232,200,122,.25)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(96,222);ctx.lineTo(470,222);ctx.moveTo(516,222);ctx.lineTo(900,222);ctx.stroke();
+  CLASSES.forEach((c,i)=>{ // left column: solo class picks with keycaps 1-5
+    const y=240+i*38,unl=!c.locked||UNLOCKS[c.locked],f=sel===i;
+    if(f){ctx.fillStyle='rgba(255,220,130,.10)';ctx.fillRect(96,y-21,374,30);
+      ctx.strokeStyle='rgba(255,216,90,.45)';ctx.strokeRect(96.5,y-20.5,373,29);
+      ctx.fillStyle='#ffd85a';ctx.font='bold 16px monospace';ctx.textAlign='center';ctx.fillText('\u25b6',108,y+2);}
+    titCap(134,y,String(i+1),c.col,unl);
+    ctx.textAlign='left';ctx.font='bold 19px monospace';
+    ctx.fillStyle=unl?c.col:'#9a8a78';ctx.fillText(c.name,158,y+7);
+    ctx.font='13px monospace';
+    if(unl){ctx.fillStyle='#a89880';ctx.fillText('hp '+c.hp+'  spd '+c.spd,268,y+6);}
+    else{ctx.fillStyle='#c87a6a';ctx.fillText('[LOCKED]  M = merchant',268,y+6);}
+  });
+  TIT_ACTIONS.forEach((a,i)=>{ // right column: party/settings actions, each showing its hotkey
+    const y=238+i*28,f=sel===5+i;
+    if(f){ctx.fillStyle='rgba(140,190,255,.10)';ctx.fillRect(516,y-18,384,27);
+      ctx.strokeStyle='rgba(140,190,255,.45)';ctx.strokeRect(516.5,y-17.5,383,26);
+      ctx.fillStyle='#9ac8ff';ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText('\u25b6',528,y+2);}
+    if(a.primary&&!f){ctx.strokeStyle='rgba(154,200,255,.5)';ctx.lineWidth=1.5;ctx.strokeRect(516.5,y-18.5,383,28);ctx.lineWidth=1;}
+    titCap(552,y,a.k,'#9ac8ff',true);
+    ctx.textAlign='left';ctx.font='bold 16px monospace';
+    ctx.fillStyle=a.primary?'#cfe4ff':'#d8c8a8';ctx.fillText(a.label,576,y+5);
+    const st=a.get();
+    if(st){ctx.font='bold 12px monospace';
+      ctx.fillStyle=a.k==='D'?'#7ae8a8':a.k==='R'?'#ff8a5a':a.k==='C'?'#ffd85a':'#a89880';
+      ctx.fillText(st,742,y+4);}
+  });
+  const it=TITLE_ITEMS[sel]; // detail line: focused item's perk/description — fixed y, zero layout shift
+  ctx.textAlign='center';ctx.font='13px monospace';ctx.fillStyle='#d8c8a8';
+  if(it.kind==='class'){const c=CLASSES[it.i];
+    ctx.fillText(!c.locked||UNLOCKS[c.locked]?c.perk+'   —   SPACE or '+(it.i+1)+' to start'
+      :'locked — costs '+((UNLOCK_ITEMS.find(x=>x.id===c.locked)||{cost:'?'}).cost)+' souls, M = merchant',VW/2,456);}
+  else ctx.fillText(TIT_ACTIONS[sel-5].desc+'   —   SPACE',VW/2,456); // action items are indices 5..12, mirroring TIT_ACTIONS
+  if(NET.err){ctx.fillStyle='#ff9a8a';ctx.font='bold 14px monospace';ctx.fillText('\u26a0 '+NET.err,VW/2,480);}
+  ctx.fillStyle='#a89880';ctx.font='13px monospace';
+  ctx.fillText('UP/DOWN move focus   SPACE activate   1-5 instant start',VW/2,502);
+  ctx.fillText('keys:  H scores   M merchant   O options   A feats   G online   D daily   R rush   C co-op',VW/2,520);
+  ctx.fillStyle='#8a7a68';ctx.font='12px monospace';
+  ctx.fillText('ARROWS/WASD move   SPACE attack   SHIFT dash (Elf)   P pause',VW/2,542);
+  ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,560);
+  ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,578);
+  ctx.textAlign='left';
+}
+/* drawTitleLegacy — the pre-phase-8 title renderer, kept verbatim as the rollback point. */
+function drawTitleLegacy(){
   ctx.textAlign='center';
   ctx.fillStyle='#8a1a1a';ctx.font='bold 84px monospace';
   ctx.fillText('TELTNAUG',VW/2+5,150+5);
@@ -3168,6 +3316,9 @@ function onKeyDown(e){
     else if(k==='r'||k==='R'){G.rushMode=!G.rushMode;SND.key();} // boss rush: endless mini-boss waves (Task 26)
     else if(k==='a'||k==='A'){G.state='ach';SND.key();} // achievements + bestiary (Task 25)
     else if(k==='g'||k==='G'){G.state='netmenu';SND.key();} // online co-op (Task 27)
+    else if(k==='ArrowUp'){G.titleSel=((G.titleSel||0)+TITLE_ITEMS.length-1)%TITLE_ITEMS.length;SND.tick();} // phase 8 §1: focus cursor — arrows ADD navigation; every hotkey above is unchanged
+    else if(k==='ArrowDown'){G.titleSel=((G.titleSel||0)+1)%TITLE_ITEMS.length;SND.tick();}
+    else if(k===' '){titleActivate();} // SPACE activates the focused item with the same semantics as its hotkey
   }else if(G.state==='netmenu'){
     if(k==='Escape'){G.state='title';SND.key();}
     else if(k==='h'||k==='H'){NET.url=netUrl();netOpen(netCode(),'host');SND.key();}
@@ -3251,11 +3402,11 @@ function onKeyDown(e){
       }else G.state='scores';
     }else if(k==='e'||k==='E'){ G.state='trans'; G.transT=1.6; SND.key(); } // endless mode: keep descending
   }else if(G.state==='scores'){
-    if(k==='Enter'||k==='Escape'||k==='h'||k==='H') G={state:'title'};
+    if(k==='Enter'||k==='Escape'||k==='h'||k==='H') G={state:'title',titleSel:G.titleSel||0}; // keep the title focus cursor across menu visits
   }else if(G.state==='ach'){
     if(k==='Enter'||k==='Escape'||k==='h'||k==='H'||k==='a'||k==='A') G.state='title';
   }else if(G.state==='over'){
-    if(k==='Enter'){ if(typeof NET!=='undefined'&&NET.role)netLeave(); G={state:'title'}; } // ending an online run closes the room for the peer
+    if(k==='Enter'){ if(typeof NET!=='undefined'&&NET.role)netLeave(); G={state:'title',titleSel:G.titleSel||0}; } // ending an online run closes the room for the peer
   }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')&&NET.role!=='guest'){
     G.paused=!G.paused; // the guest pausing would only freeze its own mirror while the host sim runs on — no-op
   }else if((k==='e'||k==='E')&&G.state==='play'&&!G.paused&&NET.role!=='guest'&&G.altarRoom&&!G.altarUsed){
@@ -3297,6 +3448,7 @@ function pollGamepad(){
   if(padPressed(gp,12))keys.padU=true;
   if(padPressed(gp,13))keys.padD=true;
   keys.padA=padPressed(gp,0);
+  if(G.state==='title'){if(padEdge(gp,12))onKeyDown({key:'ArrowUp',preventDefault(){}});if(padEdge(gp,13))onKeyDown({key:'ArrowDown',preventDefault(){}});} // d-pad drives the title focus cursor; A still confirms (= H/scores), unchanged
   if(padEdge(gp,0)&&G.state!=='play'&&G.state!=='trans')onKeyDown({key:'Enter',preventDefault(){}}); // A confirms in every menu
   if((padEdge(gp,2)||padEdge(gp,1))&&G.state==='play'&&!G.paused){
     if(NET.role==='guest')NET.inEdgeDash=1; // guest elf-dash rides the wire; local execution would be a phantom
@@ -3589,6 +3741,7 @@ globalThis.__drawTelegraphs=drawTelegraphs;
 globalThis.__drawTfx=drawTfx;
 globalThis.__damageEnemy=damageEnemy;globalThis.__damagePlayer=damagePlayer;globalThis.__bombAtPlayer=bombAtPlayer;globalThis.__fxSparks=fxSparks;globalThis.__fxBoom=fxBoom;globalThis.__getShake=()=>shake;globalThis.__drawHUD=drawHUD;globalThis.__drawLowHpVignette=drawLowHpVignette;globalThis.__spawnRushBoss=spawnRushBoss;
 globalThis.__lightStats=()=>litStats;globalThis.__lightCfg=LIGHT_CFG;globalThis.__litTint=LIT_TINT;globalThis.__ambCfg=AMB_CFG;globalThis.__litCaches=()=>({torches:litTorches,lava:litLava});globalThis.__drawLighting=drawLighting;globalThis.__drawAmbient=drawAmbient;globalThis.__drawEnemyShadow=drawEnemyShadow;
+globalThis.__titleNav=()=>({sel:(G.titleSel||0),items:TITLE_ITEMS.length});globalThis.__titleActivate=titleActivate;globalThis.__tart=()=>({fails:TART.fails,tried:TART.tried,logo:!!TART.logo,glow:!!TART.glow,vig:!!TART.vig,grad:!!TART.grad});globalThis.__titleItems=TITLE_ITEMS;globalThis.__tartReset=()=>{TART.tried=false;TART.fails=0;TART.logo=TART.glow=TART.vig=TART.grad=null;};
 globalThis.__aimedBossShots=aimedBossShots;
 globalThis.__radialBossShots=radialBossShots;
 globalThis.__drawPlayer=drawPlayer;
