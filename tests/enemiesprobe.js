@@ -19,6 +19,17 @@ function start(cls){
   g.player.ang=0; g.player.dirx=1; g.player.diry=0;
   return g;
 }
+// Random worlds can box the mage in: the blink tries 30 random candidates and
+// SILENTLY gives up if all hit walls — a world-luck flake, not a regression.
+// Carve a guaranteed-open disc around the player so blink tests are deterministic.
+function carve(g,cx,cy,radPx){
+  const T=32,MW=64,MH=44,r=Math.ceil(radPx/T);
+  const x0=Math.floor(cx/T),y0=Math.floor(cy/T);
+  for(let ty=y0-r;ty<=y0+r;ty++)for(let tx=x0-r;tx<=x0+r;tx++){
+    if(tx<1||ty<1||tx>=MW-1||ty>=MH-1)continue;
+    g.map[ty*MW+tx]=0;
+  }
+}
 const base=(o)=>Object.assign({spd:0,dmg:8,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby:0,hit:0,ang:0,status:{},
   shield:false,guard:0,face:0,tp:false,tpCd:0,poison:false,expl:false},o);
 
@@ -27,6 +38,7 @@ const base=(o)=>Object.assign({spd:0,dmg:8,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby
   const g=start(0); const p=g.player;
   const e=base({type:'mage',x:p.x+50,y:p.y,r:11,hp:9999,tp:true,orb:true});
   g.enemies.push(e);
+  carve(g,p.x,p.y,420); // open disc: blink candidates (<=320px out, mage 50px away) always find a legal spot
   step(2);
   const d=Math.hypot(e.x-p.x,e.y-p.y);
   ok('mage teleports on proximity', d>140, 'distance after contact: '+d.toFixed(0)+'px (was 50)');
@@ -37,6 +49,7 @@ const base=(o)=>Object.assign({spd:0,dmg:8,shoot:false,sc:99,wx:0,wt:9,kbx:0,kby
   const g=start(0); const p=g.player;
   const e=base({type:'mage',x:p.x+50,y:p.y,r:11,hp:9999,tp:true,orb:true,spd:0});
   g.enemies.push(e);
+  carve(g,p.x,p.y,420); // guarantee the precondition blink fires (silent give-up would fake a cooldown violation)
   step(2);                       // first blink fires
   const x1=e.x,y1=e.y;
   p.x=x1-40;p.y=y1;              // chase: stand right on him again
