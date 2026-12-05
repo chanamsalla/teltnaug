@@ -202,8 +202,9 @@ const OPT_ROWS=[
   {id:'touch',label:'TOUCH CONTROLS',cycle:true},
   {id:'touchspd',label:'TOUCH MOVE SPEED',cycle:['slow','normal','fast']},
   {id:'reducedfx',label:'REDUCED EFFECTS'},
+  {id:'lighting',label:'LIGHTING'},
 ];
-const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto',touchspd:'slow',reducedfx:false}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score
+const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering
 let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
@@ -214,7 +215,7 @@ function optsLoad(){
     const saved=JSON.parse(s);
     if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
       for(const k of ['attack','dash','pause'])if(typeof saved[k]==='string'&&saved[k].length)next[k]=saved[k];
-      for(const k of ['drain','gentle','noboss','reducedfx'])if(typeof saved[k]==='boolean')next[k]=saved[k];
+      for(const k of ['drain','gentle','noboss','reducedfx','lighting'])if(typeof saved[k]==='boolean')next[k]=saved[k];
     }
   }catch(e){}
   Object.assign(OPTS,next);
@@ -2243,6 +2244,7 @@ function drawTfx(){
 function drawEnemy(e){
   const x=px(e.x), y=py(e.y);
   if(x<-40||y<HW-40||x>VW+40||y>VH+40)return;
+  drawEnemyShadow(e); // Phase 7: grounded/flying soft oval shadow, under ground telegraphs
   drawTelegraphs(e); // ground markers under everything this enemy draws
   const flash=e.hit>0;
   if(e.boss){
@@ -2724,6 +2726,8 @@ function draw(){
   drawProjs();
   for(const q of G.parts){ctx.globalAlpha=clamp(q.life*2,0,1);ctx.fillStyle=q.col;ctx.fillRect(px(q.x),py(q.y),q.size,q.size);}
   ctx.globalAlpha=1;
+  drawLighting(); // Phase 7: darkness mask sits over world+particles but under damage numbers
+  drawAmbient();  // theme haze, pure f(index,time); skipped under reduced effects
   ctx.font='bold 13px monospace';
   for(const f of G.floaters){ctx.globalAlpha=clamp(f.life,0,1);ctx.fillStyle=f.col;ctx.textAlign='center';ctx.fillText(f.txt,px(f.x),py(f.y));}
   ctx.globalAlpha=1;ctx.textAlign='left';
@@ -2781,6 +2785,145 @@ function drawShop(){
   ctx.fillText(controls,VW/2,VH/2+150);
   ctx.textAlign='left';
 }
+/* ---- Phase 7: lighting & atmosphere — render-only, no simulation impact ----
+   tests/lightingprobe.js pins the invariants:
+   - darkness mask = half-res offscreen buffer, per-theme ambient tint, punched out by
+     cached radial blobs => zero per-frame gradient creation after the warmup frame
+   - light sources derive only from the map (tileHash props via envPropFrame, lava tiles),
+     player positions (mirrored snapshots for guests) and boss entities => host/guest identical
+   - OPTS.lighting is the global toggle = rollback to unlit rendering; if offscreen-canvas
+     support is missing, lighting disables itself silently (safe fallback, never blank)
+   - ambient theme particles are pure f(index, time): no rand() consumption, no allocation
+   - stats.torches/lava count cached sources (pre-cull); torches/lava/players/bosses draw
+     counts are bounded by camera culling inside put()/toL() */
+const LIGHT_CFG={bufW:480,bufH:288,torchR:92,lavaR:70,playerR:120,bossR:92,glowA:.07,flicker:.07};
+const LIT_TINT={'CRYPT':[10,14,24,.56],'CATACOMBS':[16,12,8,.58],"DRAGON'S LAIR":[22,8,4,.52],'ICE CRYPT':[8,14,26,.62],'TOXIC FEN':[10,18,8,.56]}; // per-theme ambient darkness+tint; ICE CRYPT is the darkest theme — probe caps its alpha at .62 and playerR at >=110 for readability
+const AMB_CFG={'CRYPT':{kind:'dust',n:16,col:'200,196,180'},'CATACOMBS':{kind:'dust',n:14,col:'190,180,160',fog:5},"DRAGON'S LAIR":{kind:'ember',n:20,col:'255,150,60'},'ICE CRYPT':{kind:'mote',n:18,col:'160,215,255',fog:4},'TOXIC FEN':{kind:'spore',n:18,col:'150,225,100',fog:6}};
+let lightCvs=null,lightLctx=null,litBlobs=null,litCacheMap=null,litTorches=[],litLava=[];
+const litStats={on:false,maskDraws:0,torches:0,lava:0,players:0,bosses:0,ambient:0,gradients:0,fails:0};
+function litMakeBlob(rgb){
+  const c=document.createElement('canvas');c.width=64;c.height=64;
+  const g=c.getContext('2d');if(!g)return null;
+  const gr=g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba('+rgb+',1)');gr.addColorStop(.55,'rgba('+rgb+',.5)');gr.addColorStop(1,'rgba('+rgb+',0)');
+  litStats.gradients++;
+  g.fillStyle=gr;g.fillRect(0,0,64,64);
+  return c;
+}
+function litEnsure(){
+  if(litBlobs)return litBlobs;
+  try{
+    lightCvs=document.createElement('canvas');lightCvs.width=LIGHT_CFG.bufW;lightCvs.height=LIGHT_CFG.bufH;
+    lightLctx=lightCvs&&lightCvs.getContext?lightCvs.getContext('2d'):null;
+    if(!lightLctx){litStats.fails++;return null;}
+    litBlobs={mask:litMakeBlob('255,255,255'),warm:litMakeBlob('255,170,70'),cool:litMakeBlob('150,210,255')};
+    if(!litBlobs.mask){litBlobs=null;litStats.fails++;return null;}
+    return litBlobs;
+  }catch(e){lightCvs=null;lightLctx=null;litBlobs=null;litStats.fails++;return null;}
+}
+function litRebuild(){ // once per map identity: torch props (same hash as Phase 5 placement) + lava pools
+  litCacheMap=G.map;litTorches=[];litLava=[];
+  for(let ty=0;ty<MH;ty++)for(let tx=0;tx<MW;tx++){
+    const t=G.map[ty*MW+tx];
+    if(t===F){if(envPropFrame(tx,ty)===32)litTorches.push([(tx+.5)*T,(ty+.5)*T]);}
+    else if(t===LAVA)litLava.push([(tx+.5)*T,(ty+.5)*T]);
+  }
+}
+function wrapv(v,m){return ((v%m)+m)%m;}
+function drawLighting(){
+  litStats.on=false;litStats.maskDraws=0;litStats.torches=0;litStats.lava=0;litStats.players=0;litStats.bosses=0;
+  if(!OPTS.lighting||!G.map||!G.player)return;
+  const blobs=litEnsure();if(!blobs)return;
+  if(G.map!==litCacheMap)litRebuild();
+  const L=lightLctx,BW=LIGHT_CFG.bufW,sc=BW/VW;
+  const tint=LIT_TINT[themeAt(G.level).name]||[8,10,16,.55];
+  L.clearRect(0,0,BW,LIGHT_CFG.bufH);
+  L.fillStyle='rgba('+tint[0]+','+tint[1]+','+tint[2]+','+tint[3]+')';
+  L.fillRect(0,0,BW,LIGHT_CFG.bufH);
+  L.globalCompositeOperation='destination-out';
+  const t=Date.now();
+  const put=(wx,wy,r,a)=>{
+    const sx=wx-cam.x, sy=wy-cam.y;
+    if(sx<-r||sx>VW+r||sy<-r||sy>VH+r)return;
+    L.globalAlpha=a;
+    L.drawImage(blobs.mask,sx*sc-r*sc,sy*sc-r*sc,r*2*sc,r*2*sc);
+  };
+  for(const s of litTorches){
+    put(s[0],s[1],LIGHT_CFG.torchR*(1+LIGHT_CFG.flicker*Math.sin(t/95+s[0]*.37+s[1]*.73)),.95);litStats.torches++;
+  }
+  for(const s of litLava){
+    put(s[0],s[1],LIGHT_CFG.lavaR*(1+.1*Math.sin(t/140+s[0]*.05+s[1]*.09)),.85);litStats.lava++;
+  }
+  for(const q of G.players){if(!q.dead){put(q.x,q.y,LIGHT_CFG.playerR,1);litStats.players++;}}
+  for(const e of G.enemies){if(e.boss){put(e.x,e.y,LIGHT_CFG.bossR*(e.phase===2?1.22:1)*(1+.05*Math.sin(t/120)),1);litStats.bosses++;}}
+  L.globalAlpha=1;L.globalCompositeOperation='source-over';
+  // composite the mask: inverse-zoom local rect so pools stay glued to torches under handheld zoom
+  const z=bigOn()?BIGZ:1, cx=VW/2, cy=HW+VH/2, lw=VW/z, lh=VH/z;
+  ctx.drawImage(lightCvs,cx-lw/2,cy-lh/2,lw,lh);
+  litStats.on=true;litStats.maskDraws=1;
+  // faint additive warm glow so torches/lava read as light sources, not just holes in the dark
+  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=LIGHT_CFG.glowA;
+  const toL=(wx,wy,r,spr)=>{
+    const sx=wx-cam.x, sy=wy-cam.y+HW;
+    if(sx<-r||sx>VW+r||sy<HW-r||sy>HW+VH+r)return;
+    const lx=cx+(sx-cx)/z, ly=cy+(sy-cy)/z, lr=r*1.15/z;
+    ctx.drawImage(spr,lx-lr,ly-lr,lr*2,lr*2);
+  };
+  for(const s of litTorches)toL(s[0],s[1],LIGHT_CFG.torchR,blobs.warm);
+  for(const s of litLava)toL(s[0],s[1],LIGHT_CFG.lavaR,blobs.warm);
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+}
+function drawAmbient(){ // theme haze: pure f(index,time), skipped under reduced effects
+  litStats.ambient=0;
+  if(!OPTS.lighting||OPTS.reducedfx||!G.map||!litBlobs)return;
+  const cfg=AMB_CFG[themeAt(G.level).name];if(!cfg)return;
+  const t=Date.now()/1000,W=VW+160,H=VH+120;
+  const pxo=cam.x*.55,pyo=cam.y*.55;
+  for(let i=0;i<cfg.n;i++){
+    const h1=(((i*2654435761)>>>8)%1024)/1024, h2=(((i*2246822519)>>>7)%1024)/1024;
+    let sx,sy,a;
+    if(cfg.kind==='ember'){
+      sx=wrapv(h1*W+Math.sin(t*.6+i*2.1)*24-pxo*.5,W)-80;
+      sy=wrapv(h2*H-t*(26+h1*26),H)-60;
+      a=.5;
+    }else{
+      sx=wrapv(h1*W+t*(5+h1*7)-pxo*.5,W)-80;
+      sy=wrapv(h2*H+Math.sin(t*.5+i*1.7)*12-pyo*.5,H)-60;
+      a=cfg.kind==='mote'?.4:.28;
+    }
+    const X=sx, Y=HW+sy;
+    if(cfg.kind==='dust'||cfg.kind==='spore'){
+      ctx.fillStyle='rgba('+cfg.col+','+a+')';
+      ctx.fillRect(X,Y,2,2);
+    }else{
+      ctx.globalCompositeOperation='lighter';
+      ctx.globalAlpha=a;
+      const spr=cfg.kind==='mote'?litBlobs.cool:litBlobs.warm;
+      const r=cfg.kind==='mote'?5:6;
+      ctx.drawImage(spr,X-r,Y-r,r*2,r*2);
+      ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    }
+    litStats.ambient++;
+  }
+  if(cfg.fog){
+    ctx.globalAlpha=.04;
+    for(let i=0;i<cfg.fog;i++){
+      const h1=(((i*97+13)>>>3)%997)/997;
+      const sx=wrapv(h1*W+t*(7+h1*5)-pxo*.8,W+300)-150;
+      const sy=HW+wrapv((((i*613+29)%997)/997)*H+Math.sin(t*.23+i)*30-pyo*.8,H)-60;
+      const r=110+h1*70;
+      ctx.drawImage(litBlobs.mask,sx-r,sy-r,r*2,r*2);
+    }
+    ctx.globalAlpha=1;
+  }
+}
+function drawEnemyShadow(e){ // Phase 7 step 5: soft oval ground shadow with grounded/flying variants
+  if(e.burrow&&!e.grounded)return; // underground burrower: the dirt-mound art already grounds it
+  const x=px(e.x), y=py(e.y);
+  const fly=e.type==='ghost';
+  ctx.fillStyle='rgba(0,0,0,'+(fly?.16:.3)+')';
+  ctx.beginPath();ctx.ellipse(x,y+(fly?e.r*.8:e.r*.45),(fly?.62:.92)*e.r,(fly?.2:.28)*e.r,0,0,7);ctx.fill();
+}
 function drawOpts(){
   ctx.fillStyle='rgba(6,4,10,.94)';ctx.fillRect(0,0,VW,cvs.height);
   ctx.textAlign='center';
@@ -2797,12 +2940,12 @@ function drawOpts(){
       :r.cycle
       ?String(OPTS[r.id]).toUpperCase()
       :(OPTS[r.id]?'ON':'OFF');
-    ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,184+i*36);
+    ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,174+i*34);
   });
   ctx.fillStyle='#a86a5a';ctx.font='13px monospace';
-  ctx.fillText('assists flag your hiscore (*) and multiply the score by 0.6 each',VW/2,184+OPT_ROWS.length*36+34);
+  ctx.fillText('assists flag your hiscore (*) and multiply the score by 0.6 each',VW/2,174+OPT_ROWS.length*34+32);
   ctx.fillStyle='#ffe28a';ctx.font='15px monospace';
-  ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,184+OPT_ROWS.length*36+68);
+  ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,174+OPT_ROWS.length*34+62);
   ctx.textAlign='left';
 }
 function drawAch(){
@@ -3432,6 +3575,7 @@ globalThis.__drawEnemy=drawEnemy;
 globalThis.__drawTelegraphs=drawTelegraphs;
 globalThis.__drawTfx=drawTfx;
 globalThis.__damageEnemy=damageEnemy;globalThis.__damagePlayer=damagePlayer;globalThis.__bombAtPlayer=bombAtPlayer;globalThis.__fxSparks=fxSparks;globalThis.__fxBoom=fxBoom;globalThis.__getShake=()=>shake;globalThis.__drawHUD=drawHUD;globalThis.__drawLowHpVignette=drawLowHpVignette;globalThis.__spawnRushBoss=spawnRushBoss;
+globalThis.__lightStats=()=>litStats;globalThis.__lightCfg=LIGHT_CFG;globalThis.__litTint=LIT_TINT;globalThis.__ambCfg=AMB_CFG;globalThis.__litCaches=()=>({torches:litTorches,lava:litLava});globalThis.__drawLighting=drawLighting;globalThis.__drawAmbient=drawAmbient;globalThis.__drawEnemyShadow=drawEnemyShadow;
 globalThis.__aimedBossShots=aimedBossShots;
 globalThis.__radialBossShots=radialBossShots;
 globalThis.__drawPlayer=drawPlayer;
