@@ -1255,13 +1255,15 @@ function killPlayer(pk){
     }
     return;
   }
+  // Guardian preservation through the respawn wipe: a surviving boss is re-inserted as the SAME
+  // entity, so it remembers its damage, phase and timers across the player's death. Nothing is
+  // preserved once a boss is slain — a slain milestone boss stays dead (G.bossSlain) and an empty
+  // rush room lets the wave timer (:1477) advance legitimately. The fresh-spawn fallback only
+  // covers a milestone boss level whose entity never existed (e.g. spawned before this guard).
+  const bossE=G.enemies.find(e=>e.boss);
   G.enemies=[]; G.projs=[];
-  // Restore guardians the wipe just erased. The milestone boss spawns once per level in buildLevel, so
-  // without this a player death deletes the boss fight for the rest of the level. In boss rush, re-spawn
-  // the CURRENT wave boss: an empty room would otherwise let the wave timer (:1470) treat the wipe as a
-  // clear and skip the wave entirely.
-  if(G.rushMode)spawnRushBoss(G.level);
-  else if(G.level%5===0&&G.level<=25&&!OPTS.noboss&&!G.bossSlain)spawnMilestoneBoss(G.level);
+  if(bossE)G.enemies.push(bossE);
+  else if(!G.rushMode&&G.level%5===0&&G.level<=25&&!OPTS.noboss&&!G.bossSlain)spawnMilestoneBoss(G.level);
   p.hp=p.maxhp; G.hitStop=0;
   placePlayerAtStart(p);
   floater(p.lives+' LIVES LEFT',p.x,p.y-30,'#ff8a8a');
