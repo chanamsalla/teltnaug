@@ -31,7 +31,7 @@ Concept reference:
 - Existing game gate: `bash tests/run_all.sh`.
 - Existing relay gate: `(cd server && npm test)`.
 - Production browser errors surface through `window.__gErr` and the on-canvas recovery banner.
-- Current visual overhaul status: Phases 1–6 complete and published — Phases 1–5 (hero/enemy slices, five bespoke boss sheets, environment tilesets/props/doors/hazards across all five themes, v3 2026-12-05), Phase 6 steps 1–7 (item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, low-health feedback) and step 8 (shake audit + reduced-effects option) plus the same-day boss respawn HP-preservation fixes, all published 2026-12-05. Remaining: Phase 7 lighting/atmosphere and Phase 8 UI.
+- Current visual overhaul status: Phases 1–7 complete and published — Phases 1–5 (hero/enemy slices, five bespoke boss sheets, environment tilesets/props/doors/hazards across all five themes, v3 2026-12-05), Phase 6 steps 1–7 (item icon sheet, pickup glints, class attack arcs, enemy projectile sheet, telegraphs, combat impact FX, low-health feedback) and step 8 (shake audit + reduced-effects option) plus the same-day boss respawn HP-preservation fixes, and Phase 7 lighting/atmosphere (theme darkness mask, torch/lava/player/boss light pools, entity shadows, theme haze, LIGHTING toggle), all published 2026-12-05. Remaining: Phase 8 UI.
 
 Deployment rule: after each feature is complete and the full suite is green, publish it to `https://erickorth.com/teltnaug/`, update the relevant Markdown records, create a recoverable production backup, and verify public responses and checksums.
 
@@ -437,26 +437,35 @@ Rollback point:
 
 ## Phase 7 — Lighting and Atmosphere
 
-- [ ] Add ambient theme tint.
-- [ ] Add torch and lava light pools.
-- [ ] Add player-local light for readability.
-- [ ] Add boss-specific environmental lighting.
-- [ ] Add soft entity shadows with grounded/flying variants.
-- [ ] Add restrained fog, dust, embers, spectral motes, and abyss particles by theme.
-- [ ] Use offscreen buffers or cached gradients where repeated effects would be expensive.
-- [ ] Add graphics-quality or reduced-effects setting if performance testing requires it.
+- [x] Add ambient theme tint.
+- [x] Add torch and lava light pools.
+- [x] Add player-local light for readability.
+- [x] Add boss-specific environmental lighting.
+- [x] Add soft entity shadows with grounded/flying variants.
+- [x] Add restrained fog, dust, embers, spectral motes, and abyss particles by theme.
+- [x] Use offscreen buffers or cached gradients where repeated effects would be expensive.
+- [x] Add graphics-quality or reduced-effects setting if performance testing requires it.
 
 Verification:
 
-- [ ] Players and hazards remain readable in the darkest theme.
-- [ ] Lighting does not alter collision or simulation state.
-- [ ] Guest rendering remains deterministic enough for mirrored play.
-- [ ] Crowded-fight performance stays within the agreed budget.
-- [ ] No excessive canvas allocations occur per frame.
+- [x] Players and hazards remain readable in the darkest theme.
+- [x] Lighting does not alter collision or simulation state.
+- [x] Guest rendering remains deterministic enough for mirrored play.
+- [x] Crowded-fight performance stays within the agreed budget.
+- [x] No excessive canvas allocations occur per frame.
 
 Rollback point:
 
 - Global lighting/effects toggle restores unlit sprite rendering.
+
+Phase 7 deployment record (2026-12-05, code through `e7cd19e`):
+
+- Published: 2026-12-05 to `https://erickorth.com/teltnaug/`. Production backup: `/var/www/html/teltnaug/index.html.bak-phase7-20261205T212935Z`. Live HTML SHA-256 `79b671097763cd4433b955ea749fc34599677d6b198e81e389a4b4b124764ea6` (208,837 B) — workspace, server, and public HTTPS identical, HTTP 200; `lighting` present ×9 in the live file.
+- Implementation: render-only lighting module (`teltnaug.html` ~:2801–2939). Per-theme ambient darkness mask composited from a half-res 480×288 offscreen buffer, punched by `destination-out` blits of three cached 64×64 radial-gradient blobs (mask/warm/cool) — zero gradient creation after the warmup frame (probe-pinned). Light sources: torch props from the same Phase 5 `envPropFrame` hash + LAVA tiles cached per map identity (host/guest identical, no protocol change), player-local light (r=120) for every living player, boss environmental light (phase-2 radius ×1.22), plus an additive warm glow pass. Entity shadows: grounded `.3` / flying (ghost) `.16` soft ovals; underground burrowers skip. Theme haze: dust/ember/mote/spore + fog layers as pure `f(index, time)` — no `rand()` consumption, no per-frame allocation. ICE CRYPT (darkest theme) ambient alpha capped at `.62` with playerR ≥ 110 for readability.
+- Options: new `LIGHTING` settings row (default on, deliberately NOT an assist — no hiscore flag, no score scaling) = the plan's rollback toggle; persisted via the optsLoad boolean allowlist. `reducedfx` skips ambient haze but keeps the mask; `lighting` off removes both entirely (probe-pinned). Safe fallback: if offscreen-canvas support is missing, lighting disables itself silently and the game runs unlit (probe boots with `createElement` throwing).
+- Options layout: 11th row pushed the footer outside the 624 px canvas (y=648); `drawOpts` pitch retightened (start 174, 34 px rows, footer +32/+62 → y=610) — the `menulayout` gate caught it before publish.
+- Verification: new `tests/lightingprobe.js` 30/30, including the key pin — 90 daily-seeded frames with lighting ON vs OFF produce byte-identical simulation state (positions, enemy list, types): lighting never touches sim, collision, or the RNG stream. Torch/lava caches re-derived independently from the map and matched exactly (8 vs 8, 0 vs 0). Suite 67/67 probe groups green twice. Live browser check (headless, live site): idle and 12-enemy boss-fight frame pacing avg 16.67 ms / p95 16.7 ms / max 16.8 ms, zero frames over 33 ms — 60 fps locked with lighting on; `litStats` gradients held at 3, fails 0; screenshots confirmed smooth torch pools and player-local readability with the HUD undimmed.
+- Known follow-up (pre-existing, unchanged): `touch`/`touchspd` options saved but not restored by optsLoad's allowlist; one `touch` suite flake (live-enemy interference) reproduced once in-run and 25/25 standalone.
 
 ## Phase 8 — UI and Menu Redesign
 

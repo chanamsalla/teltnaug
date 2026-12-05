@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-05 — Phase 7 complete: lighting & atmosphere
+
+### Added
+- **Dynamic lighting** — per-theme ambient darkness mask (half-res 480×288 offscreen buffer, ICE CRYPT darkest and capped at .62 alpha for readability) punched out by light pools: torch props (reusing the Phase 5 `envPropFrame` hash, cached per map), lava pools, a player-local light (r=120) for every living player, and boss environmental lighting (phase-2 radius ×1.22), plus a faint additive warm glow so torches/lava read as light sources. Falloff blobs are created once and cached — zero per-frame gradient creation.
+- **Entity shadows** — soft oval ground shadows for enemies with grounded (.3 alpha) and flying (.16, dropped lower for altitude read) variants; underground burrowers draw none.
+- **Theme atmosphere** — restrained per-theme haze: crypt/catacomb dust, dragon-lair embers, ice-crypt spectral motes, toxic-fen spores, and drifting fog layers. Pure function of (index, time): no RNG consumption, no allocation, host/guest identical.
+- **LIGHTING option** — new settings row (default on, not an assist: no hiscore flag, no score scaling). Turning it off is the documented rollback to unlit rendering; reduced effects skip the haze but keep the mask. If offscreen-canvas support is ever missing, lighting disables itself silently instead of blanking the screen.
+- **`tests/lightingprobe.js`** (30 checks, wired into `run_all.sh` as `lighting`) — fallback safety, option wiring/persistence, cached-gradient pin (3 gradients, steady state), torch/lava caches re-derived from the map and matched exactly, player/boss light pins, grounded/flying/underground shadow variants, darkest-theme readability caps, and the key contract: **90 daily-seeded frames with lighting on vs off are byte-identical** — lighting is render-only.
+
+### Changed
+- **Options-screen layout** — row pitch retightened again (start 174, 34 px rows) for the 11th row; the `menulayout` gate caught the footer overflow (y=648) before publish.
+
+### Published
+- 2026-12-05: published to `https://erickorth.com/teltnaug/` (commit `e7cd19e`). Live HTML SHA-256 `79b671097763cd4433b955ea749fc34599677d6b198e81e389a4b4b124764ea6` — workspace, server, and public HTTPS identical, HTTP 200. Production backup: `index.html.bak-phase7-20261205T212935Z`. Full suite: 67/67 probe groups green, run twice. Live browser verification: 60 fps locked (avg 16.67 ms, p95 16.7 ms, zero frames over 33 ms) in idle and 12-enemy boss fights with lighting on; screenshots confirmed smooth light pools, readable player/hazards, undimmed HUD. Phase 7 verification boxes ticked in the plan — Phase 7 is complete; next up is Phase 8 (UI/menu redesign).
+
 ## 2026-12-05 — Phase 6 complete: shake audit + reduced-effects option (close-out)
 
 ### Added
