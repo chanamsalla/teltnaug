@@ -400,7 +400,7 @@ Rollback point:
 - [x] Add class-specific attack arcs/projectile sprites.
 - [x] Add enemy projectile sprites for fire, dark, lightning, bone, orb, poison, and magic.
 - [x] Add attack telegraphs for charges, stomps, cones, radial bursts, and targeted zones.
-- [ ] Add hit sparks, critical-hit effects, shield impacts, guard breaks, explosions, and deaths.
+- [x] Add hit sparks, critical-hit effects, shield impacts, guard breaks, explosions, and deaths.
 - [ ] Add low-health feedback that does not obscure gameplay.
 - [ ] Audit screen shake intensity and add a reduced-effects option if necessary.
 
