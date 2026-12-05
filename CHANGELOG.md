@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-05 — Boss fix: player death no longer deletes the boss
+
+### Fixed
+- **Boss vanished when the player died** — `killPlayer`'s respawn path clears `G.enemies` (room clear on respawn), which permanently deleted milestone bosses (they spawn once, in `buildLevel`) and, in boss rush, let the empty-room wave timer treat the wipe as a clear and skip the whole wave. Now a respawn re-spawns the current rush-wave boss, and milestone bosses (levels 5/10/15/20/25, `OPTS.noboss` off) return at full hp — unless already slain: `G.bossSlain` is set when a boss dies and resets on each level build. Guests receive the restored boss through the existing enemy snapshot sync; no protocol change, host remains authoritative.
+- **`tests/bossrespawnprobe.js`** (18 checks, wired into `run_all.sh` as `bossrespawn`) — milestone boss returns after a death (same guardian, full hp, no phantom mobs), a slain boss stays dead, the flag resets on rebuild, the rush wave-2 boss returns and the wave does not skip across 200 frames, `noboss` respected on both paths, and the snapshot carries the restored boss to guests.
+
+### Published
+- 2026-12-05: published to `https://erickorth.com/teltnaug/` (commits `5876e92`, `de195ba`). Live HTML SHA-256 `6cd0e34fc41b13928983b2bcd696c4993081644e50894a38ada22ca0e7006635` — local, server, and public HTTPS identical, HTTP 200 ×2. Production backup: `index.html.bak-bossrespawn-20261205T190309Z`. Full suite: 65/65 probes green, run twice.
+
 ## 2026-12-05 — Phase 5: environment tiles and props across all five themes
 
 ### Added
