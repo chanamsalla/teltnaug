@@ -204,7 +204,7 @@ const OPT_ROWS=[
   {id:'reducedfx',label:'REDUCED EFFECTS'},
   {id:'lighting',label:'LIGHTING'},
 ];
-const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering
+const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); tiers retuned 2026-12-05 to 65/85/100 (user report: too slow) and touch/touchspd now persist via optsLoad; reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering
 let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
@@ -216,6 +216,8 @@ function optsLoad(){
     if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
       for(const k of ['attack','dash','pause'])if(typeof saved[k]==='string'&&saved[k].length)next[k]=saved[k];
       for(const k of ['drain','gentle','noboss','reducedfx','lighting'])if(typeof saved[k]==='boolean')next[k]=saved[k];
+      const CYC={touch:['auto','on','off'],touchspd:['slow','normal','fast']}; // cycle rows: restore only known values (fixed 2026-12-05: saved but never restored — stick silently reverted to slow)
+      for(const k in CYC)if(CYC[k].includes(saved[k]))next[k]=saved[k];
     }
   }catch(e){}
   Object.assign(OPTS,next);
@@ -3588,7 +3590,7 @@ function onTouchEnd(e){
 function applyTouchAxes(){
   const s=TOUCH.stick,dz=26; // px deadzone in canvas space
   keys.tR=s&&s.dx>dz;keys.tL=s&&s.dx<-dz;keys.tU=s&&s.dy<-dz;keys.tD=s&&s.dy>dz;
-  const spd=OPTS.touchspd==='fast'?1:OPTS.touchspd==='normal'?0.72:0.5; // TOUCH MOVE SPEED option (slow default)
+  const spd=OPTS.touchspd==='fast'?1:OPTS.touchspd==='normal'?0.85:0.65; // TOUCH MOVE SPEED option (slow default; tiers retuned 2026-12-05 from 50/72/100 — 50% + eased curve felt too slow on glass, user report)
   const ag=d=>{const a=Math.abs(d);return a<=dz?0:Math.pow(Math.min(1,(a-dz)/(64-dz)),1.3)*spd;}; // analog magnitude: eased curve (fine control near center), capped by TOUCH MOVE SPEED
   keys.tx=s?(s.dx>0?1:-1)*ag(s.dx):0;keys.ty=s?(s.dy>0?1:-1)*ag(s.dy):0;
   if(NET.role==='guest')netSendIn(); // finger axes produce no key events — stream them

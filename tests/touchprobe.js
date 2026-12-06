@@ -138,7 +138,7 @@ function playElf(){
   SENT.length=0;
   Tstart(tt(1,200,312)); Tmove(tt(1,300,312));
   const ins=SENT.filter(m=>m.t==='in');
-  ok('guest finger-stick streams mx',ins.some(m=>m.mx>=0.49&&m.mx<=0.51),JSON.stringify(ins)); // slow default caps at 0.5
+  ok('guest finger-stick streams mx',ins.some(m=>m.mx>=0.64&&m.mx<=0.66),JSON.stringify(ins)); // slow default caps at 0.65 (retuned 2026-12-05)
   Tend(tt(1,200,312));
 }
 // 10) scaled canvas: rect width != VW must still map stick correctly
@@ -262,7 +262,7 @@ function playElf(){
     const x2=p.x,y2=p.y; for(let i=0;i<5;i++){kd(kk);frame();} const kb=Math.hypot(p.x-x2,p.y-y2)/5; ku(kk);
 
     ok('half stick clearly slower than full',half>0&&half<full*0.6,'half='+half.toFixed(1)+' full='+full.toFixed(1));
-    ok('full stick = slow option speed (50% of keyboard)',Math.abs(full-kb*0.5)<kb*0.1,'full='+full.toFixed(2)+' kb='+kb.toFixed(2));
+    ok('full stick = slow option speed (65% of keyboard)',Math.abs(full-kb*0.65)<kb*0.1,'full='+full.toFixed(2)+' kb='+kb.toFixed(2));
   }
 }
 // 24) TOUCH MOVE SPEED option cycles slow -> normal -> fast -> slow via row tap
@@ -272,6 +272,31 @@ function playElf(){
   tap(480,190+8*38); ok('speed row cycles slow->normal',globalThis.__opts().touchspd==='normal',globalThis.__opts().touchspd);
   tap(480,190+8*38); ok('speed row cycles normal->fast',globalThis.__opts().touchspd==='fast',globalThis.__opts().touchspd);
   tap(480,190+8*38); ok('speed row cycles fast->slow',globalThis.__opts().touchspd==='slow',globalThis.__opts().touchspd);
+}
+// 24b) TOUCH MOVE SPEED / TOUCH CONTROLS choices persist — a saved choice must survive reload
+//      (user report 2026-12-05: the stick reverts to slow every session; optsLoad dropped both keys)
+{
+  globalThis.__setOpt('touchspd','fast'); globalThis.__setOpt('touch','on');
+  globalThis.__optsReload();
+  ok('TOUCH MOVE SPEED choice survives reload',globalThis.__opts().touchspd==='fast',globalThis.__opts().touchspd);
+  ok('TOUCH CONTROLS choice survives reload',globalThis.__opts().touch==='on',globalThis.__opts().touch);
+  store['teltnaug_opts_v1']=JSON.stringify(Object.assign({},globalThis.__opts(),{touchspd:'bogus',touch:'nope'}));
+  globalThis.__optsReload();
+  ok('invalid saved cycle values fall back to defaults',globalThis.__opts().touchspd==='slow'&&globalThis.__opts().touch==='auto',JSON.stringify({s:globalThis.__opts().touchspd,t:globalThis.__opts().touch}));
+  globalThis.__setOpt('touchspd','slow');
+}
+// 24c) tier multipliers at full stick deflection: slow 65% / normal 85% / fast 100% of keyboard
+//      (retuned 2026-12-05 — slow was 50% + the eased curve made mid-tilt crawl; user report: too slow)
+{
+  playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  const tiers=[['slow',.65],['normal',.85],['fast',1]];
+  for(const [tier,mult] of tiers){
+    globalThis.__setOpt('touchspd',tier);
+    stick(2,400,312); Tmove(tt(2,520,312)); // dx=120 -> beyond the 64px cap -> ag()=1 -> tx=±mult
+    ok(tier+' tier = '+(mult*100)+'% of keyboard on full stick',Math.abs(Math.abs(K().tx)-mult)<1e-9,'tx='+K().tx);
+    Tend(tt(2,520,312));
+  }
+  globalThis.__setOpt('touchspd','slow');
 }
 // 19) merchant: row taps buy without leaving; the big bottom BACK chip exits (the old corner chip was missed on phones)
 {
