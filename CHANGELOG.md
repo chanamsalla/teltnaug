@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-06 — Touch fix: move-speed choice persists + tiers retuned
+
+### Fixed
+- **TOUCH MOVE SPEED / TOUCH CONTROLS silently reverted on every reload** — `optsSave` wrote the full options blob but `optsLoad` only restored the keybind strings and the five boolean rows; the two cycle rows were never read back, so any chosen stick speed (or forced touch mode) reset to defaults each session. Cycle values are now whitelist-restored (`auto/on/off`, `slow/normal/fast`); invalid saved values fall back to defaults. Closes the long-standing follow-up logged in the visual-overhaul plan.
+- **Stick felt too slow** (user report) — the slow tier ran at 50% of keyboard speed on top of the eased curve (≈24% at three-quarter tilt). Tiers retuned to **slow 65% / normal 85% / fast 100%**; the eased mid-range curve and 26 px deadzone are unchanged.
+
+### Tests
+- `touchprobe` 54 checks: persistence round-trip through `__optsReload`, invalid-value fallback, exact per-tier multipliers at full deflection, and the two guest-stream checks re-pinned to the new cap. Full suite 68/68 exit 0 ×2.
+- Published `bak-touchspd-20261206T020308Z`; live sha256 `2e050544…e94d` (220,165 B) local == server == public; verified live in-browser: set `normal`, hard reload, choice persisted.
+
 ## 2026-12-05 — Phase 8 §1: title screen redesign
 
 ### Added
