@@ -507,6 +507,7 @@ Deployment record (2026-12-05, commit `ff2c6b4`):
 - [ ] Redesign boon cards.
 - [ ] Redesign merchant inventory.
 - [ ] Redesign score and initials-entry screens.
+  - Touch fix 2026-12-06 (commit `19c947b`, backup `bak-entrykeys-20261206T031342Z`, live sha256 `e4bfca46…e591f`): on-screen initials keypad for the hiscore entry screen — user report: same touch dead end as netjoin (entry was keyboard-only). `TENTRY` 29 keys (A-M / N-Z rows + ◀ ▶ ✓ controls): one geometry drives draw + hit-test, taps route through `onKeyDown`, and the entry handler gained an additive letter branch (physical typing works on the screen too); slot boxes select on tap. All three boards (global/daily/rush) share the entry state, so all are covered. touchprobe §26 (12 checks) + §23 rewritten at the input level after three in-suite flukes from single-frame displacement; suite green ×4; live-verified with real TouchEvents (tapped T, A, ✓ → "ACT" saved at rank 0) + vision pass. Full screen redesign still pending.
 - [ ] Redesign achievements/bestiary.
 - [ ] Redesign options, including reduced-effects control if added.
 

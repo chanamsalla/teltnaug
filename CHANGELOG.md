@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 — Touch fix: on-screen initials keypad for high-score entry
+
+- **High-score initials could not be entered on touch** (user report) — the entry screen only accepted physical keys. Added an on-screen keypad in the bottom sheet: `A-M`, `N-Z` rows plus `◀ ▶` slot pick and `✓` confirm. One geometry table (`TENTRY`) drives draw and hit-test; taps route through the existing key handler, which also gained an additive letter branch so physical typing works on this screen too. Covers all three boards (global, daily, boss rush) since they share the entry state.
+- Test hardening alongside: touchprobe §23 (analog-stick easing) rewritten at the input level after three in-suite flukes from single-frame displacement; end-to-end movement coverage kept (lenient).
+- Published `bak-entrykeys-20261206T031342Z`; live sha256 `e4bfca46…e591f` (223,502 B) local == server == public; verified live with real TouchEvents (tapped T, A, ✓ → "ACT" saved at rank 0) and a vision pass (no clipped/overlapping keys).
+
 ## 2026-12-06 — Touch fix: on-screen room-code keypad for co-op join
 
 - **Touch co-op code entry impossible on phones** (user report) — the JOIN flow only accepted physical keypresses. Added an on-screen keypad in the bottom sheet: `0-9` + `←` + `✕`, `A-M`, `N-Z` (alphabetical rows — room codes are random, easier to scan than QWERTY). One geometry table drives both drawing and hit-testing; taps route through the existing `onKeyDown`, so keyboard behavior is untouched. The old CANCEL chip is replaced by the `✕` key (its box overlapped keypad row 2). Hint line switches to "tap the keys below" on touch.
