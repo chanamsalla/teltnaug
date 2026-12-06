@@ -231,39 +231,37 @@ function playElf(){
   Tend(tt(1,0.86*960,0.74*624));
   ok('guest touch release streams atk=false',SENT.some(m=>m.t==='in'&&m.atk===false),JSON.stringify(SENT));
 }
-// 23) analog stick: eased magnitude — half press distinctly slower than full; full = 85% of keyboard
+// 23) analog stick easing — half press distinctly slower than full; full = slow-tier 65%.
+//     MEASURED AT THE INPUT LEVEL (K().tx, synchronous on Tmove — same technique as §24c), not by
+//     displacement: single-frame delta measurements flaked in-suite three times (half=0.6/full=0.0,
+//     half=0.8/full=0.0, half=8.0/full=2.0 — maze variants, stairs teleports and forced-spawn
+//     knockback all corrupt a one-frame delta; standalone was always green). End-to-end movement is
+//     still covered below, leniently (moved>=1 of 4 directions — immune to walls and teleports).
 {
   RECT={left:0,top:0,width:960,height:624}; // undo test 10's 2x rect: dx magnitudes matter here
   const pre=globalThis.__dbg(); pre.dailyMode=false; pre.rushMode=false; pre.pendingP2=false;
-  N().role=''; N().peerV=0; N().sock=null; // test 18 left us as an online guest — guests don't simulate locally by design
-  const G=playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  N().role=''; N().peerV=0; N().sock=null; // test 18 left us as an online guest — guests stream mx instead of writing K().tx
+  const G=playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true; globalThis.__setOpt('touchspd','slow');
   G.pendingP2=false; G.p2pick=false; G.paused=false;
-  const p=G.player; G.spawnT=0;
-  // find an open direction (maze seed varies with test-run state)
-  p.x=208;p.y=312; // known-open spot (matches fresh-run probe)
-  let D=null;
+  // 23a) eased curve at the axis level: dz=26, cap=64, exp=1.3, slow tier 0.65
+  stick(1,400,312);
+  Tmove(tt(1,445,312)); const half=Math.abs(K().tx); // dx=45 -> raw=(45-26)/38=0.5 -> 0.5^1.3 * 0.65 ~= 0.264
+  Tmove(tt(1,520,312)); const full=Math.abs(K().tx); // dx=120 > cap -> ag()=1 -> 0.65
+  Tend(tt(1,520,312));
+  ok('half stick magnitude clearly below full',half>0&&half<full*0.6,'half='+half.toFixed(3)+' full='+full.toFixed(3));
+  ok('half stick matches the eased curve at slow tier',Math.abs(half-0.65*Math.pow((45-26)/38,1.3))<0.02,'half='+half.toFixed(4)+' want~'+(0.65*Math.pow((45-26)/38,1.3)).toFixed(4));
+  ok('full stick = slow tier exactly (0.65)',Math.abs(full-0.65)<1e-9,'full='+full.toFixed(6));
+  // 23b) end-to-end: a full stick physically moves the elf in at least one direction
+  const p=G.player;
+  let moved=0;
   for(const [ux,uy] of [[1,0],[-1,0],[0,1],[0,-1]]){
     const sx=p.x,sy=p.y;
     Tstart(tt(1,400,312)); Tmove(tt(1,400+ux*120,312+uy*120));
     for(let i=0;i<5;i++)frame();
-    if(Math.hypot(p.x-sx,p.y-sy)>1){D=[ux,uy];Tend(tt(1,400+ux*120,312+uy*120));break;}
-    Tend(tt(1,400,312));
-  }
-  ok('analog test has an open direction',!!D,JSON.stringify(D));
-  if(D){
-    const [ux,uy]=D;
-    Tstart(tt(1,400,312));
-    Tmove(tt(1,400+ux*45,312+uy*45)); // dx=45: eased curve -> ~0.35
-    const x0=p.x,y0=p.y; frame(); const half=Math.hypot(p.x-x0,p.y-y0);
-    Tmove(tt(1,400+ux*120,312+uy*120)); // full deflection -> capped 0.85
-    const x1=p.x,y1=p.y; for(let i=0;i<5;i++)frame(); const full=Math.hypot(p.x-x1,p.y-y1)/5;
     Tend(tt(1,400+ux*120,312+uy*120));
-    const kk=D[0]===1?'ArrowRight':D[0]===-1?'ArrowLeft':(D[1]===1?'ArrowDown':'ArrowUp'); // same single axis as the stick so walls affect both references equally
-    const x2=p.x,y2=p.y; for(let i=0;i<5;i++){kd(kk);frame();} const kb=Math.hypot(p.x-x2,p.y-y2)/5; ku(kk);
-
-    ok('half stick clearly slower than full',half>0&&half<full*0.6,'half='+half.toFixed(1)+' full='+full.toFixed(1));
-    ok('full stick = slow option speed (65% of keyboard)',Math.abs(full-kb*0.65)<kb*0.1,'full='+full.toFixed(2)+' kb='+kb.toFixed(2));
+    if(Math.hypot(p.x-sx,p.y-sy)>1)moved++;
   }
+  ok('full stick physically moves the elf (>=1 of 4 directions)',moved>=1,'moved='+moved+'/4');
 }
 // 24) TOUCH MOVE SPEED option cycles slow -> normal -> fast -> slow via row tap
 {
@@ -317,6 +315,32 @@ function playElf(){
     ok('special keys are Backspace/Escape mapped',TK.some(b=>b.ch==='\u2190')&&TK.some(b=>b.ch==='\u2715'),'');
   } else ok('special keys are Backspace/Escape mapped',false,'no TKEY');
   tap(865,478); ok('cancel key leaves code entry',g().state==='netmenu','state='+g().state);    // '✕' j=11 row0
+}
+// 26) hiscore initials entry on touch — letters/slot/controls via taps (user report 2026-12-06:
+//     the entry screen was a keyboard-only dead end, same class of bug as netjoin)
+{
+  playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  const G=g(); G.pending={score:1234,level:3,cls:2,coop:false}; G.entry={chars:[2,2,2],pos:2,player:0}; G.state='entry';
+  // design geometry (mirrors TKEY pitch): row0 y=478 A-M, row1 y=524 N-Z, row2 y=570 ◀(350) ▶(480) ✓(610) w=110 h=44; slot boxes at (480+(i-1)*72, 312)
+  tap(60,478); ok('letter tap sets the slot and advances',G.entry.chars[2]===0&&G.entry.pos===0,'chars='+G.entry.chars+' pos='+G.entry.pos); // 'A'
+  tap(480,524); ok('row-2 letter tap sets slot 0',G.entry.chars[0]===19&&G.entry.pos===1,'chars='+G.entry.chars+' pos='+G.entry.pos);       // 'T'=19
+  tap(900,524); ok('rightmost letter tap sets slot 1',G.entry.chars[1]===25&&G.entry.pos===2,'chars='+G.entry.chars+' pos='+G.entry.pos);    // 'Z'=25
+  tap(350,570); ok('slot-left control moves back',G.entry.pos===1,'pos='+G.entry.pos);
+  tap(480,570); ok('slot-right control moves forward',G.entry.pos===2,'pos='+G.entry.pos);
+  tap(408,312); ok('tapping a slot box selects it',G.entry.pos===0,'pos='+G.entry.pos);                                                    // slot 0 box, d=(0-2+3)%3=1
+  const TE=globalThis.__tentry&&globalThis.__tentry();
+  ok('entry keypad geometry exported single-source (29 keys)',Array.isArray(TE)&&TE.length===29,TE?('len='+TE.length):'missing');
+  if(Array.isArray(TE)){
+    const ctl=c=>TE.find(b=>b.ch===c);
+    ok('controls map to the existing arrow/Enter keys',ctl('\u25c0')&&ctl('\u25c0').k==='ArrowLeft'&&ctl('\u25b6')&&ctl('\u25b6').k==='ArrowRight'&&ctl('\u2713')&&ctl('\u2713').k==='Enter',JSON.stringify(TE.filter(b=>b.k)));
+    ok('letter keys sit at the tapped positions',TE.some(b=>b.ch==='T'&&b.cx===480&&b.cy===524)&&TE.some(b=>b.ch==='\u2713'&&b.cx===610&&b.cy===570),'');
+  } else { ok('controls map to the existing arrow/Enter keys',false,'no TENTRY'); ok('letter keys sit at the tapped positions',false,'no TENTRY'); }
+  tap(610,570); // ✓ = Enter → saves 'TZA' and shows the board
+  ok('confirm key carves the name and shows the board',g().state==='scores','state='+g().state);
+  ok('name was saved to the hiscore store',(store['teltnaug_hiscores_v1']||'').includes('TZA'),(store['teltnaug_hiscores_v1']||'').slice(0,80));
+  // keyboard parity: letters now work on the entry screen too (additive — arrows/Enter/Backspace unchanged)
+  G.entry={chars:[2,2,2],pos:0,player:0}; G.state='entry';
+  press('q'); ok('typing a letter on the keyboard sets the slot too',G.entry.chars[0]===16&&G.entry.pos===1,'chars='+G.entry.chars+' pos='+G.entry.pos);
 }
 // 19) merchant: row taps buy without leaving; the big bottom BACK chip exits (the old corner chip was missed on phones)
 {

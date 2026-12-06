@@ -3038,7 +3038,7 @@ function drawEntry(){
   }
   ctx.strokeStyle='#fff';ctx.lineWidth=1;
   ctx.fillStyle='#a89878';ctx.font='15px monospace';
-  ctx.fillText('← → pick slot     ↑ ↓ change letter     ENTER carve your name',VW/2,cy+90);
+  ctx.fillText(TOUCH.on?'tap a letter or a slot  ·  \u25c0 \u25b6 pick slot  ·  \u2713 carve your name':'← → pick slot     ↑ ↓ change letter     ENTER carve your name',VW/2,cy+90);
   ctx.textAlign='left';
 }
 /* ---- phase 8 §1: title screen — animated backdrop, two-column layout, focus cursor.
@@ -3365,6 +3365,7 @@ function onKeyDown(e){
     else if(k==='ArrowUp'){ en.chars[en.pos]=(en.chars[en.pos]+1)%26; SND.tick(); }
     else if(k==='ArrowDown'){ en.chars[en.pos]=(en.chars[en.pos]+25)%26; SND.tick(); }
     else if(k==='Backspace'){ if(en.pos>0)en.pos--; }
+    else if(k.length===1&&/[a-z]/i.test(k)){ en.chars[en.pos]=LET.indexOf(k.toUpperCase()); en.pos=(en.pos+1)%3; SND.tick(); } // additive 2026-12-06: letters type the slot and advance — on-screen keypad taps route through this; arrows/Enter/Backspace unchanged
     else if(k==='Enter'){
       const name=en.chars.map(c=>LET[c]).join('');
       const playerIndex=en.player||0;
@@ -3512,6 +3513,10 @@ const TKEY=(()=>{ // netjoin on-screen code keypad (touch) — user report 2026-
   const rows=[['0','1','2','3','4','5','6','7','8','9','\u2190','\u2715'],'ABCDEFGHIJKLM'.split(''),'NOPQRSTUVWXYZ'.split('')];
   const out=[];rows.forEach((r,ri)=>r.forEach((ch,ci)=>out.push({ch,cx:VW/2+(ci-(r.length-1)/2)*70,cy:478+ri*46,w:62,h:40})));
   return out;})();
+const TENTRY=(()=>{ // hiscore-initials keypad for the entry screen (touch) — user report 2026-12-06: entry was keyboard-only, same dead end as netjoin. Mirrors TKEY: one geometry drives draw + hit-test; taps route through onKeyDown (letter branch + the existing arrows/Enter). Control keys carry .k = the key to send; letters send the char itself.
+  const out=[];['ABCDEFGHIJKLM','NOPQRSTUVWXYZ'].forEach((row,ri)=>row.split('').forEach((ch,ci)=>out.push({ch,cx:VW/2+(ci-(row.length-1)/2)*70,cy:478+ri*46,w:62,h:40})));
+  [{ch:'\u25c0',cx:350,k:'ArrowLeft'},{ch:'\u25b6',cx:480,k:'ArrowRight'},{ch:'\u2713',cx:610,k:'Enter'}].forEach(b=>out.push({ch:b.ch,k:b.k,cx:b.cx,cy:570,w:110,h:44}));
+  return out;})();
 function chipXY(i){return[VW/2+(i-(TCHIPS.length-1)/2)*VW*0.117,580];} // raw px row inside the bottom sheet
 function inBox(x,y,cx,cy,w,h){return Math.abs(x-cx)<=w/2&&Math.abs(y-cy)<=h/2;}
 function menuTap(x,y){ // finger on a non-play screen: taps become the same keys the screen already listens for
@@ -3531,6 +3536,12 @@ function menuTap(x,y){ // finger on a non-play screen: taps become the same keys
     }
     case 'netjoin':{ // on-screen code keypad: taps become the exact keys the entry handler already listens for
       for(const b of TKEY)if(inBox(x,y,b.cx,b.cy,b.w,b.h)){k(b.ch==='\u2190'?'Backspace':b.ch==='\u2715'?'Escape':b.ch);return true;}
+      return false;
+    }
+    case 'entry':{ // initials entry (touch): slot boxes select, keypad letters/arrows/✓ route through onKeyDown
+      const en=G.entry;
+      if(en)for(let i=0;i<3;i++)if(inBox(x,y,VW/2+(i-1)*72,VH/2+HW/2,64,64)){const d=(i-en.pos+3)%3;for(let j=0;j<d;j++)k('ArrowRight');return true;}
+      for(const b of TENTRY)if(inBox(x,y,b.cx,b.cy,b.w,b.h)){k(b.k||b.ch);return true;}
       return false;
     }
     case 'cards':{const xs=[0,VW/2-115,VW/2+115,cvs.width];for(let i=0;i<3;i++)if(x>=xs[i]&&x<xs[i+1]){k(String(i+1));return true;}return false;} // zones = midpoints between actual card boxes
@@ -3663,6 +3674,10 @@ function drawTouch(){
     else if(G.state==='netjoin'){ // code-entry keypad in the bottom sheet (replaces the CANCEL chip — the ✕ key cancels; TBACK's box would overlap row 2)
       ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
       for(const b of TKEY)chip(b.cx,b.cy,b.w,b.h,b.ch,(b.ch==='\u2190'||b.ch==='\u2715')?'#c8a8a0':'#7ad0ff');
+    }
+    else if(G.state==='entry'){ // initials keypad in the bottom sheet — letters blue, slot/confirm controls gold
+      ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
+      for(const b of TENTRY)chip(b.cx,b.cy,b.w,b.h,b.ch,b.k?'#ffd85a':'#7ad0ff');
     }
     if(['opts','merchant','ach','scores','netmenu','netwait','netready'].includes(G.state)){
       chip(TBACK.x,TBACK.y,TBACK.w,TBACK.h,['netwait','netready'].includes(G.state)?'CANCEL':'✕ BACK','#c8a8a0');
@@ -4000,6 +4015,7 @@ function drawNetWait(){const host=NET.role==='host';
 
 globalThis.__net=()=>NET;
 globalThis.__tkey=()=>TKEY; // netjoin keypad geometry (touch code entry) — probes pin draw == hit-test
+globalThis.__tentry=()=>TENTRY; // entry-screen keypad geometry (touch initials) — probes pin draw == hit-test
 globalThis.__sndFire=k=>SND[k]&&SND[k](); // probe hook: fire a gameplay SFX through the relay wrapper (object export __snd already exists above)
 globalThis.__sndTap=f=>{SNDTAP=f;}; // probe hook: observe every SFX played in this process
 globalThis.__shake=()=>shake; // probe hook: read the screen-shake value
