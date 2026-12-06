@@ -72,9 +72,13 @@ step(2);
   const X=spot.x*32+16,Y=spot.y*32+16;
   const run=(tile)=>{
     for(let d=0;d<4;d++)g.map[spot.y*64+spot.x+d]=tile;
-    g.player.x=X;g.player.y=Y;g.player.hp=120;
+    // 2026-12-06 flake hardening: __build uses UNSSEEDED Math.random, so the layout differs every
+    // process and openRow() only checks map tiles — a heart pickup or tpad landing on the pinned
+    // spot heals/teleports the player mid-measurement (seen once in-suite: poisLoss=-6.0). Items
+    // are irrelevant to a DoT measurement, so clear them every frame like enemies/projs/traps.
+    g.player.x=X;g.player.y=Y;g.player.hp=120;g.player.dotAcc=0;
     const hp0=g.player.hp;
-    for(let i=0;i<120;i++){g.enemies=[];g.spawnT=9e9;g.projs=[];g.traps=[];step(1);g.player.x=X;g.player.y=Y;}
+    for(let i=0;i<120;i++){g.enemies=[];g.spawnT=9e9;g.projs=[];g.traps=[];g.items=[];step(1);g.player.x=X;g.player.y=Y;}
     return hp0-g.player.hp;
   };
   const poisLoss=run(8), safeLoss=run(0);
