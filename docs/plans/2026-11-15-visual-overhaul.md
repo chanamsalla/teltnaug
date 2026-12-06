@@ -491,6 +491,7 @@ Deployment record (2026-12-05, commit `ff2c6b4`):
 - [ ] Distinguish P1 and P2 selection clearly.
 
 ### Online co-op
+- Touch fix 2026-12-06 (commit `91ef72f`, backup `bak-netjoinkeys-20261206T022145Z`, live sha256 `bc328948…14c`): on-screen code keypad for JOIN — user report: phones could not type the 4-char room code (entry was keyboard-only). 38 keys in the bottom sheet (`TKEY`: 0-9 + ← + ✕ / A-M / N-Z, alphabetical — random codes are easier to scan than QWERTY); one geometry drives draw + hit-test, taps route through `onKeyDown` so the keyboard path stays authoritative; `TBACK` dropped from `netjoin` (its box overlapped keypad row 2 — caught during reproduction: the row-2 center tap fired Escape). Touch-aware hint line; keyboard/desktop rendering unchanged. touchprobe 61 checks (7 new); live-verified with real TouchEvents (typed `4CT`, backspaced to `4C`) + vision review (no clipping/overlap). The §3 flow redesign below is still pending.
 
 - [ ] Redesign host/join flow, code entry, ready screen, guest wait, errors, latency, and disconnect states.
 - [ ] Keep room code highly legible and copyable where browser permissions allow.

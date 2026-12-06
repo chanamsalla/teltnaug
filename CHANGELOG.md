@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-06 — Touch fix: on-screen room-code keypad for co-op join
+
+- **Touch co-op code entry impossible on phones** (user report) — the JOIN flow only accepted physical keypresses. Added an on-screen keypad in the bottom sheet: `0-9` + `←` + `✕`, `A-M`, `N-Z` (alphabetical rows — room codes are random, easier to scan than QWERTY). One geometry table drives both drawing and hit-testing; taps route through the existing `onKeyDown`, so keyboard behavior is untouched. The old CANCEL chip is replaced by the `✕` key (its box overlapped keypad row 2). Hint line switches to "tap the keys below" on touch.
+- Published `bak-netjoinkeys-20261206T022145Z`; live sha256 `bc328948…14c` (221,635 B) local == server == public; verified live with real TouchEvents (typed `4CT`, backspaced to `4C`) and a vision pass (no clipped/overlapping keys).
+
 ## 2026-12-06 — Touch fix: move-speed choice persists + tiers retuned
 
 ### Fixed
