@@ -3521,12 +3521,16 @@ const TCLASS={cy:500,r:44,sp:163.2}; // class-pick circles (title & netpick), ra
 const TCHIPS=[{k:'d',l:'DAILY'},{k:'r',l:'RUSH'},{k:'c',l:'CO-OP'},{k:'m',l:'SHOP'},{k:'g',l:'ONLINE'},{k:'a',l:'FEATS'},{k:'o',l:'OPTS'},{k:'h',l:'SCORES'}];
 const TNETBTN=[{k:'h',l:'HOST A RUN',y:500},{k:'j',l:'JOIN WITH CODE',y:566}]; // raw px — below the netmenu's own text lines
 const TBACK={x:480,y:580,w:300,h:44}; // big BACK chip in the bottom sheet (thumb-reach; the old corner chip was missed on real phones)
+const TKEY=(()=>{ // netjoin on-screen code keypad (touch) — user report 2026-12-06: phones had no way to type a 4-char room code. One geometry drives both the drawn keys and the menuTap hit-test; taps route through onKeyDown so the keyboard path stays authoritative. Alphabetical letter rows (random codes — easier to scan than QWERTY).
+  const rows=[['0','1','2','3','4','5','6','7','8','9','\u2190','\u2715'],'ABCDEFGHIJKLM'.split(''),'NOPQRSTUVWXYZ'.split('')];
+  const out=[];rows.forEach((r,ri)=>r.forEach((ch,ci)=>out.push({ch,cx:VW/2+(ci-(r.length-1)/2)*70,cy:478+ri*46,w:62,h:40})));
+  return out;})();
 function chipXY(i){return[VW/2+(i-(TCHIPS.length-1)/2)*VW*0.117,580];} // raw px row inside the bottom sheet
 function inBox(x,y,cx,cy,w,h){return Math.abs(x-cx)<=w/2&&Math.abs(y-cy)<=h/2;}
 function menuTap(x,y){ // finger on a non-play screen: taps become the same keys the screen already listens for
   const k=key=>{onKeyDown({key,preventDefault(){}});};
   if(G.paused){k(OPTS.pause);return true;} // any tap resumes (rebound key honored)
-  if(['opts','merchant','ach','scores','netmenu','netjoin','netwait','netready'].includes(G.state)&&inBox(x,y,TBACK.x,TBACK.y,TBACK.w,TBACK.h)){k('Escape');return true;}
+  if(['opts','merchant','ach','scores','netmenu','netwait','netready'].includes(G.state)&&inBox(x,y,TBACK.x,TBACK.y,TBACK.w,TBACK.h)){k('Escape');return true;} // 'netjoin' removed 2026-12-06: TBACK's box overlaps keypad row 2 — its ✕ key cancels instead
   switch(G.state){
     case 'title':
     case 'netpick':{
@@ -3536,6 +3540,10 @@ function menuTap(x,y){ // finger on a non-play screen: taps become the same keys
     }
     case 'netmenu':{
       for(const b of TNETBTN)if(inBox(x,y,VW/2,b.y,340,54)){k(b.k);return true;}
+      return false;
+    }
+    case 'netjoin':{ // on-screen code keypad: taps become the exact keys the entry handler already listens for
+      for(const b of TKEY)if(inBox(x,y,b.cx,b.cy,b.w,b.h)){k(b.ch==='\u2190'?'Backspace':b.ch==='\u2715'?'Escape':b.ch);return true;}
       return false;
     }
     case 'cards':{const xs=[0,VW/2-115,VW/2+115,cvs.width];for(let i=0;i<3;i++)if(x>=xs[i]&&x<xs[i+1]){k(String(i+1));return true;}return false;} // zones = midpoints between actual card boxes
@@ -3665,8 +3673,12 @@ function drawTouch(){
       ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
       for(const b of TNETBTN)chip(VW/2,b.y,340,54,b.l,'#7ad0ff');
     }
-    if(['opts','merchant','ach','scores','netmenu','netjoin','netwait','netready'].includes(G.state)){
-      chip(TBACK.x,TBACK.y,TBACK.w,TBACK.h,['netjoin','netwait','netready'].includes(G.state)?'CANCEL':'✕ BACK','#c8a8a0');
+    else if(G.state==='netjoin'){ // code-entry keypad in the bottom sheet (replaces the CANCEL chip — the ✕ key cancels; TBACK's box would overlap row 2)
+      ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
+      for(const b of TKEY)chip(b.cx,b.cy,b.w,b.h,b.ch,(b.ch==='\u2190'||b.ch==='\u2715')?'#c8a8a0':'#7ad0ff');
+    }
+    if(['opts','merchant','ach','scores','netmenu','netwait','netready'].includes(G.state)){
+      chip(TBACK.x,TBACK.y,TBACK.w,TBACK.h,['netwait','netready'].includes(G.state)?'CANCEL':'✕ BACK','#c8a8a0');
     }
     if(G.state==='netready'){ // class rows: tap = that number key (rows at y=260+i*40)
       ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP YOUR CLASS',VW/2,452);
@@ -3983,7 +3995,7 @@ function drawNetMenu(){netScreen([
 function drawNetJoin(){netScreen([
   {t:'ENTER ROOM CODE',c:'#7ad0ff',f:'bold 32px monospace',y:220},
   {t:NET.buf.split('').join(' '),c:'#ffe28a',f:'bold 48px monospace',y:320},
-  {t:'type 4 letters or digits \u00b7 ESC back',c:'#a89878',y:400}]);}
+  {t:TOUCH.on?'tap the keys below \u00b7 \u2715 cancels':'type 4 letters or digits \u00b7 ESC back',c:'#a89878',y:400}]);}
 function drawNetPick(){netScreen([
   {t:'JOINING \u2014 CHOOSE YOUR CLASS',c:'#7ad0ff',f:'bold 32px monospace',y:190},
   ...CLASSES.map((c,i)=>({t:(i+1)+'  '+c.name,c:c.col||'#e8d8b0',f:'bold 24px monospace',y:260+i*40})),
@@ -4000,6 +4012,7 @@ function drawNetWait(){const host=NET.role==='host';
   ...(NET.greeted&&host?[{t:'friend connected!',c:'#8aff9a',y:440}]:[])]);}
 
 globalThis.__net=()=>NET;
+globalThis.__tkey=()=>TKEY; // netjoin keypad geometry (touch code entry) — probes pin draw == hit-test
 globalThis.__sndFire=k=>SND[k]&&SND[k](); // probe hook: fire a gameplay SFX through the relay wrapper (object export __snd already exists above)
 globalThis.__sndTap=f=>{SNDTAP=f;}; // probe hook: observe every SFX played in this process
 globalThis.__shake=()=>shake; // probe hook: read the screen-shake value

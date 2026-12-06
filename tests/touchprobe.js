@@ -298,6 +298,26 @@ function playElf(){
   }
   globalThis.__setOpt('touchspd','slow');
 }
+// 25) netjoin code entry on touch — taps on an on-screen keypad enter the room code
+//     (user report 2026-12-06: no way to type a 4-char code on a phone; entry was keyboard-only)
+{
+  playElf(); globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  N().buf=''; globalThis.__dbg().state='netjoin';
+  // geometry (design constants): pitch 70x46, keys 62x40, row centers y=478/524/570, each row centered;
+  // row0 = 0-9 + ← + ✕ (12 keys, j-th at cx=480+(j-5.5)*70), row1 = A-M, row2 = N-Z (13 keys, cx=480+(j-6)*70)
+  tap(375,478); ok('keypad taps enter the first code char',N().buf==='4','buf='+N().buf);      // '4' j=4 row0
+  tap(200,524); ok('letter row 1 tap appends',N().buf==='4C','buf='+N().buf);                   // 'C' j=2 row1
+  tap(480,570); ok('letter row 2 tap appends',N().buf==='4CT','buf='+N().buf);                  // 'T' j=6 row2
+  tap(795,478); ok('backspace key deletes',N().buf==='4C','buf='+N().buf);                      // '←' j=10 row0
+  const TK=globalThis.__tkey&&globalThis.__tkey();
+  ok('keypad geometry exported single-source (38 keys)',Array.isArray(TK)&&TK.length===38,TK?('len='+TK.length):'missing');
+  if(Array.isArray(TK)){
+    const at=(ch)=>TK.find(b=>b.ch===ch);
+    ok('exported geometry matches the tapped positions',at('4')&&at('4').cx===375&&at('4').cy===478&&at('C')&&at('C').cx===200&&at('T')&&at('T').cx===480&&at('T').cy===570,JSON.stringify([at('4'),at('C'),at('T')]));
+    ok('special keys are Backspace/Escape mapped',TK.some(b=>b.ch==='\u2190')&&TK.some(b=>b.ch==='\u2715'),'');
+  } else ok('special keys are Backspace/Escape mapped',false,'no TKEY');
+  tap(865,478); ok('cancel key leaves code entry',g().state==='netmenu','state='+g().state);    // '✕' j=11 row0
+}
 // 19) merchant: row taps buy without leaving; the big bottom BACK chip exits (the old corner chip was missed on phones)
 {
   globalThis.__dbg().state='title'; globalThis.__setSouls(999);
