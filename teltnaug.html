@@ -260,6 +260,7 @@ function ach(id){
   if(ACH[id])return; ACH[id]=1; metaSet(ACH_KEY,JSON.stringify(ACH));
   const d=ACH_DEFS.find(x=>x.id===id);
   if(G&&G.state==='play'&&G.player&&!G.player.dead){floater('ACHIEVEMENT: '+d.n,G.player.x,G.player.y-44,'#ffd85a'); SND.grail();}
+  deriveEarned(); // unlock ladder v1: a new feat may just have earned an unlock
 }
 function bestiaryKill(e){
   BEST[e.type]=(BEST[e.type]||0)+1; metaSet(BEST_KEY,JSON.stringify(BEST));
@@ -319,6 +320,11 @@ const UNLOCK_ITEMS=[
   {id:'bombStart',  name:'BOMB KIT',     cost:10, d:'start each run with a bomb'},
   {id:'regenCharm', name:'REGEN CHARM',  cost:15, d:'10s of regen at run start'},
   {id:'extraLife',  name:'EXTRA LIFE',   cost:20, d:'+1 starting life'},
+  // feat-gated "earned" unlocks (unlock ladder v1, 2026-12-06): req = ACH id, never purchasable,
+  // derived from persisted achievements — old saves retro-unlock on next load
+  {id:'dragonskin', name:'DRAGONSKIN',   req:'dragon',       d:'burn & poison status damage taken is halved'},
+  {id:'bounty',     name:'SOUL BOUNTY',  req:'exterminator', d:'+25% souls when banking gold at run end'},
+  {id:'crowned',    name:'CROWNED',      req:'crown',        d:'wear the Ascended mark — a crown above your head'},
 ];
 let SOULS=0, UNLOCKS={paladin:false,bombStart:false,regenCharm:false,extraLife:false};
 function metaGet(k){return storageGet(k)??memGet(k);}
@@ -335,10 +341,21 @@ function metaLoad(){
 }
 function soulsSave(){metaSet(SOULS_KEY,String(SOULS));}
 function unlocksSave(){metaSet(UNLOCK_KEY,JSON.stringify(UNLOCKS));}
-function bankSouls(){if(typeof NET!=='undefined'&&NET.role==='guest')return;const n=Math.floor(G.player.gold/500); if(n>0){SOULS+=n;soulsSave();} G.soulsBanked=true;}
+// ---- unlock ladder v1 (2026-12-06): feat-gated "earned" unlocks, derived from ACH ----
+const reqMet=it=>!it.req||!!ACH[it.req];
+function deriveEarned(){ // earned unlocks need no save of their own — ACH is the source of truth; retro-unlocks old saves on next load
+  const gained=[];
+  UNLOCK_ITEMS.forEach(it=>{if(it.req&&reqMet(it)&&!UNLOCKS[it.id]){UNLOCKS[it.id]=true;gained.push(it);}});
+  if(gained.length){unlocksSave();
+    if(G&&G.state==='play'&&G.player&&!G.player.dead)gained.forEach(it=>floater('EARNED: '+it.name,G.player.x,G.player.y-56,'#ffd85a'));}
+  return gained;
+}
+function bankSouls(){if(typeof NET!=='undefined'&&NET.role==='guest')return;const n=Math.floor(G.player.gold/500*(UNLOCKS.bounty?1.25:1)); // SOUL BOUNTY: +25% banking (meta-only, cannot touch hiscore boards)
+  if(n>0){SOULS+=n;soulsSave();} G.soulsBanked=true;}
 function buyUnlock(id){
   const it=UNLOCK_ITEMS.find(x=>x.id===id);
   if(!it||UNLOCKS[id]||SOULS<it.cost)return false;
+  if(it.req)return false; // feat-gated unlocks are earned only — never purchasable (they have no cost; reqMet is display-only)
   SOULS-=it.cost; UNLOCKS[id]=true; soulsSave(); unlocksSave(); return true;
 }
 function applyStartUnlocks(){
@@ -1577,7 +1594,8 @@ function updatePlayer(p,c,ctl,dt){
 
   // health drains slowly at a per-class rate, like the original
   p.hp-=c.drain*p.mods.drain*dt*(OPTS.drain?0.5:1);
-  const pDot=tickStatuses(p,dt);
+  let pDot=tickStatuses(p,dt);
+  if(UNLOCKS.dragonskin&&p===G.player)pDot*=0.5; // unlock ladder v1: DRAGONSKIN halves status DoT — host's own player only (co-op: P2/guests unaffected)
   if(pDot>0){
     p.hp-=pDot;
     p.dotAcc=(p.dotAcc||0)+pDot; p.dotFx=(p.dotFx||0)-dt;
@@ -2550,6 +2568,13 @@ function drawPlayer(pk){
     ctx.fillStyle='#5a3a20';ctx.beginPath();ctx.arc(x,y-8,5,Math.PI,0);ctx.fill();
   }
   ctx.globalAlpha=1;
+  // unlock ladder v1: CROWNED — the Ascended's mark, a small gold crown over the host's own player (cosmetic only)
+  if(UNLOCKS.crowned&&p===G.player){
+    ctx.fillStyle='#ffd85a';
+    ctx.beginPath();
+    ctx.moveTo(x-6,y-16);ctx.lineTo(x-5,y-22);ctx.lineTo(x-2,y-18);ctx.lineTo(x,y-24);ctx.lineTo(x+2,y-18);ctx.lineTo(x+5,y-22);ctx.lineTo(x+6,y-16);
+    ctx.closePath();ctx.fill();
+  }
 }
 function drawHUD(){
   ctx.__fsOff=bigOn(); // HUD slots are pixel-positioned (coin at 150, key at 258) — scaling fonts would collide them
@@ -3240,6 +3265,7 @@ function drawTitleLegacy(){
   ctx.textAlign='left';
 }
 
+const MERCH_Y0=252,MERCH_PITCH=42; // merchant row geometry — single-sourced for drawMerchant + the touch hit-test (7 rows since unlock ladder v1; was 290/54 for 4)
 function drawMerchant(){
   ctx.textAlign='center';
   ctx.fillStyle='#9ac8ff';ctx.font='bold 40px monospace';
@@ -3249,15 +3275,19 @@ function drawMerchant(){
   ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
   ctx.fillText('YOUR SOULS: '+SOULS,VW/2,225);
   UNLOCK_ITEMS.forEach((it,i)=>{
-    const owned=UNLOCKS[it.id], afford=SOULS>=it.cost;
-    ctx.fillStyle=owned?'#7aff9a':afford?'#e8d8b0':'#5a5248';
+    const owned=UNLOCKS[it.id], earned=!!it.req, afford=SOULS>=it.cost;
+    const y=MERCH_Y0+i*MERCH_PITCH;
+    const badge=owned?(earned?'EARNED':'OWNED'):earned?(reqMet(it)?'READY':'feat locked'):it.cost+' souls';
+    ctx.fillStyle=owned?(earned?'#ffd85a':'#7aff9a'):earned?'#5a5248':afford?'#e8d8b0':'#5a5248';
     ctx.font='bold 18px monospace';
-    ctx.fillText((i+1)+':  '+it.name+'    '+(owned?'OWNED':it.cost+' souls'),VW/2,290+i*54);
+    ctx.fillText((i+1)+':  '+it.name+'    '+badge,VW/2,y);
     ctx.fillStyle='#a89878';ctx.font='13px monospace';
-    ctx.fillText(it.d,VW/2,310+i*54);
+    let sub=it.d;
+    if(earned&&!owned){const fd=ACH_DEFS.find(a=>a.id===it.req)||{n:'?'};sub+='   [feat: '+fd.n+']';} // feat NAME only — with fd.d the row measured 949px on a 960px canvas (full-bleed); the achievements screen carries descriptions
+    ctx.fillText(sub,VW/2,y+16);
   });
   ctx.fillStyle='#ffe28a';ctx.font='bold 16px monospace';
-  ctx.fillText('PRESS 1-4 TO BUY    ESC TO LEAVE',VW/2,540);
+  ctx.fillText('PRESS 1-'+UNLOCK_ITEMS.length+' TO BUY    ESC TO LEAVE',VW/2,540);
   ctx.textAlign='left';
 }
 
@@ -3560,7 +3590,7 @@ function menuTap(x,y){ // finger on a non-play screen: taps become the same keys
     case 'cards':{const xs=[0,VW/2-115,VW/2+115,cvs.width];for(let i=0;i<3;i++)if(x>=xs[i]&&x<xs[i+1]){k(String(i+1));return true;}return false;} // zones = midpoints between actual card boxes
     case 'shop':{const xs=[0,230,445,660,cvs.width];for(let i=0;i<4;i++)if(x>=xs[i]&&x<xs[i+1]){k(String(i+1));return true;}return false;}
     case 'merchant':{
-      const i=Math.floor((y-(290-26))/54); // merchant items are rows at y=290+i*54 — tap the row band itself
+      const i=Math.floor((y-(MERCH_Y0-20))/MERCH_PITCH); // rows at MERCH_Y0+i*MERCH_PITCH — tap the row band itself (unlock ladder v1: 7 rows, single-sourced geometry)
       if(i>=0&&i<UNLOCK_ITEMS.length){k(String(i+1));return true;}
       return false;
     }
@@ -3838,6 +3868,8 @@ globalThis.__hs=()=>HS;
 globalThis.__hsReload=hsLoad;
 globalThis.__souls=()=>SOULS;
 globalThis.__unlock=id=>!!UNLOCKS[id];
+globalThis.__grantAch=id=>ach(id); // probe hook (unlock ladder v1): grant an achievement — drives deriveEarned like real play. NB: __ach is the ACH/BEST inspector
+globalThis.__derive=()=>deriveEarned(); // probe hook: re-derive feat unlocks (idempotent)
 globalThis.__setSouls=n=>{SOULS=n;soulsSave();};
 globalThis.__buy=id=>buyUnlock(id);
 globalThis.__metaReload=metaLoad;
@@ -4047,6 +4079,7 @@ globalThis.__bumpdoor=(dx,dy)=>bumpDoor(G.player,dx,dy); // probe hook: open doo
 globalThis.__setNetFactory=f=>{NET.makeWs=f;};
 globalThis.__netMsg=m=>netMsg(m);
 globalThis.__build=lv=>{if(G.state==='title')G.player=newPlayer(0);buildLevel(lv,false);};
+deriveEarned(); // unlock ladder v1: retro-derive feat unlocks from persisted achievements — MUST run after G/NET are declared (metaSet reads NET; a boot-time call next to metaLoad() TDZ-throws on saves that have earned unlocks)
 </script>
 </body>
 </html>

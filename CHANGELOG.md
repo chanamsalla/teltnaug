@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-07 — Unlock ladder v1: feat-gated earned unlocks
+
+### Added
+- **Three earned unlocks derived from existing achievements** — a second acquisition path in the souls economy: **DRAGONSKIN** (DRAGONSLAYER feat: burn/poison status DoT on the host's own player halved — tile poison, enemy DoT, damage and AI untouched), **SOUL BOUNTY** (EXTERMINATOR feat: +25% souls when banking gold at run end — meta-only, cannot touch hiscore boards), **CROWNED** (HOLLOW CROWN feat: cosmetic gold crown above P1's head). Earned state is **derived** from persisted `ACH` (`deriveEarned()`, idempotent) — no new save keys, no migration; old saves retro-unlock on next boot.
+- **Merchant relayout** — 7 rows on single-sourced `MERCH_Y0`/`MERCH_PITCH` geometry shared by draw and touch hit-test (the old 290/54 magic numbers were duplicated and silently broke when the row count changed); badges `EARNED`/`READY`/`feat locked`/`OWNED`/price; feat rows append a `[feat: <name>]` tag — name only, since name+description measured 949 px on a 960 px canvas (full-bleed) vs 709 px name-only; footer `PRESS 1-<n>` derives from the item count.
+- Feat-gated items are never purchasable (`buyUnlock` refuses any `req` item); the four purchased unlocks keep their exact behavior and `OWNED` badge.
+
+### Fixed
+- **Boot crash for players with earned unlocks** (caught in live verification of the first publish): the boot-time `deriveEarned()` beside `metaLoad()` reached `metaSet` → `NET` before `const NET` was initialized — the page rendered but never booted for anyone holding the dragon/crown feats. The boot call moved to the end of the script, and metaprobe now stubs `localStorage` with an earned-ACH save to pin the regression.
+
+### Tests
+- metaprobe **29/29**: derivation idempotence + retro-unlock, feat-purchase refusal, DoT halving measured (burn 11.52 → 5.76 over 120 frames), bounty banking (2000 g → 5 souls vs 4), crown rendering, merchant 7-row geometry asserted from captured `fillText`, dynamic hint, boot-TDZ regression.
+- `coprobep` hardened (test-only): team-wipe → entry now waits up to 12 frames (P1 can land DOWNED while P2's projectile resolves a frame later) plus a legible guard replacing the TypeError crash seen in one suite-load run; 0 flakes in 20 standalone runs.
+- Full suite 68/68 exit 0 ×2. Published `bak-unlockladderfit-20261207T174409Z`; live sha256 `95445b4e…9867` (226,604 B) local == server == public; verified live: seeded `{dragon,crown}` ACH → EARNED rows retro-derived on boot, crown confirmed above the player's head by vision on a fresh run, row-6 hint fits with clear margins.
+
 ## 2026-12-06 — Touch fix: on-screen initials keypad for high-score entry
 
 - **High-score initials could not be entered on touch** (user report) — the entry screen only accepted physical keys. Added an on-screen keypad in the bottom sheet: `A-M`, `N-Z` rows plus `◀ ▶` slot pick and `✓` confirm. One geometry table (`TENTRY`) drives draw and hit-test; taps route through the existing key handler, which also gained an additive letter branch so physical typing works on this screen too. Covers all three boards (global, daily, boss rush) since they share the entry state.

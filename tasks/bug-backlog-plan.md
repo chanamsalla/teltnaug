@@ -128,3 +128,7 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - Confirm the exact refresh behavior expected from the green potion from its current implementation and UI.
 - Player 2 shop coverage includes local co-op and the online guest; clarify separately whether high-score initials should support both.
 - Define boon voting and tie/timeout behavior before implementing that feature.
+
+## Cosmetic backlog
+
+- **Merchant touch chrome overlap** (found 2026-12-07 during unlock-ladder vision QA, pre-existing — hint/back positions untouched by that change): the `TAP AN ITEM TO BUY` hint (teltnaug.html `:3733`, drawn at `VH-14`) collides with the `× BACK` chip outline on the merchant screen. Move the hint up a row or shift the BACK chip; re-run touchprobe §19 + menulayoutprobe after.

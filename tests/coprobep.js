@@ -90,8 +90,11 @@ const T=32;
   for(const q of [gg.player,gg.player2]){ q.invuln=0; q.lives=0; q.hp=1; }
   gg.projs.push({x:gg.player.x,y:gg.player.y,vx:0,vy:0,dmg:999,kind:'dark',life:0.1,from:'e'});
   gg.projs.push({x:gg.player2.x,y:gg.player2.y,vx:0,vy:0,dmg:999,kind:'dark',life:0.1,from:'e'});
-  step(3);
+  // wait up to 12 frames for the entry state — P1 can land DOWNED while P2's projectile resolves a frame later,
+  // so the double-death -> entry transition is not always complete after a fixed step(3) (suite-load flake, 2026-12-07)
+  for(let i=0;i<12&&gg.state!=='entry';i++)step(1);
   ok('team wipe ends the run', gg.state==='entry', 'state='+gg.state+' dead='+gg.player.dead+'/'+gg.player2.dead);
+  if(!gg.entry){ok('entry object exists after wipe',false,'state='+gg.state);process.exit(1);} // legible FAIL instead of a TypeError crash in setEntryName
   const setEntryName=name=>{
     for(let i=0;i<3;i++){
       while(gg.entry.pos!==i){down('ArrowLeft');up('ArrowLeft');}
