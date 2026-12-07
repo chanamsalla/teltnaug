@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-07 — Gamepad menu support: A activates, B cancels, d-pad navigates everywhere
+
+### Fixed
+- **Controller could not select menu options (Xbox/Edge report)** — the pad worked in play, but the title was a console dead end: A sent only `Enter`, which on the title is the legacy *scores* hotkey, so a controller player could never start a run or reach any title menu item; opts and initials entry were entirely pad-dead (d-pad drove the title cursor only) and menus had no cancel (B/Start were play-only dash/pause). Now: **A on the title sends SPACE** (activates the focused item — class starts a run, menus open), **A elsewhere in menus sends Enter** (confirm), **B sends Escape in every menu** (cancel/back), and **the d-pad navigates opts rows and entry slots/letters** (left/right slot, up/down letter). Keyboard paths untouched (Enter→scores, SPACE→activate, ESC→back all preserved).
+- **Latent `padEdge` double-call edge-eating**: `padEdge` mutates `padPrev`, and the old dash line `(padEdge(gp,2)||padEdge(gp,1))` short-circuited — B was never polled on frames where X fired. With B now also being menu-cancel, all button edges (A/B/X/Start/bomb/d-pad 12–15) are computed exactly once per frame and consumed by gated branches; B-dash in play is unchanged.
+- Pad-disconnect reset now clears d-pad indices 12–15 too (was 0/1/2/7/9).
+
+### Tests
+- testpad **§8–§12** (new): A-on-title opens the focused item; B backs out of opts; d-pad moves the opts cursor down/up; d-pad moves the entry slot right and letter up; A submits the entry; keyboard Enter/SPACE title paths preserved; A held in play stays attack input. Reproduction required two harness fixes: §7 had left the pad stub unplugged with A held (everything after was vacuously passing — stub restored before the menu sections), and `buildLevel` **replaces the `G` object** (`G=ng`), so any reference cached across `startRun` goes stale — §12 re-reads via `g()`.
+- titleprobe **§J** updated: it had pinned the old behavior (A→Enter→scores); it now asserts the new semantics (A activates the focused title item, scores targeted via the `__titleItems()` hook).
+- Full suite **68/68 exit 0 ×2**. Published `bak-gpadmin-20261207T190813Z`; live sha256 `2772cf1059043be6a15a6e2d9156c3ab9108f0dd0ed1d5a18ed5009a03e8413b` (228,126 B) local == server == public, HTTP 200. Verified live on the public build with a fake standard-mapping pad overriding `navigator.getGamepads`: A on title → opts opened, d-pad → opts cursor moved, B → title, title d-pad → focus moved. Real Xbox hardware over Edge is not testable from here; standard mapping (0=A, 1=B, 12–15=d-pad) is the Xbox contract, and the user's report confirms the pad is already seen in play.
+
 ## 2026-12-07 — Touch chrome fix: menu hints clear the BACK chip
 
 ### Fixed

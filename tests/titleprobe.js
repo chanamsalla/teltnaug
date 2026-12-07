@@ -171,7 +171,8 @@ goTitle();step(2);
   ok('art cache rebuilds after support returns',globalThis.__tart().logo===true);
 }
 
-// --- J. gamepad: d-pad drives the cursor, A still confirms (= scores) ---
+// --- J. gamepad: d-pad drives the cursor, A activates the focused item (2026-12-07:
+// title A sends SPACE = titleActivate; the old A=>Enter=>scores dead end is gone) ---
 {
   const setNav=v=>Object.defineProperty(global,'navigator',{value:{getGamepads:()=>v?[v]:[]},writable:true,configurable:true});
   const mkPad=pressed=>({connected:true,buttons:Array.from({length:16},(_,i)=>({pressed:pressed.includes(i),value:pressed.includes(i)?1:0})),axes:[0,0,0,0]});
@@ -180,8 +181,9 @@ goTitle();step(2);
   ok('gamepad d-pad down advances the title cursor',G().titleSel===1,String(G().titleSel));
   setNav(mkPad([12]));step(1);
   ok('gamepad d-pad up moves it back',G().titleSel===0,String(G().titleSel));
+  G().titleSel=globalThis.__titleItems().findIndex(it=>it.kind==='scores');
   setNav(mkPad([0]));step(1);
-  ok('gamepad A still confirms with the old behavior (Enter => scores)',G().state==='scores',G().state);
+  ok('gamepad A activates the focused title item (scores via titleActivate)',G().state==='scores',G().state);
   setNav(null);step(1);goTitle();
 }
 

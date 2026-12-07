@@ -129,6 +129,12 @@ Handle one gameplay change at a time. For each fix: reproduce it, add a focused 
 - Player 2 shop coverage includes local co-op and the online guest; clarify separately whether high-score initials should support both.
 - Define boon voting and tie/timeout behavior before implementing that feature.
 
+## Input (gamepad) backlog
+
+- ~~**Menus unreachable with a controller**~~ **FIXED 2026-12-07** (sha `2772cf1059043be6a15a6e2d9156c3ab9108f0dd0ed1d5a18ed5009a03e8413b`): A-on-title sent the legacy scores hotkey instead of activating the focused item (console dead end); opts/entry were pad-dead; no gamepad cancel in menus. Now A=SPACE on title / Enter in other menus, B=Escape in menus, d-pad navigates title+opts+entry; `padEdge` edges computed once per frame (fixes latent B-eaten-by-X short-circuit before B could double as cancel). Regression: testpad §8–§12 + titleprobe §J.
+- **Single-pad only**: `pollGamepad` reads the first connected pad; a second controller (local co-op P2 or guest) is not mapped — P2 remains keyboard/touch. Needs its own reproduce + regression if picked up.
+- **Class digits in co-op p2pick** (`pendingP2` + Enter flow) are keyboard-only by design; a pad path for P2 class pick would follow the single-pad work above.
+
 ## Cosmetic backlog
 
 - ~~**Merchant touch chrome overlap**~~ **FIXED 2026-12-07** (build 5, sha `cd0d625a6f73dcaae28f9f3bfd4803b715a16fdbda0ffa3464a46fd9558b466d`): the `TAP AN ITEM TO BUY` (merchant) and `TAP A ROW TO CHANGE IT` (opts) hints were drawn at `VH-14`=562, inside the `× BACK` chip box (558..602). Hints moved: merchant → y=620 (below the chip; live pixel scan: border row 602, glyphs 606..619, 3px clear, 5px off canvas bottom), opts → y=536 (between the last option row 514 and the chip top 558). Regression: touchprobe §27 (fillText capture + glyph-box clearance, estimate calibrated against the live-canvas pixel scan); pre-existing opts note/help collisions below are NOT covered by it.

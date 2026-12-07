@@ -71,5 +71,61 @@ press(15,false);
   globalThis.__pad();
   ok('unplugged pad leaves no stuck keys', !K.padR&&!K.padA, JSON.stringify([K.padR,K.padA]));
 }
+// ---- Xbox menu report 2026-12-07: pad-only navigation. A on title must activate the
+// focused item (SPACE semantics); A used to send Enter = the legacy scores hotkey, so a
+// console player could never start a run or reach any title menu. D-pad must navigate
+// opts/entry (was title-only) and B must back out (menus had no gamepad cancel).
+setNav({getGamepads:()=>[pad]}); // §7 unplugged the pad and left A held — restore both
+press(0,false); pad.axes=[0,0]; globalThis.__pad();
+const tapPad=i=>{press(i,true);globalThis.__pad();press(i,false);globalThis.__pad();};
+// 8. title: A activates the focused item; B backs out
+{
+  const G=g(); G.state='title';
+  G.titleSel=globalThis.__titleItems().findIndex(it=>it.kind==='opts');
+  tapPad(0);
+  ok('A on title activates the focused item', G.state==='opts', 'state='+G.state);
+  tapPad(1);
+  ok('B backs out of opts to title', G.state==='title', 'state='+G.state);
+}
+// 9. opts: d-pad moves the row cursor
+{
+  const G=g(); G.state='title'; H.keydown({key:'o',preventDefault(){}});
+  const rows=globalThis.__optsRows.length;
+  const sel0=G.optSel||0;
+  tapPad(13);
+  ok('d-pad down moves the opts cursor', G.optSel===(sel0+1)%rows, 'sel '+sel0+'->'+G.optSel);
+  tapPad(12);
+  ok('d-pad up moves the opts cursor back', G.optSel===sel0, 'sel='+G.optSel);
+  H.keydown({key:'Escape',preventDefault(){}});
+}
+// 10. entry: d-pad L/R moves the slot, U/D cycles the letter, A submits
+{
+  const G=g(); G.state='entry'; G.entry={chars:[0,0,0],pos:0,player:0};
+  G.pending={score:0,level:1,cls:0,coop:false};
+  tapPad(15);
+  ok('d-pad right moves the entry slot', G.entry.pos===1, 'pos='+G.entry.pos);
+  tapPad(12);
+  ok('d-pad up cycles the letter', G.entry.chars[1]===1, 'chars='+JSON.stringify(G.entry.chars));
+  tapPad(0);
+  ok('A submits the entry', G.state==='scores', 'state='+G.state);
+}
+// 11. keyboard paths preserved (plan non-negotiable): Enter=scores on title, SPACE activates
+{
+  const G=g(); G.state='title'; H.keydown({key:'Enter',preventDefault(){}});
+  ok('Enter on title still opens scores (keyboard)', G.state==='scores', 'state='+G.state);
+  G.state='title'; G.titleSel=globalThis.__titleItems().findIndex(it=>it.kind==='opts');
+  H.keydown({key:' ',preventDefault(){}});
+  ok('SPACE still activates the focused item (keyboard)', G.state==='opts', 'state='+G.state);
+  H.keydown({key:'Escape',preventDefault(){}});
+}
+// 12. A in play still attacks — the menu Enter must never fire there
+{
+  g().state='title'; H.keydown({key:'1',preventDefault(){}}); step(3);
+  // startRun -> buildLevel REPLACES the G object (G=ng): re-read via g(), never cache across it
+  const p=g().player; p.invuln=9999; g().spawnT=9e9; g().enemies=[];
+  press(0,true); globalThis.__pad();
+  ok('A held in play = attack input, state stays play', g().state==='play'&&K.padA===true, 'state='+g().state+' padA='+K.padA);
+  press(0,false); globalThis.__pad();
+}
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_PAD_TESTS_PASS':'PAD_TESTS_FAILED');

@@ -3460,14 +3460,16 @@ window.addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.
 
 /* ---- gamepad (Task 20): Gamepad API polled each frame, merged into the keys abstraction.
    left stick / d-pad = move (deadzone 0.3), A = attack + menu confirm, X/B = dash,
-   Start = pause, right trigger = bomb. Class select stays on keyboard digits. ---- */
+   Start = pause, right trigger = bomb. In menus the d-pad navigates title/opts/entry,
+   A activates (title sends SPACE = the focused item) and B cancels. Class select stays
+   on keyboard digits. ---- */
 const padPrev={};
 function padPressed(gp,i){const b=gp.buttons[i];return !!(b&&(b.pressed||b.value>0.5));}
 function padEdge(gp,i){const c=padPressed(gp,i);const e=c&&!padPrev[i];padPrev[i]=c;return e;}
 function pollGamepad(){
   let gp=null;
   try{const pads=navigator.getGamepads&&navigator.getGamepads();if(pads)for(const p0 of pads)if(p0&&p0.connected!==false){gp=p0;break;}}catch(e){}
-  if(!gp){keys.padL=keys.padR=keys.padU=keys.padD=keys.padA=false;padPrev[0]=padPrev[1]=padPrev[2]=padPrev[9]=padPrev[7]=false;return;}
+  if(!gp){keys.padL=keys.padR=keys.padU=keys.padD=keys.padA=false;padPrev[0]=padPrev[1]=padPrev[2]=padPrev[9]=padPrev[7]=padPrev[12]=padPrev[13]=padPrev[14]=padPrev[15]=false;return;}
   if(TOUCH.on&&OPTS.touch!=='on'){ // a pad player pressing things means takeover — but only real input, not an idle connected pad
     let live=false;for(let i=0;i<16&&!live;i++)if(padPressed(gp,i))live=true;
     for(let i=0;i<4&&!live;i++)if(Math.abs((gp.axes&&gp.axes[i])||0)>0.3)live=true;
@@ -3481,15 +3483,26 @@ function pollGamepad(){
   if(padPressed(gp,12))keys.padU=true;
   if(padPressed(gp,13))keys.padD=true;
   keys.padA=padPressed(gp,0);
-  if(G.state==='title'){if(padEdge(gp,12))onKeyDown({key:'ArrowUp',preventDefault(){}});if(padEdge(gp,13))onKeyDown({key:'ArrowDown',preventDefault(){}});} // d-pad drives the title focus cursor; A still confirms (= H/scores), unchanged
-  if(padEdge(gp,0)&&G.state!=='play'&&G.state!=='trans')onKeyDown({key:'Enter',preventDefault(){}}); // A confirms in every menu
-  if((padEdge(gp,2)||padEdge(gp,1))&&G.state==='play'&&!G.paused){
+  // edges computed ONCE per frame: padEdge mutates padPrev, so a second call for the same
+  // button would eat the edge (B is menu-cancel AND play-dash — see below)
+  const eA=padEdge(gp,0),eB=padEdge(gp,1),eX=padEdge(gp,2),eStart=padEdge(gp,9),eBomb=padEdge(gp,7);
+  const eU=padEdge(gp,12),eD=padEdge(gp,13),eL=padEdge(gp,14),eR=padEdge(gp,15);
+  const padMenu=G.state!=='play'&&G.state!=='trans';
+  // d-pad navigates title focus, opts rows, and entry slots/letters (Xbox report 2026-12-07:
+  // it used to drive the title cursor only — opts/entry were pad-dead)
+  if(eU&&(G.state==='title'||G.state==='opts'||G.state==='entry'))onKeyDown({key:'ArrowUp',preventDefault(){}});
+  if(eD&&(G.state==='title'||G.state==='opts'||G.state==='entry'))onKeyDown({key:'ArrowDown',preventDefault(){}});
+  if(eL&&G.state==='entry')onKeyDown({key:'ArrowLeft',preventDefault(){}});
+  if(eR&&G.state==='entry')onKeyDown({key:'ArrowRight',preventDefault(){}});
+  if(eA&&padMenu)onKeyDown({key:G.state==='title'?' ':'Enter',preventDefault(){}}); // title: SPACE activates the focused item — Enter there is the legacy scores hotkey, so A used to dead-end at scores on console; other menus: Enter confirms
+  if(eB&&padMenu)onKeyDown({key:'Escape',preventDefault(){}}); // menus: B cancels/back (keyboard ESC/m paths unchanged)
+  if((eX||eB)&&G.state==='play'&&!G.paused){
     if(NET.role==='guest')NET.inEdgeDash=1; // guest elf-dash rides the wire; local execution would be a phantom
     else if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
   }
-  if(padEdge(gp,9)&&NET.role!=='guest'&&(G.state==='play'||G.state==='trans'))G.paused=!G.paused;
-  if(padEdge(gp,7)&&G.state==='play'&&!G.paused){
+  if(eStart&&NET.role!=='guest'&&(G.state==='play'||G.state==='trans'))G.paused=!G.paused;
+  if(eBomb&&G.state==='play'&&!G.paused){
     if(NET.role==='guest')NET.inEdgeBomb=1;
     else bombAtPlayer();
   }
@@ -3820,6 +3833,7 @@ globalThis.__setOpt=(k,v)=>{OPTS[k]=v;optsSave();};globalThis.__optsRows=OPT_ROW
 globalThis.__optsReload=optsLoad;
 globalThis.__optsReset=()=>{_optsMem=null;try{localStorage.removeItem(OPTS_KEY);}catch(e){}Object.assign(OPTS,OPT_DEFAULTS);for(const k of Object.keys(OPTS))if(!(k in OPT_DEFAULTS))delete OPTS[k];};
 globalThis.__pad=pollGamepad;
+globalThis.__titleItems=()=>TITLE_ITEMS; // probe hook: title menu order for pad-navigation tests
 globalThis.__keys=keys;
 globalThis.__themeAt=themeAt;
 globalThis.__hurt=(e,d,m,o)=>damageEnemy(e,d,m,o);
