@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-07 — Touch chrome fix: menu hints clear the BACK chip
+
+### Fixed
+- **`TAP AN ITEM TO BUY` / `TAP A ROW TO CHANGE IT` were drawn through the `× BACK` chip** (pre-existing; found in unlock-ladder vision QA): both hints sat at `VH-14`=562, inside the chip's box (558..602), so the chip border cut through the text on every touch device. Merchant hint moved below the chip (y=620 — live pixel scan: chip border row 602, hint glyphs 606..619, 3 px clear, 5 px off the canvas bottom); opts hint moved above the chip (y=536 — between the last option row and the chip top). Keyboard layouts untouched.
+- **metaprobe's `fillText` capture stored X as Y** (test-only): the stub signature `(x,y)` dropped the text argument, so the "merchant rows stay on canvas" bounds check had been reading the X axis (every centered row = 480). Fixed to `(s,x,y)`; the check now measures real baselines (maxY=540, the footer) and still passes.
+
+### Tests
+- touchprobe **§27** (new): `fillText` capture + glyph-box clearance assertion for both hints against the chip box, with the glyph-box estimate calibrated against a live-canvas pixel scan (13 px caps run baseline−13..baseline + 1 px AA halo — the first attempt at y=616 *passed* the naive estimate yet touched the border on screen; the scan caught it, the estimate was tightened, and the hint moved to 620).
+- Full suite 68/68 exit 0 ×2; metaprobe 29/29. Published `bak-hintchip-20261207T181048Z` (build 4, first pass) then `bak-hintchip2-20261207T182454Z` (build 5, final); live sha256 `cd0d625a…466d` (226,946 B) local == server == public, HTTP 200. Verified live: pixel-scanned gap on the merchant screen (3 px clear) + vision pass on merchant and opts (no touching, hint fully on-screen).
+- Backlogged (pixel-scanned, own change needed): the opts screen's reddish note line (baseline 580) runs behind the chip's translucent fill and the keyboard help line (baseline 610) is cut by the chip's bottom border — needs a touch-aware `drawOpts`.
+
 ## 2026-12-07 — Unlock ladder v1: feat-gated earned unlocks
 
 ### Added

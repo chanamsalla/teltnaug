@@ -2,7 +2,7 @@
 const H={};
 const canvas={width:960,height:624,style:{},getContext:()=>ctxP,addEventListener:(t,f)=>{H[t]=f;}};
 const texts=[]; // fillText capture [text, y] — merchant layout bounds checks (unlock ladder v1)
-const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(p==='fillText')return(x,y)=>{texts.push([String(x),typeof y==='number'?y:null]);};if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
+const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(p==='fillText')return(s,x,y)=>{texts.push([String(s),typeof y==='number'?y:null]);};if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}}); // fillText(text,x,y) — capture the Y axis (was (x,y)=>... storing X as "y": the 2026-12-07 bounds check read 480 = VW/2 for every centered row)
 global.document={getElementById:()=>canvas,addEventListener:(t,f)=>{H[t]=f;}};
 global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};

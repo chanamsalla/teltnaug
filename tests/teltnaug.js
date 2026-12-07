@@ -3717,8 +3717,8 @@ function drawTouch(){
     }
     if(G.state==='cards'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';const cxs=[VW/2-230,VW/2,VW/2+230];for(let i=0;i<3;i++)ctx.fillText('TAP '+(i+1),cxs[i],VH/2-100-12);} // labels sit on each card's top edge
     if(G.state==='shop'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<4;i++)ctx.fillText('TAP '+(i+1),VW/2+(i-1.5)*215,VH/2-70-12);} // labels sit on each item box
-    if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM TO BUY',VW/2,VH-14);}
-    if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,VH-14);}
+    if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM TO BUY',VW/2,620);} // below the TBACK chip (border rows 601..602): 13px caps run baseline-13..baseline, AA +1 → 620 leaves a 4px gap and stays 4px off the canvas bottom; VH-14=562 had the chip border cutting through the text (2026-12-07 vision + live pixel scan)
+    if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,536);} // between the last option row (514) and the chip top (558); VH-14 overlapped the chip (2026-12-07)
     if(G.paused){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO RESUME',VW/2,VH/2+46);}
     if(G.state==='over'||G.state==='win'){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO CONTINUE',VW/2,VH-40);}
   }

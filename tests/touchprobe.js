@@ -7,7 +7,8 @@ const canvas={width:960,height:624,style:{},
   getContext:()=>ctxP,
   addEventListener:(t,f)=>{H[t]=f;},
   getBoundingClientRect:()=>RECT};
-const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
+const TEXTS=[]; // fillText(text,x,y) capture [text,y] — §23 hint/chip collision checks
+const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(p==='fillText')return(s,x,y)=>{TEXTS.push([String(s),typeof y==='number'?y:null]);};if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
 global.document={getElementById:()=>canvas,addEventListener:()=>{}};
 global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
@@ -369,6 +370,25 @@ function playElf(){
   N().role='host'; g().state='netwait'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
   tap(480,580);
   ok('netwait CANCEL leaves room',g().state==='netmenu'||g().state==='title','state='+g().state);
+}
+// 27) touch hints must clear the TBACK chip box (chip center y=580, h=44 → 558..602).
+//     Vision QA 2026-12-07: 'TAP AN ITEM TO BUY' (merchant) and 'TAP A ROW TO CHANGE IT' (opts)
+//     were drawn at VH-14=562, so the chip's top border cut through both. Glyph box estimate for
+//     13px monospace: cap top ≈ baseline-13, AA halo +1, descender ≈ baseline+4 (measured on the
+//     live canvas 2026-12-07: baseline 616 → glyph rows 602..615, touching the chip's 601..602 border);
+//     2px clearance required. (§23..§26 sit above §19..§22 in this file — numbering is historical.)
+{
+  globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  const TOP=558,BOT=602;
+  const box=s=>{const e=TEXTS.filter(([t])=>t===s).pop();return e&&e[1]!==null?{y:e[1],y0:e[1]-14,y1:e[1]+4}:null;};
+  const clears=b=>!!b&&(b.y1<=TOP-2||b.y0>=BOT+2)&&b.y0>=0&&b.y1<=624;
+  g().state='title'; globalThis.__setSouls(999); press('m'); frame(); frame();
+  ok('merchant screen open for hint check',g().state==='merchant','state='+g().state);
+  const mh=box('TAP AN ITEM TO BUY');
+  ok('merchant hint clears BACK chip',clears(mh),mh?'baseline='+mh.y:'hint not drawn');
+  g().state='opts'; frame(); frame();
+  const oh=box('TAP A ROW TO CHANGE IT');
+  ok('opts hint clears BACK chip',clears(oh),oh?'baseline='+oh.y:'hint not drawn');
 }
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_TOUCH_PASS':'ALL_TOUCH_FAILED');
