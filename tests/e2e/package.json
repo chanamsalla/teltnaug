@@ -1,0 +1,13 @@
+{
+  "name": "teltnaug-e2e",
+  "version": "0.4.0",
+  "private": true,
+  "description": "P2-7 Playwright smoke for the shipped page: loads, paints, starts a run, stays error-free for 10s, and loads OFFLINE via the service worker. Run locally with `npm install && node e2e.mjs` (reuses any Chromium in ~/.cache/ms-playwright or on PATH); CI runs the same command after `npx playwright install --with-deps chromium`.",
+  "type": "module",
+  "scripts": {
+    "test": "node e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

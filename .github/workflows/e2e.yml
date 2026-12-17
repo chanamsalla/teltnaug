@@ -1,0 +1,28 @@
+name: e2e
+
+# P2-7 (docs/GAME_PLAN.md): the headless probes stub the DOM — this workflow exercises the REAL
+# shipped page in headless Chromium: loads, paints, starts a run, zero console errors for 10s,
+# and still loads OFFLINE via the service worker. Nightly + on release tags + manual dispatch.
+
+on:
+  schedule:
+    - cron: '30 6 * * *'   # nightly
+  push:
+    tags: ['v*']           # release gate
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    name: Playwright smoke
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node e2e.mjs
