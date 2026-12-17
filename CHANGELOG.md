@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-17 — Second gamepad for local co-op (P1-4)
+
+Task t_ae652f75 — the last deferred P1 item from the task 5a9e1d7 roadmap: couch co-op P2 was keyboard-only (`J/K/I/L` + `U` + `O`). A second connected gamepad now drives P2 end to end, and the P2 class-select screen is fully pad-navigable. Branch `feat/p1-second-gamepad`, one commit per feature area; single-file HTML, zero new dependencies.
+
+### Added
+- **pad[1] → P2 (local couch co-op only)** — `pollGamepad()` now enumerates every connected pad (`pollPads()`): P1 = the first connected pad (byte-identical handling to the old first-pad-wins read), P2 = the second. Pad[1] is inert unless local couch co-op is armed (`G.pendingP2` / `G.player2` / `G.p2pick`) — and never online: a guest's pad[0] streams its input to the host and the host's P2 is the remote guest, so a local pad[1] must not double-drive it. Pad[1] bindings are the pad twins of P2's keyboard: stick/d-pad move (0.3 deadzone, merged into the same `updatePlayer` call as `IJKL` — keyboard and pad work at the same time), **A** attack, **X/B** dash (Elf), **Start** joins as P2 (twin of ENTER in play).
+- **P2 class select on pad** — the `G.p2pick` screen gets a pad path: d-pad moves a ▶ cursor (`G.p2sel`, wraps), **A** confirms, **B** cancels (twin of ESC; arming survives so P2 can retry). Keyboard `1`–`5` unchanged. The overlay now lists the five classes with the cursor mark, and the title hints (footer line + LOCAL CO-OP row) mention the pad join route.
+- **Per-pad edge memory** — `padPrev`/`pad2Prev` with a shared `PAD_RESET` clear on unplug/disarm, so two pads can never eat each other's button edges; unplugging pad[1] mid-run leaves no stuck input. Touch takeover now also considers a second pad's real input.
+
+### Fixed
+- **Items could spawn inside solid tiles (pre-existing, found by the regression sweep)** — `rndSpot()` never checked tile solidity, so roughly 1 run in 100 placed an item — occasionally the level-ending **grail** — on a locked-door tile. A grail on a door tile is effectively unreachable (the pickup radius barely covers the adjacent-tile sliver): a soft-lock risk on every no-boss-assist level 25, surfacing as a rare `finalboss` probe flake (stress: 3/300 on the feature branch, 1/300 on the base branch). `rndSpot()` now skips solid tiles (doors/walls/holes); the 300-iteration stress of the failing scenario went to 0/300.
+
+### Tests
+- **twopadprobe** (new, 32 checks, registered in `run_all.sh` as `twopad`): two-pad stub — pad[1] inert while unarmed, pad[0] unchanged with pad[1] plugged in, join via pad Start, full p2pick pad navigation (cursor wrap, A confirm, B cancel, retry stays armed), stick move, both pads driving at once, deadzone, A attack + same-frame edges on both pads, elf-only dash, keyboard digit parity, guest pad[0]-only streaming, host-with-peer inertness, unplug/disarm key clearing, and clean draw of the new overlay + title hint.
+- **finalbossprobe §9** hardened (test-only): the hero stands at a wall-safe offset inside the pickup radius instead of the exact grail pixel, so the win check no longer depends on item placement geometry.
+- Full suite **72/72 exit 0 ×2**; relay tests 7/7. The widest regression sweep of any P1 item stayed green: testpad, touchprobe, guestpadprobe, coprobep, netprobe, loopprobe, pauseprobe, titleprobe.
+
 ## 2026-12-17 — P1 core features: pause menu, crash surface, difficulty tiers, CI + release tooling
 
 Implements the P1 list from `docs/GAME_PLAN.md` (task t_66924d49). Branch `feat/p1-core-features`, one commit per feature area; suite grew 68 → 72 probes, all green.

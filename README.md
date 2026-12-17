@@ -39,14 +39,16 @@ You are a hero descending 25 procedurally generated levels of the maze to seize 
 | `U` | Attack |
 | `O` | Dash (Elf) |
 
-### Controller (P1 / guest)
-Standard Gamepad API — Xbox, PS4/5, Switch Pro. Left stick **and** d-pad move (0.3 deadzone), **A** attack & menu confirm, **X/B** dash (Elf), **right trigger** bomb, **Start** opens/closes the pause menu (d-pad navigates it, **A** confirms, **B** resumes). *Online: guest controllers work — bombs and dashes ride the wire to the host.*
+### Controller (P1 / P2 / guest)
+Standard Gamepad API — Xbox, PS4/5, Switch Pro. Left stick **and** d-pad move (0.3 deadzone), **A** attack & menu confirm, **X/B** dash (Elf), **right trigger** bomb, **Start** opens/closes the pause menu (d-pad navigates it, **A** confirms, **B** resumes).
+
+**Second controller (local co-op):** a second plugged-in pad drives P2 once couch co-op is armed with `C` — stick/d-pad move, **A** attack, **X/B** dash (Elf), **Start** joins the run (on the P2 class pick: d-pad moves the cursor, **A** confirms, **B** cancels). P2 can mix keyboard and pad at the same time. *Online stays pad[0]-only: a guest's controller streams to the host, and the host's P2 is the remote guest.*
 
 ### Touch (phones & tablets)
 Appears automatically on touch devices — never on a PC. Press anywhere on the **left half** to drop a floating thumb-stick (drag to move); right-side buttons are **A** attack (hold to swing), **B** bomb, **D** dash (Elf), **E** interact (appears near shrines/cages); corner icon opens the pause menu (rows are tappable; a tap anywhere else resumes). Menus are fully tappable — class circles, mode chips, card/shop zones, BACK buttons. Keyboard or controller input retracts the overlay instantly. Force it on/off in Options → `TOUCH CONTROLS` (auto / on / off). *Online: a guest's finger-stick streams to the host like a controller, and a `?join=CODE` link lets a phone join without typing the code.*
 
 ### Title screen keys
-`1`–`5` pick class & start (Paladin unlocks at the merchant) · `C` arm local co-op (P2 then presses `Enter` and picks a class) · `G` online co-op · `D` daily challenge · `R` boss rush · `M` merchant of boons · `O` options (rebind attack/dash/pause; assists: reduced drain, gentle, no bosses; difficulty: casual / normal / brutal — casual flags your hiscore like an assist and scales the dungeon down, brutal scales it up; touch controls auto/on/off) · `A` achievements & bestiary.
+`1`–`5` pick class & start (Paladin unlocks at the merchant) · `C` arm local co-op (P2 then presses `Enter` — or the second pad's **Start** — and picks a class with `1`–`5` or the pad) · `G` online co-op · `D` daily challenge · `R` boss rush · `M` merchant of boons · `O` options (rebind attack/dash/pause; assists: reduced drain, gentle, no bosses; difficulty: casual / normal / brutal — casual flags your hiscore like an assist and scales the dungeon down, brutal scales it up; touch controls auto/on/off) · `A` achievements & bestiary.
 
 Shop screens take `1`–`4`; card picks take `1`–`3`.
 
