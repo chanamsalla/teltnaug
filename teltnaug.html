@@ -44,7 +44,7 @@ const tileHash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
    package.json and the title-screen badge; NETVER (net section below) stays protocol-only.
    diffCfg()-style helpers read OPTS, so they are only ever called at runtime, never at boot. ---- */
 const GAME_CFG={
-  version:'0.4.0', // mirrors package.json; bump both together, tag v<X.Y.Z> per release (P1-3)
+  version:'0.5.0', // mirrors package.json; bump both together, tag v<X.Y.Z> per release (P1-3)
   crash:{errThreshold:10}, // P1-6: consecutive frame errors before the crash overlay takes over
   defaultDifficulty:'normal', // P1-5
   difficulties:{ // P1-5: per-tier scalars, single-sourced. casual behaves like an assist toggle:

@@ -1,6 +1,6 @@
 {
   "name": "teltnaug",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Teltnaug — browser-based dungeon action game. The entire game is teltnaug.html: zero runtime dependencies. This manifest exists for release versioning (mirrors GAME_CFG.version in teltnaug.html) and test entry points only — it is never shipped or bundled.",
   "scripts": {
