@@ -80,7 +80,7 @@ Online co-op talks to the public relay (`wss://erickorth.com/teltnaug-ws`), so i
 All progress — high scores, souls, unlocks, achievements, options (including difficulty) — persists in `localStorage` and survives reloads and browser restarts; a missing or corrupt store falls back to defaults instead of crashing. If the game ever hits persistent rendering errors it shows a **crash screen** with the error and a reload hint rather than freezing silently — reloading is always safe.
 
 ### Run the test suite
-Every feature is pinned by headless Node probes (75 suites) — no browser needed:
+Every feature is pinned by headless Node probes (77 suites) — no browser needed:
 
 ```sh
 bash tests/run_all.sh          # exit 0 = all green; regenerates tests/teltnaug.js from the HTML
@@ -88,6 +88,12 @@ bash tests/run_all.sh 2>&1 | grep '^FAIL'   # what broke?
 ```
 
 Individual probes run standalone once extracted: `node tests/doorprobe.js`, etc.
+
+The suite covers logic end to end — state-machine transitions (`stateprobe.js`), save/load
+under corrupt/missing/hostile storage (`saveprobe.js`), scoring, and a full menu → play →
+death → restart smoke session (`smoketest.js`). What probes can't verify — feel, audio
+output, readability, touch, haptics, offline PWA — is a 16-item manual checklist in
+[`docs/PLAYTEST.md`](docs/PLAYTEST.md), run before every release.
 
 The Playwright E2E lane (P2-7) runs the **real page** in headless Chromium — load, paint, start a run, zero console errors for 10 s, and an offline reload through the service worker:
 
@@ -120,8 +126,8 @@ manifest.webmanifest PWA install metadata (fullscreen landscape)
 sw.js                cache-first service worker — offline play after one visit
 assets/              production sprite sheets (manifest + heroes/ + enemies/; vector fallback if missing) + PWA icons
 server/              online co-op relay (Node, Docker)
-tests/               75 headless regression probes + run_all.sh gate + e2e/ (Playwright)
-docs/                design plans, online co-op & relay deployment docs
+tests/               77 headless regression probes + run_all.sh gate + e2e/ (Playwright)
+docs/                design plans, online co-op & relay deployment docs, manual playtest checklist
 scripts/             build (artifact bundle) + deploy helper (relay redeploy with gates) + icon generator
 CHANGELOG.md         dated release history
 ```
@@ -130,4 +136,5 @@ CHANGELOG.md         dated release history
 
 - [Online co-op](docs/ONLINE-COOP.md) — protocol, states, guest mirror
 - [Relay deployment](docs/DEPLOY-RELAY.md) — container, Caddy route, update flow
+- [Manual playtest](docs/PLAYTEST.md) — 16-item release checklist for feel/audio/readability
 - Design plans: [`docs/plans/`](docs/plans/)

@@ -24,6 +24,8 @@ run () {  # name  file  success-marker
 }
 
 run smoke    smoketest.js     SMOKE_OK
+run state    stateprobe.js    STATEPROBE_OK
+run save     saveprobe.js     SAVEPROBE_OK
 run art      artprobe.js      ALL_ART_TESTS_PASS
 run bossart  bossartprobe.js  ALL_BOSS_ART_TESTS_PASS
 run envart   envartprobe.js   ALL_ENV_ART_TESTS_PASS

@@ -1,4 +1,5 @@
 // headless smoke test: stub DOM/canvas, run frames, simulate input
+process.env.TELTNAUG_NO_TUTORIAL='1'; // hermetic standalone run (run_all.sh exports it too)
 const handlers = {};
 global.addEventListener = (t, f) => { handlers[t] = f; };
 const canvas = {
@@ -17,6 +18,13 @@ const ctxProxy = new Proxy({ canvas }, {
 });
 global.document = { getElementById: () => canvas, addEventListener: (t, f) => { handlers[t] = f; } };
 global.window = global;
+// stub localStorage before the game loads its stores (house style; also silences the Node
+// --localstorage-file experimental warning and makes persistence deterministic)
+const store = {};
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  getItem: k => k in store ? store[k] : null,
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: k => { delete store[k]; } } });
 let rafCb = null;
 global.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
 
@@ -94,19 +102,38 @@ step(220); // wait out transition (2.6s)
 const s4 = snap();
 results.push(['level 2', s4]);
 
-// kill player repeatedly to test game over path
-for (let i = 0; i < 5; i++) {
+// kill player repeatedly to test the game over path: force contact deaths until the run ends
+// (warrior starts with 3 lives -> 4 deaths; 12 iterations leave room for a missed tick)
+let deathIter = 0;
+while (deathIter++ < 12 && globalThis.__dbg().state === 'play') {
   const gg = globalThis.__dbg();
-  gg.player.invuln = 0; gg.player.hp = 1;
+  gg.player.invuln = 0; gg.player.hp = 0;
   gg.player.x = gg.enemies.length ? gg.enemies[0].x : gg.player.x; // may drain instead
-  gg.player.hp = 0; gg.enemies.push({ type: 'skeleton', x: gg.player.x, y: gg.player.y, r: 11, spd: 0, dmg: 50, hp: 999, sc: 99, wx: 0, wt: 9, kbx: 0, kby: 0, hit: 0, ang: 0 });
+  gg.enemies.push({ type: 'skeleton', x: gg.player.x, y: gg.player.y, r: 11, spd: 0, dmg: 50, hp: 999, sc: 99, wx: 0, wt: 9, kbx: 0, kby: 0, hit: 0, ang: 0 });
   step(4);
 }
-results.push(['after deaths', snap()]);
-press('Enter'); step(2);
-results.push(['after enter', snap()]);
+const sOver = snap();
+results.push(['after deaths', sOver]);
+// full-session contract: menu -> play -> combat -> grail -> level 2 -> death -> terminal state.
+// Terminal path with the documented exit keys:
+//   entry (qualifying gold): Enter submits initials (default CCC) -> scores -> Enter -> title
+//   over (non-qualifying):   Enter -> title
+const terminalOk = sOver.state === 'over' || sOver.state === 'entry';
+let st = sOver.state;
+if (st === 'entry') { press('Enter'); step(2); st = snap().state; }
+results.push(['after entry', snap()]);
+const scoresOk = st === 'scores' || st === 'title'; // the over path never visits scores
+if (st === 'scores') { press('Enter'); step(2); st = snap().state; }
+results.push(['after exit', snap()]);
+const titleOk = st === 'title';
+press('1'); step(5); // restart a fresh run from the title
+const sRestart = snap();
+results.push(['after restart', sRestart]);
+const restartOk = sRestart.state === 'play' && sRestart.lvl === 1;
+const crashOk = globalThis.__dbg().state !== 'crash'; // P1-6 crash overlay must never engage
 
 console.log(JSON.stringify(results, null, 1));
-const ok = s4.lvl === 2 && s4.state === 'play';
+const ok = s4.lvl === 2 && s4.state === 'play' && terminalOk && scoresOk && titleOk && restartOk && crashOk;
 console.log(ok ? 'SMOKE_OK' : 'SMOKE_CHECK_FAILED');
+process.exit(ok ? 0 : 1);
 
