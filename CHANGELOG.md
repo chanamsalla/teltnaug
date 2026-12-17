@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-17 — P1 core features: pause menu, crash surface, difficulty tiers, CI + release tooling
+
+Implements the P1 list from `docs/GAME_PLAN.md` (task t_66924d49). Branch `feat/p1-core-features`, one commit per feature area; suite grew 68 → 72 probes, all green.
+
+### Added
+- **Pause menu (P1-1)** — the pause key (`P`, rebindable) / pad Start now opens a real menu instead of a binary toggle with a text-only overlay: **Resume / Restart run / Quit to title**, identical entry point (`pauseRowAction`) for keyboard (arrows+Enter, ESC/P resume), touch (corner icon opens; rows tappable via single-source `PAUSE_GEO`; taps outside rows still resume — old contract) and gamepad (d-pad navigates, A confirms, B resumes). Restart/quit bank souls first, same as a death. `G.paused` still freezes the world exactly as before; visibility auto-pause keeps the old overlay (`G.pauseMenu=-1`). **Online runs shrink to Resume/Quit** — restart would teleport the peer's mirrored world, so quit routes through `netLeave` (peer's socket death already lands them on the title). Guests can never open it. No protocol change; NETVER stays 1.
+- **Crash surface (P1-6)** — the rAF loop is freeze-proof (every frame is try/caught, `window.__gErr` banner), but persistent breakage froze the game silently behind that banner. Now `frame()` tracks a consecutive-error streak (any clean frame resets it); at `GAME_CFG.crash.errThreshold` (10) the game enters the new terminal `crash` state and draws an explicit **TELTNAUG CRASHED** screen: the error message, the count, and the reload hint (F5). `crash` is not a WORLD_STATE, so the broken world stays frozen; the glitch banner still covers transient recovery.
+- **Difficulty tiers (P1-5)** — `GAME_CFG.difficulties`: **casual** (drain ×0.5, spawn cap ×0.7, interval ×1.4, boss HP ×0.75 — counts as one assist: hiscore `*` flag + 0.6×), **normal** (all ×1, byte-for-byte no-op), **brutal** (drain ×1.5, cap ×1.35, interval ×0.75, boss HP ×1.4 — no flag, no bonus). One scalar table, applied at the four existing choke points (life drain, spawn cadence, live-enemy cap, milestone-boss HP); assist toggles keep stacking on top. New persisted `DIFFICULTY` cycle row in Options (invalid saves fall back to normal); title OPTIONS row shows the current tier.
+- **CI + release tooling (P1-2/P1-3, committed earlier on the branch)** — `.github/workflows/ci.yml` (game probes + relay tests, Node 22 to match the relay Dockerfile); `GAME_CFG` config module with `version` (title-screen badge, bottom-right) + `globalThis.__cfg` probe hook; root `package.json` (manifest only, zero dependencies — the game stays a single dependency-free HTML file); `scripts/deploy.sh` (relay redeploy: gates → scp → docker rebuild → public smoke).
+
+### Fixed
+- **Options screen re-geometry** — the 12th row no longer fit the old 34px pitch (note/help lines would fall off the 624px canvas). `OPTS_GEO` (y0 112, pitch 32) is now the single source for `drawOpts` **and** the `menuTap` hit test (same convention as the merchant rows); the touch BACK chip no longer collides with the note/help lines — this also clears the 2026-12-07 backlog item ("opts note line runs behind the chip fill, help line cut by the chip border").
+
+### Tests
+- **pauseprobe** (new, 27 checks): open/close via all three input paths, world freeze, wrap-around selection, restart + quit semantics (fresh level 1, same class, souls banked), online shrink + `netLeave` teardown, touch row taps + edge-resume, guest lockout, legacy overlay draw path.
+- **crashsurfaceprobe** (new, 14 checks): error counting, streak reset on repair, escalation exactly at the threshold, loop liveness, frozen world, terminal-state stability.
+- **diffprobe** (new, 21 checks): exact scalars at every site (drain ×0.5/×1.5, cadence ×1.4/×0.75, boss HP 420→315/588, cap 8 refuses the 9th at 8 live enemies), gentle stacking (×1.6×1.4 exact), persistence + invalid-value fallback, row cycle.
+- **menulayoutprobe**: pause menu layout pinned for both row counts (bounds + overlap). **touchprobe**: opts row taps now derive coordinates from the exported `__optsGeo()` instead of hardcoding the pre-insertion index. Full suite **72/72 exit 0**.
+
 ## 2026-12-07 — Gamepad menu support: A activates, B cancels, d-pad navigates everywhere
 
 ### Fixed

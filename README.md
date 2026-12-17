@@ -30,7 +30,7 @@ You are a hero descending 25 procedurally generated levels of the maze to seize 
 | `Shift` | Dash — invulnerable burst (**Elf only**) |
 | `B` | Bomb (opens locked doors, hurts everything) |
 | `E` | Interact — shrines, altars, rescue caged knight (hold) |
-| `P` | Pause |
+| `P` | Pause — opens the pause menu: **Resume / Restart run / Quit to title** (arrows + `Enter`; `P`/`Esc` resume; souls bank before restart/quit, same as a death) |
 
 ### Keyboard — P2 (local co-op)
 | Key | Action |
@@ -40,13 +40,13 @@ You are a hero descending 25 procedurally generated levels of the maze to seize 
 | `O` | Dash (Elf) |
 
 ### Controller (P1 / guest)
-Standard Gamepad API — Xbox, PS4/5, Switch Pro. Left stick **and** d-pad move (0.3 deadzone), **A** attack & menu confirm, **X/B** dash (Elf), **right trigger** bomb, **Start** pause. *Online: guest controllers work — bombs and dashes ride the wire to the host.*
+Standard Gamepad API — Xbox, PS4/5, Switch Pro. Left stick **and** d-pad move (0.3 deadzone), **A** attack & menu confirm, **X/B** dash (Elf), **right trigger** bomb, **Start** opens/closes the pause menu (d-pad navigates it, **A** confirms, **B** resumes). *Online: guest controllers work — bombs and dashes ride the wire to the host.*
 
 ### Touch (phones & tablets)
-Appears automatically on touch devices — never on a PC. Press anywhere on the **left half** to drop a floating thumb-stick (drag to move); right-side buttons are **A** attack (hold to swing), **B** bomb, **D** dash (Elf), **E** interact (appears near shrines/cages); corner icon pauses. Menus are fully tappable — class circles, mode chips, card/shop zones, BACK buttons. Keyboard or controller input retracts the overlay instantly. Force it on/off in Options → `TOUCH CONTROLS` (auto / on / off). *Online: a guest's finger-stick streams to the host like a controller, and a `?join=CODE` link lets a phone join without typing the code.*
+Appears automatically on touch devices — never on a PC. Press anywhere on the **left half** to drop a floating thumb-stick (drag to move); right-side buttons are **A** attack (hold to swing), **B** bomb, **D** dash (Elf), **E** interact (appears near shrines/cages); corner icon opens the pause menu (rows are tappable; a tap anywhere else resumes). Menus are fully tappable — class circles, mode chips, card/shop zones, BACK buttons. Keyboard or controller input retracts the overlay instantly. Force it on/off in Options → `TOUCH CONTROLS` (auto / on / off). *Online: a guest's finger-stick streams to the host like a controller, and a `?join=CODE` link lets a phone join without typing the code.*
 
 ### Title screen keys
-`1`–`5` pick class & start (Paladin unlocks at the merchant) · `C` arm local co-op (P2 then presses `Enter` and picks a class) · `G` online co-op · `D` daily challenge · `R` boss rush · `M` merchant of boons · `O` options (rebind attack/dash/pause; assists: reduced drain, gentle, no bosses; touch controls auto/on/off) · `A` achievements & bestiary.
+`1`–`5` pick class & start (Paladin unlocks at the merchant) · `C` arm local co-op (P2 then presses `Enter` and picks a class) · `G` online co-op · `D` daily challenge · `R` boss rush · `M` merchant of boons · `O` options (rebind attack/dash/pause; assists: reduced drain, gentle, no bosses; difficulty: casual / normal / brutal — casual flags your hiscore like an assist and scales the dungeon down, brutal scales it up; touch controls auto/on/off) · `A` achievements & bestiary.
 
 Shop screens take `1`–`4`; card picks take `1`–`3`.
 
@@ -55,6 +55,9 @@ Host: title → `G` → host → share the 4-letter room code.
 Guest: title → `G` → join → type the code. The host simulates everything (including the guest's hero); the guest streams input and mirrors the world at 20 Hz — map, doors, sounds, and screen shake all relay. Guests never touch local saves. If the connection drops, the run continues solo.
 
 ## How to run
+
+### Build
+There is no build step — the game is one dependency-free HTML file (`teltnaug.html`); the browser is the runtime. The repo's `package.json` exists only to name the test commands (zero npm dependencies for the game itself). What plays the role of a build gate is the probe suite below: `bash tests/run_all.sh` must exit 0 before any change lands, and GitHub Actions runs it (game probes + relay tests) on every push and PR.
 
 ### Play it
 The whole game is `teltnaug.html`. Either open the file directly in a modern browser (Chrome/Edge/Firefox/Safari), or serve the repo:
@@ -66,8 +69,10 @@ python3 -m http.server 8000
 
 Online co-op talks to the public relay (`wss://erickorth.com/teltnaug-ws`), so it works from a local file too. Gamepad access requires a secure context (https or localhost).
 
+All progress — high scores, souls, unlocks, achievements, options (including difficulty) — persists in `localStorage` and survives reloads and browser restarts; a missing or corrupt store falls back to defaults instead of crashing. If the game ever hits persistent rendering errors it shows a **crash screen** with the error and a reload hint rather than freezing silently — reloading is always safe.
+
 ### Run the test suite
-Every feature is pinned by headless Node probes (57 suites) — no browser needed:
+Every feature is pinned by headless Node probes (72 suites) — no browser needed:
 
 ```sh
 bash tests/run_all.sh          # exit 0 = all green; regenerates tests/teltnaug.js from the HTML
@@ -86,7 +91,10 @@ npm test        # relay unit tests
 npm start       # ws://127.0.0.1:8790
 ```
 
-Production deployment (Docker behind Caddy at `wss://erickorth.com/teltnaug-ws`): see [`docs/DEPLOY-RELAY.md`](docs/DEPLOY-RELAY.md).
+Production deployment (Docker behind Caddy at `wss://erickorth.com/teltnaug-ws`): see [`docs/DEPLOY-RELAY.md`](docs/DEPLOY-RELAY.md). `scripts/deploy.sh` automates the relay half (gates → scp → docker rebuild → public smoke; SSH target via `TELTNAUG_SSH_HOST`/`TELTNAUG_SSH_KEY`).
+
+### Releases
+Version lives in two places that must move together: `GAME_CFG.version` in the HTML (shown as a badge on the title screen) and `package.json`. Tag releases `v<X.Y.Z>` after CI is green on the release commit.
 
 ## Project layout
 
@@ -94,9 +102,9 @@ Production deployment (Docker behind Caddy at `wss://erickorth.com/teltnaug-ws`)
 teltnaug.html        the entire game (one file: engine, art-as-code, audio synth, netcode)
 assets/              production sprite sheets (manifest + heroes/ + enemies/; vector fallback if missing)
 server/              online co-op relay (Node, Docker)
-tests/               57 headless regression probes + run_all.sh gate
+tests/               72 headless regression probes + run_all.sh gate
 docs/                design plans, online co-op & relay deployment docs
-tools/ scripts/      asset pipeline and build helpers
+scripts/             deploy helper (relay redeploy with gates)
 CHANGELOG.md         dated release history
 ```
 
