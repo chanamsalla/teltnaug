@@ -239,7 +239,7 @@ const OPT_ROWS=[
   {id:'reducedfx',label:'REDUCED EFFECTS'},
   {id:'lighting',label:'LIGHTING'},
 ];
-const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,difficulty:GAME_CFG.defaultDifficulty,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true,musicVol:'100',sfxVol:'100'}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); tiers retuned 2026-12-05 to 65/85/100 (user report: too slow) and touch/touchspd now persist via optsLoad; reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering; difficulty (P1-5): tier scalars from GAME_CFG.difficulties — casual counts as one assist (hiscore flag + 0.6x), brutal never does; musicVol/sfxVol (P2-3): '100' default = pre-mixer loudness, never an assist
+const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,difficulty:GAME_CFG.defaultDifficulty,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true,musicVol:'100',sfxVol:'100',tutorialSeen:false}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); tiers retuned 2026-12-05 to 65/85/100 (user report: too slow) and touch/touchspd now persist via optsLoad; reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering; difficulty (P1-5): tier scalars from GAME_CFG.difficulties — casual counts as one assist (hiscore flag + 0.6x), brutal never does; musicVol/sfxVol (P2-3): '100' default = pre-mixer loudness, never an assist; tutorialSeen (P2-6): first-run controls overlay, shown once then remembered
 let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
@@ -250,7 +250,7 @@ function optsLoad(){
     const saved=JSON.parse(s);
     if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
       for(const k of ['attack','dash','pause'])if(typeof saved[k]==='string'&&saved[k].length)next[k]=saved[k];
-      for(const k of ['drain','gentle','noboss','reducedfx','lighting'])if(typeof saved[k]==='boolean')next[k]=saved[k];
+      for(const k of ['drain','gentle','noboss','reducedfx','lighting','tutorialSeen'])if(typeof saved[k]==='boolean')next[k]=saved[k];
       for(const k of ['musicVol','sfxVol'])if(VOL_STEPS.includes(saved[k]))next[k]=saved[k]; // P2-3: volume steps restore only known values (2026-12-05 bug class: saved-but-dropped keys)
       const CYC={touch:['auto','on','off'],touchspd:['slow','normal','fast'],difficulty:Object.keys(GAME_CFG.difficulties)}; // cycle rows: restore only known values (fixed 2026-12-05: saved but never restored — stick silently reverted to slow)
       for(const k in CYC)if(CYC[k].includes(saved[k]))next[k]=saved[k];
@@ -260,6 +260,10 @@ function optsLoad(){
   for(const k of Object.keys(OPTS))if(!(k in OPT_DEFAULTS))delete OPTS[k];
 }
 optsLoad();
+// Probe escape hatch (P2-6): tests/run_all.sh exports TELTNAUG_NO_TUTORIAL=1 — the headless
+// suites script worlds as experienced players and the one-time first-run overlay would freeze
+// them. Browsers never set it; tutorialprobe.js clears it to exercise the real first-run path.
+if(typeof process!=='undefined'&&process.env&&process.env.TELTNAUG_NO_TUTORIAL)OPTS.tutorialSeen=true;
 /* achievements & bestiary (Task 25): lifetime unlocks, persisted; 'A' on title */
 const ACH_KEY='teltnaug_ach_v1', BEST_KEY='teltnaug_bestiary_v1';
 const ACH_DEFS=[
@@ -396,10 +400,11 @@ function startRun(cls){
   setSeed(seed);
   G.runSeed=seed; // shown on the over/win screens so runs can be shared and replayed
   const netJoin=NET.role==='host'&&NET.greeted; // online friend waiting at the room -> offer class pick as soon as the run begins
-  if(G.rushMode){ buildRushWave(cls); applyStartUnlocks(); G.pendingP2=!!armed; if(netJoin){G.pendingP2=true;G.p2pick=true;netSend({t:'pickreq'});} return; } // boss rush arena (Task 26)
+  if(G.rushMode){ buildRushWave(cls); applyStartUnlocks(); maybeTutorial(); G.pendingP2=!!armed; if(netJoin){G.pendingP2=true;G.p2pick=true;netSend({t:'pickreq'});} return; } // boss rush arena (Task 26)
   G.player2=null; G.pendingP2=false; G.p2pick=false;
   G.runDeaths=0; G.ascended=false; G.crownWin=false; // HOLLOW CROWN bookkeeping: a flawless run faces the Ascension
   G.player=newPlayer(cls); G.hitStop=0; buildLevel(1,false); applyStartUnlocks(); // after buildLevel: it re-creates the player
+  maybeTutorial(); // P2-6: first solo run opens with the controls overlay (after buildLevel — it replaces G)
   G.pendingP2=!!armed; // if armed at the title, P2 can still join with ENTER
   if(netJoin){G.pendingP2=true;G.p2pick=true;netSend({t:'pickreq'});}
 }
@@ -2863,7 +2868,8 @@ function draw(){
       ctx.fillStyle=gr;ctx.fillRect(0,HW,VW,VH);
     }
   }
-  if(G.paused){ if(pauseMenuOpen())drawPauseMenu(); else drawOverlayMsg('PAUSED','press P to resume','#ffe28a'); } // P1-1: menu when opened by a player; plain overlay for visibility auto-pause
+  if(G.paused&&!G.tut){ if(pauseMenuOpen())drawPauseMenu(); else drawOverlayMsg('PAUSED','press P to resume','#ffe28a'); } // P1-1: menu when opened by a player; plain overlay for visibility auto-pause. P2-6: the tutorial owns the screen while G.tut
+  if(G.tut){ if(G.state!=='play'&&G.state!=='trans')dismissTutorial(); else drawTutorial(); } // P2-6: the tutorial owns the screen while G.tut (self-heals if something else changed the state)
   if(G.state==='trans')drawOverlayMsg('THE GRAIL!','descend to level '+(G.level+1)+'...','#ffd85a');
   if(G.state==='cards')drawCards();
   if(G.state==='shop')drawShop();
@@ -3391,6 +3397,7 @@ function onKeyDown(e){
   ac(); // unlock audio on first gesture
   const k=e.key;
   keys[k.length===1?k.toLowerCase():k]=true;
+  if(G.tut){dismissTutorial();return;} // P2-6: the first-run tutorial eats any key — it IS the prompt
   if(NET.role==='guest')netSendIn(); // guest mirrors control state to the host on any key change
   if(k==='n'&&!G.optCap&&G.state!=='netjoin'){ // mute hotkey: works in every screen except code entry ('n' is a room-code letter)
     const m=toggleMute();
@@ -3575,6 +3582,49 @@ function pauseMenuOpen(){return G.paused&&typeof G.pauseMenu==='number'&&G.pause
 function pauseRows(){return onlineRun()?['RESUME','QUIT TO TITLE']:['RESUME','RESTART RUN','QUIT TO TITLE'];}
 function openPauseMenu(){if(G.p2pick)return;G.paused=true;G.pauseMenu=0;SND.key();}
 function closePauseMenu(){G.paused=false;G.pauseMenu=-1;}
+/* ---- first-run tutorial (P2-6) ----
+   The genre's documented cost of skipping onboarding is completion rate (Gungeon ~10%): new
+   players never learn the key → door → grail loop and quit before level 3. The first solo run
+   now opens with a dismissible controls + objective overlay; the world is frozen (G.paused) so
+   the drain cannot eat the first seconds while reading. Any key / tap / pad button dismisses
+   it, and OPTS.tutorialSeen remembers that forever (persisted through optsLoad's boolean
+   whitelist). Online runs and guests never see it — the host's room flow is already explicit. */
+function maybeTutorial(){
+  if(OPTS.tutorialSeen)return;
+  if(typeof NET!=='undefined'&&NET.role)return; // online host/guest: room prompts are the onboarding
+  G.tut=true;G.paused=true;
+}
+function dismissTutorial(){
+  if(!G.tut)return;
+  G.tut=false;G.paused=false;
+  OPTS.tutorialSeen=true;optsSave();
+  SND.key();
+}
+const tutKeyName=k=>k===' '?'SPACE':String(k).toUpperCase();
+function drawTutorial(){
+  const p=G.player,ctx2=ctx;
+  ctx2.fillStyle='rgba(4,2,8,.88)';ctx2.fillRect(0,HW,VW,VH);
+  ctx2.textAlign='center';
+  ctx2.fillStyle='#ffe28a';ctx2.font='bold 34px monospace';
+  ctx2.fillText('HOW TO PLAY',VW/2,HW+64);
+  ctx2.font='15px monospace';ctx2.fillStyle='#e8d8b0';
+  const atk=tutKeyName(OPTS.attack),dash=tutKeyName(OPTS.dash),pse=tutKeyName(OPTS.pause);
+  const lines=[
+    'MOVE  WASD / ARROWS'+(TOUCH.on?'  (or the left stick)':''),
+    'ATTACK  '+atk+'      DASH  '+dash+' (Elf)      PAUSE  '+pse,
+    'BOMB  B      INTERACT  E  (shrines, altars, cages)',
+    '',
+    'RAM DOORS TO OPEN   ·   KEYS OPEN GILDED DOORS   ·   FIND THE GRAIL',
+    'YOUR LIFE DRAINS — EAT FOOD, DRINK POTIONS, BANK SOULS AT THE MERCHANT',
+    '25 LEVELS DOWN. A MILESTONE BOSS GUARDS EVERY 5TH.',
+  ];
+  lines.forEach((s,i)=>ctx2.fillText(s,VW/2,HW+108+i*26));
+  if(p){ctx2.fillStyle='#8a7a68';ctx2.font='13px monospace';
+    ctx2.fillText('class: '+CLASSES[p.cls].name+' — '+CLASSES[p.cls].perk,VW/2,HW+108+lines.length*26+8);}
+  ctx2.fillStyle='#7ad0ff';ctx2.font='bold 17px monospace';
+  ctx2.fillText(TOUCH.on?'TAP ANYWHERE TO DESCEND':'PRESS ANY KEY TO DESCEND',VW/2,HW+VH-36);
+  ctx2.textAlign='left';
+}
 function pauseRowAction(i){
   const row=pauseRows()[i];if(row===undefined)return;
   if(row==='RESUME')closePauseMenu();
@@ -3626,6 +3676,7 @@ function pollGamepad(){
   // button would eat the edge (B is menu-cancel AND play-dash — see below)
   const eA=padEdge(gp,0),eB=padEdge(gp,1),eX=padEdge(gp,2),eStart=padEdge(gp,9),eBomb=padEdge(gp,7);
   const eU=padEdge(gp,12),eD=padEdge(gp,13),eL=padEdge(gp,14),eR=padEdge(gp,15);
+  if(G.tut&&(eA||eB||eX||eStart||eBomb||eU||eD||eL||eR)){dismissTutorial();return;} // P2-6: any pad button dismisses the first-run tutorial (edges consumed — no double-fire)
   const padMenu=G.state!=='play'&&G.state!=='trans';
   // d-pad navigates title focus, opts rows, and entry slots/letters (Xbox report 2026-12-07:
   // it used to drive the title cursor only — opts/entry were pad-dead)

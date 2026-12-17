@@ -13,7 +13,7 @@ const down=k=>H.keydown({key:k,preventDefault(){}}), up=k=>H.keyup({key:k,preven
 const results=[];
 const ok=(name,cond,detail)=>{results.push((cond?'PASS':'FAIL')+' '+name+(detail?' — '+detail:''));};
 const O=globalThis.__opts;
-const start=cls=>{globalThis.__dbg().state='title';down(String(cls+1));step(3);const g=globalThis.__dbg();g.player.invuln=9999;g.spawnT=9e9;g.enemies=[];return g;};
+const start=cls=>{globalThis.__setOpt('tutorialSeen',true);globalThis.__dbg().state='title';down(String(cls+1));step(3);const g=globalThis.__dbg();g.player.invuln=9999;g.spawnT=9e9;g.enemies=[];return g;}; // P2-6: probes model experienced players — skip the one-time first-run overlay (tutorialprobe.js owns that path)
 
 // 1. O opens options from title; ESC backs out
 {

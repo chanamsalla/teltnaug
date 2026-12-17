@@ -2,6 +2,9 @@
 # Full-suite gate. Run before every commit. Exits nonzero on any failure.
 set -u
 cd "$(dirname "$0")"
+# P2-6: headless suites model experienced players — skip the one-time first-run tutorial overlay
+# (tutorialprobe.js clears this itself to exercise the real path). Browsers never see this var.
+export TELTNAUG_NO_TUTORIAL=1
 HTML=../teltnaug.html
 JS=teltnaug.js
 
@@ -76,6 +79,7 @@ run coopshop coopshopprobe.js ALL_COOP_SHOP_TESTS_PASS
 run finalboss finalbossprobe.js ALL_FINALBOSS_TESTS_PASS
 run pad      testpad.js       ALL_PAD_TESTS_PASS
 run pause    pauseprobe.js    ALL_PAUSE_TESTS_PASS
+run tutorial tutorialprobe.js ALL_TUTORIAL_TESTS_PASS
 run crashsurf crashsurfaceprobe.js ALL_CRASH_SURFACE_PASS
 run diff     diffprobe.js      ALL_DIFF_TESTS_PASS
 run opts     testopts.js      ALL_OPTS_TESTS_PASS
