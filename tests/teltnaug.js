@@ -100,21 +100,27 @@ loadArt();
 /* ---------------- audio (tiny synth) ---------------- */
 let AC=null;
 function ac(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;} } return AC; }
-function beep(f0,f1,dur,type,vol){
+// P2-3 mixer: per-channel gain from OPTS (string percent steps). OPTS is declared further down —
+// runtime-only callers, never at boot (same contract as diffCfg()). 0 = channel silent (skip the
+// oscillator entirely). Default '100' keeps pre-mixer loudness, so nothing changes until lowered.
+function sndVol(ch){const v=parseInt(ch==='music'?OPTS.musicVol:OPTS.sfxVol,10);return (isNaN(v)?100:clamp(v,0,100))/100;}
+function beep(f0,f1,dur,type,vol,ch){
   if(MUTED)return;
+  const gv=sndVol(ch); if(gv<=0)return; // P2-3: channel at zero — no node, no cost
   const a=ac(); if(!a) return;
   try{
     const o=a.createOscillator(), g=a.createGain();
     o.type=type||'square';
     o.frequency.setValueAtTime(f0,a.currentTime);
     o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),a.currentTime+dur);
-    g.gain.setValueAtTime(vol||0.06,a.currentTime);
+    g.gain.setValueAtTime((vol||0.06)*gv,a.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+dur);
     o.connect(g); g.connect(a.destination);
     o.start(); o.stop(a.currentTime+dur);
   }catch(e){}
 }
 let SND={
+  start:()=>{[392,523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,f,.09,'square',.05),i*70));}, // P2 scope: run-start fanfare (also relayed to guests)
   swing:()=>beep(300,110,.06,'square',.04),
   hit:  ()=>beep(520,90,.10,'sawtooth',.07),
   kill: ()=>beep(320,40,.25,'sawtooth',.09),
@@ -182,7 +188,7 @@ function musicTick(dt){
     const root=44*Math.pow(2,(G.level-1)/12);
     const f=root*Math.pow(2,semi/12);
     const type=threat>0.66?'sawtooth':threat>0.33?'square':'triangle';
-    beep(f,f,stepDur*0.9,type,0.03+threat*0.03);
+    beep(f,f,stepDur*0.9,type,0.03+threat*0.03,'music'); // P2-3: music channel scales with MUSIC VOLUME
   }
 }
 
@@ -212,6 +218,7 @@ function hsQualifies(gold){
 }
 /* ---- options (Task 21): key remaps + assists, persisted. Assists flag hiscore rows * and x0.6 each ---- */
 const OPTS_KEY='teltnaug_opts_v1';
+const VOL_STEPS=['0','25','50','75','100']; // P2-3 mixer steps (percent strings — cycle-row compatible)
 const OPT_ROWS=[
   {id:'attack',label:'ATTACK KEY',key:true},
   {id:'dash',  label:'DASH KEY',  key:true},
@@ -221,12 +228,14 @@ const OPT_ROWS=[
   {id:'noboss',label:'ASSIST: NO BOSSES',assist:true},
   {id:'difficulty',label:'DIFFICULTY',cycle:Object.keys(GAME_CFG.difficulties)}, // P1-5: tier scalars from GAME_CFG.difficulties
   {id:'music',label:'SOUND',mute:true},
+  {id:'musicVol',label:'MUSIC VOLUME',cycle:VOL_STEPS,vol:true}, // P2-3 mixer
+  {id:'sfxVol',label:'SFX VOLUME',cycle:VOL_STEPS,vol:true},     // P2-3 mixer
   {id:'touch',label:'TOUCH CONTROLS',cycle:true},
   {id:'touchspd',label:'TOUCH MOVE SPEED',cycle:['slow','normal','fast']},
   {id:'reducedfx',label:'REDUCED EFFECTS'},
   {id:'lighting',label:'LIGHTING'},
 ];
-const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,difficulty:GAME_CFG.defaultDifficulty,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); tiers retuned 2026-12-05 to 65/85/100 (user report: too slow) and touch/touchspd now persist via optsLoad; reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering; difficulty (P1-5): tier scalars from GAME_CFG.difficulties — casual counts as one assist (hiscore flag + 0.6x), brutal never does
+const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,difficulty:GAME_CFG.defaultDifficulty,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true,musicVol:'100',sfxVol:'100'}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); tiers retuned 2026-12-05 to 65/85/100 (user report: too slow) and touch/touchspd now persist via optsLoad; reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering; difficulty (P1-5): tier scalars from GAME_CFG.difficulties — casual counts as one assist (hiscore flag + 0.6x), brutal never does; musicVol/sfxVol (P2-3): '100' default = pre-mixer loudness, never an assist
 let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
@@ -238,6 +247,7 @@ function optsLoad(){
     if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
       for(const k of ['attack','dash','pause'])if(typeof saved[k]==='string'&&saved[k].length)next[k]=saved[k];
       for(const k of ['drain','gentle','noboss','reducedfx','lighting'])if(typeof saved[k]==='boolean')next[k]=saved[k];
+      for(const k of ['musicVol','sfxVol'])if(VOL_STEPS.includes(saved[k]))next[k]=saved[k]; // P2-3: volume steps restore only known values (2026-12-05 bug class: saved-but-dropped keys)
       const CYC={touch:['auto','on','off'],touchspd:['slow','normal','fast'],difficulty:Object.keys(GAME_CFG.difficulties)}; // cycle rows: restore only known values (fixed 2026-12-05: saved but never restored — stick silently reverted to slow)
       for(const k in CYC)if(CYC[k].includes(saved[k]))next[k]=saved[k];
     }
@@ -376,6 +386,7 @@ function applyStartUnlocks(){
   }
 }
 function startRun(cls){
+  SND.start(); // P2 scope: audible run-start (queued for guests by the SND relay wrapper)
   const armed=G.pendingP2; // co-op arming survives the start; cleared once consumed or on fresh solo start
   setSeed(G.dailyMode?dailySeed():0); // daily challenge: same maze for everyone today (Task 24)
   const netJoin=NET.role==='host'&&NET.greeted; // online friend waiting at the room -> offer class pick as soon as the run begins
@@ -3038,6 +3049,8 @@ function drawOpts(){
     ctx.fillStyle=sel?(r.assist?'#ff9a7a':'#ffe88a'):(r.assist?'#7a6a5a':'#8a7a6a');
     const val=r.mute
       ?(MUTED?'OFF':'ON')
+      :r.vol
+      ?OPTS[r.id]+'%' // P2-3 mixer rows show their percent step
       :r.key
       ?(G.optCap&&sel?'PRESS A KEY...':(OPTS[r.id]===' '?'SPACE':OPTS[r.id]))
       :r.cycle
@@ -3951,6 +3964,7 @@ globalThis.__rush=()=>rushLoad();
 globalThis.__snd=SND;
 globalThis.__music=music;
 globalThis.__muted=()=>MUTED;
+globalThis.__sndVol=sndVol; // P2-3 probe hook: effective per-channel gain (music|sfx -> 0..1)
 globalThis.__toggleMute=toggleMute;
 globalThis.__muteReload=muteLoad;
 globalThis.__opts=()=>OPTS;
