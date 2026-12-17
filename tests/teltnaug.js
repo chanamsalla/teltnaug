@@ -24,7 +24,7 @@ const tileHash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
    package.json and the title-screen badge; NETVER (net section below) stays protocol-only.
    diffCfg()-style helpers read OPTS, so they are only ever called at runtime, never at boot. ---- */
 const GAME_CFG={
-  version:'0.3.0', // mirrors package.json; bump both together, tag v<X.Y.Z> per release (P1-3)
+  version:'0.4.0', // mirrors package.json; bump both together, tag v<X.Y.Z> per release (P1-3)
   crash:{errThreshold:10}, // P1-6: consecutive frame errors before the crash overlay takes over
   defaultDifficulty:'normal', // P1-5
   difficulties:{ // P1-5: per-tier scalars, single-sourced. casual behaves like an assist toggle:
@@ -104,6 +104,19 @@ loadArt();
 /* ---------------- audio (tiny synth) ---------------- */
 let AC=null;
 function ac(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;} } return AC; }
+// P2-8 haptics: dual-rumble on every connected pad that supports it. Fully guarded — no-op on
+// desktop/unsupported pads, never throws, never blocks the frame. Mute does NOT silence haptics
+// (it's a separate sense); callers decide intensity.
+function rumble(strong,weak,ms){
+  try{
+    if(typeof navigator==='undefined'||!navigator.getGamepads)return;
+    for(const gp of navigator.getGamepads()){
+      if(!gp||!gp.vibrationActuator||!gp.vibrationActuator.playEffect)continue;
+      const r=gp.vibrationActuator.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:strong,weakMagnitude:weak});
+      if(r&&r.catch)r.catch(()=>{});
+    }
+  }catch(e){}
+}
 // P2-3 mixer: per-channel gain from OPTS (string percent steps). OPTS is declared further down —
 // runtime-only callers, never at boot (same contract as diffCfg()). 0 = channel silent (skip the
 // oscillator entirely). Default '100' keeps pre-mixer loudness, so nothing changes until lowered.
@@ -1275,7 +1288,7 @@ function damagePlayer(n,fromX,fromY,pk){
     }
     return;
   }
-  p.hp-=n; p.invuln=0.9; p.hurtFx=.18; shake=6; SND.hurt(); p.combo=0; p.comboT=0;
+  p.hp-=n; p.invuln=0.9; p.hurtFx=.18; shake=6; SND.hurt(); rumble(.55,.3,140); p.combo=0; p.comboT=0; // P2-8: a hit is felt, not just seen
   { // THORNS card: contact attackers get zapped
     const th=p.mods.thorns|0;
     if(th>0)for(const e of G.enemies)
@@ -1502,6 +1515,18 @@ function update(dt){
   if(shake>0)shake=Math.max(0,shake-dt*24);
   if(G.hitStop>0){G.hitStop=Math.max(0,G.hitStop-dt);return;}
   doorCd-=dt;
+  // P2-8 haptics: boss telegraphs — the moment a skill or charge countdown crosses into the
+  // telegraph window (<0.5s, same window the sprite + amber-arrow paths use) pulses the pad.
+  // Each countdown is checked independently (a charge boss carries both; max() would mask one).
+  // One uniform scan covers all five milestone bosses; guest mirror entities without the
+  // timers simply never fire it.
+  if(G.enemies)for(const e of G.enemies){
+    if(!e.boss)continue;
+    const sk=e.skillT!==undefined?e.skillT:-1, ct=e.chargeT!==undefined?e.chargeT:-1;
+    const ps=e._hapticSk!==undefined?e._hapticSk:-1, pc=e._hapticHc!==undefined?e._hapticHc:-1;
+    if((sk>0&&sk<.5&&ps>=.5)||(ct>0&&ct<.5&&pc>=.5))rumble(.22,.08,90);
+    e._hapticSk=sk; e._hapticHc=ct;
+  }
   for(const f of G.floaters){f.life-=dt;f.y-=28*dt;}
   G.floaters=G.floaters.filter(f=>f.life>0);
   for(const q of G.parts){q.life-=dt*(OPTS.reducedfx?2:1);q.x+=q.vx*dt;q.y+=q.vy*dt;} // reduced-effects: bursts fade twice as fast, halving on-screen density
@@ -4311,3 +4336,11 @@ globalThis.__setNetFactory=f=>{NET.makeWs=f;};
 globalThis.__netMsg=m=>netMsg(m);
 globalThis.__build=lv=>{if(G.state==='title')G.player=newPlayer(0);buildLevel(lv,false);};
 deriveEarned(); // unlock ladder v1: retro-derive feat unlocks from persisted achievements — MUST run after G/NET are declared (metaSet reads NET; a boot-time call next to metaLoad() TDZ-throws on saves that have earned unlocks)
+/* ---- P2-5 PWA: register the service worker (cache-first shell -> offline play after one
+   visit). Only on http(s) — file:// has no SW scope, and the headless probes stub no SW.
+   Failures are silent by design: the worker is an enhancement, never a gate. */
+try{
+  if(typeof navigator!=='undefined'&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+}catch(e){}
