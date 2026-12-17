@@ -82,7 +82,7 @@ Online co-op talks to the public relay (`wss://erickorth.com/teltnaug-ws`), so i
 All progress — high scores, souls, unlocks, achievements, options (including difficulty) — persists in `localStorage` and survives reloads and browser restarts; a missing or corrupt store falls back to defaults instead of crashing. If the game ever hits persistent rendering errors it shows a **crash screen** with the error and a reload hint rather than freezing silently — reloading is always safe.
 
 ### Run the test suite
-Every feature is pinned by headless Node probes (77 suites) — no browser needed:
+Every feature is pinned by headless Node probes (78 suites) — no browser needed:
 
 ```sh
 bash tests/run_all.sh          # exit 0 = all green; regenerates tests/teltnaug.js from the HTML
@@ -128,7 +128,7 @@ manifest.webmanifest PWA install metadata (fullscreen landscape)
 sw.js                cache-first service worker — offline play after one visit
 assets/              production sprite sheets (manifest + heroes/ + enemies/; vector fallback if missing) + PWA icons
 server/              online co-op relay (Node, Docker)
-tests/               77 headless regression probes + run_all.sh gate + e2e/ (Playwright)
+tests/               78 headless regression probes + run_all.sh gate + e2e/ (Playwright)
 docs/                design plans, online co-op & relay deployment docs, manual playtest checklist
 scripts/             build (artifact bundle) + deploy helper (relay redeploy with gates) + icon generator
 CHANGELOG.md         dated release history
