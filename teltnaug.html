@@ -2815,7 +2815,7 @@ function drawCrash(){
   ctx.fillStyle='#e8d8b0';ctx.font='15px monospace';
   ctx.fillText(msg.length>68?msg.slice(0,67)+'\u2026':msg,VW/2,mid-16);
   ctx.fillStyle='#a89878';ctx.font='14px monospace';
-  ctx.fillText((window.__gErr||0)+' frame errors in a row — reload the page (F5) to keep playing',VW/2,mid+24);
+  ctx.fillText((window.__gErrStreak||0)+' frame errors in a row — reload the page (F5) to keep playing',VW/2,mid+24); // N-1: the streak, not the cumulative __gErr — "N in a row" must mean N consecutive
   ctx.fillStyle='#7a6a5a';ctx.font='12px monospace';
   ctx.fillText('your souls, unlocks and high scores are safe — they persist across reloads',VW/2,mid+48);
   ctx.textAlign='left';
@@ -4018,25 +4018,29 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 
-function frame(t){
-  requestAnimationFrame(frame);            // reschedule FIRST: a single bad frame can never end the loop (freeze-proof)
-  const dt=Math.min(0.033,(t-lastT)/1000)||0;
-  lastT=t;
-  try{
-    pollGamepad();
-    musicTick(G.state==='play'&&!G.paused?dt:0);
-    if(WORLD_STATES.includes(G.state)&&NET.role!=='guest')update(dt); // menus on a bare G (fresh title -> opts/ach/net*) have no world to update — running it used to throw and freeze
-    netTick(dt);
-    draw();
-    window.__gErrStreak=0; // a clean frame breaks the consecutive-error streak (P1-6)
-  }catch(err){ // survive any transient error (browser canvas/audio edge case) instead of locking up
+function frameStage(fn){ // SF-2: per-stage guard — one broken stage must never skip the others: if pollGamepad/musicTick/netTick throws before draw(), the P1-6 crash screen would never paint (silent frozen canvas)
+  try{fn();return true;}
+  catch(err){ // survive any transient error (browser canvas/audio edge case) instead of locking up
     window.__gErr=(window.__gErr||0)+1; window.__gErrMsg=String(err&&err.message||err);
     window.__gErrStreak=(window.__gErrStreak||0)+1;
     if(window.__gErr===1)console.error('Teltnaug frame error (loop kept alive):',err);
     if(window.__gErrStreak>=GAME_CFG.crash.errThreshold&&G.state!=='crash'){ // P1-6: persistent breakage surfaces instead of freezing silently behind a banner
       G.state='crash';G.crashMsg=window.__gErrMsg;
     }
+    return false;
   }
+}
+function frame(t){
+  requestAnimationFrame(frame);            // reschedule FIRST: a single bad frame can never end the loop (freeze-proof)
+  const dt=Math.min(0.033,(t-lastT)/1000)||0;
+  lastT=t;
+  let clean=true;
+  if(!frameStage(pollGamepad))clean=false;
+  if(!frameStage(()=>musicTick(G.state==='play'&&!G.paused?dt:0)))clean=false;
+  if(WORLD_STATES.includes(G.state)&&NET.role!=='guest'){if(!frameStage(()=>update(dt)))clean=false;} // menus on a bare G (fresh title -> opts/ach/net*) have no world to update — running it used to throw and freeze
+  if(!frameStage(()=>netTick(dt)))clean=false;
+  if(!frameStage(draw))clean=false;
+  if(clean)window.__gErrStreak=0; // a fully clean frame breaks the consecutive-error streak (P1-6)
 }
 hsLoad();
 requestAnimationFrame(frame);
@@ -4237,7 +4241,8 @@ function netOpen(code,role){
   sock.onclose=()=>{if(NET.sock===sock)netDown();};
   sock.onerror=()=>{};
 }
-function netClose(){const s=NET.sock;NET.lastMap=null;NET.snapT=0;NET.gotSnap=false;if(!s)return;NET.sock=null;NET.role=null;
+function netClose(){const s=NET.sock;NET.lastMap=null;NET.snapT=0;NET.gotSnap=false;NET.peerV=0;NET.greeted=false;if(!s)return; // SF-1: clear peer state on EVERY exit path (quit/leave/reconnect), not just netDown() — a stale peerV made later solo runs show the online pause menu
+  NET.sock=null;NET.role=null;
   try{s.onmessage=null;s.onclose=null;s.onerror=null;s.close();}catch(e){}}
 function netLeave(){netClose();NET.role=null;if(['netwait','netready','netmenu','netjoin'].includes(G.state))G.state='title';}
 function netDown(){ // socket died — host drops the guest and keeps running solo; everyone else exits to title
