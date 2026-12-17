@@ -74,6 +74,7 @@ run shop     shopprobe.js     ALL_SHOP_TESTS_PASS
 run coopshop coopshopprobe.js ALL_COOP_SHOP_TESTS_PASS
 run finalboss finalbossprobe.js ALL_FINALBOSS_TESTS_PASS
 run pad      testpad.js       ALL_PAD_TESTS_PASS
+run twopad   twopadprobe.js   ALL_TWOPAD_TESTS_PASS
 run pause    pauseprobe.js    ALL_PAUSE_TESTS_PASS
 run crashsurf crashsurfaceprobe.js ALL_CRASH_SURFACE_PASS
 run diff     diffprobe.js      ALL_DIFF_TESTS_PASS
