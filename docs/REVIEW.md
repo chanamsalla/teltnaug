@@ -11,6 +11,7 @@
 - `tests/e2e` from a fresh clone: **10/10 PASS, exit 0** (cached chromium-1217).
 - `bash scripts/build.sh` from clean state: syntax gate passes, bundle produced — but see SF-4 (checksums) and N-2 (dead weight).
 - Targeted probes written for this review (stale-peerV reproduction, asset dead-weight analysis, live-site HTTP mapping, VPS deploy layout inspection).
+- **Live publish verified:** the v0.4.0 build was deployed to erickorth.com/teltnaug during this review (checksum-identical to the clean-room `dist/`) and smoke-tested on real Chromium: page paints, SW activates with scope `/teltnaug/`, shell precached (4 entries), offline reload of `/teltnaug/teltnaug.html` paints, zero page errors.
 - Full read of the diff: game code (+338/−95), all 9 new probes, CI/e2e workflows, build/deploy scripts, sw.js, manifest, docs.
 
 ## What checks out (verified, not assumed)
@@ -43,7 +44,7 @@ None.
 **Fix:** give each stage its own try/catch (or hoist the crash check so `draw()` runs whenever `G.state==='crash'`), keeping the streak/threshold logic as-is.
 
 **SF-3. Service worker does not intercept navigations — offline play fails at the canonical live URL.**
-The fetch handler (sw.js:38-51) only responds to paths matching `CACHEABLE` (file extensions). The live entry URL `https://erickorth.com/teltnaug/` is a directory navigation; it is never intercepted, so an offline reload of the URL people actually use fails. The E2E lane passes because it navigates to `/teltnaug.html` directly. The comment at sw.js:35 ("navigation fallback is handled by the fetch handler instead") is inaccurate as written. P2-5's acceptance ("offline play after one visit") is therefore not met for the deployed URL.
+The fetch handler (sw.js:38-51) only responds to paths matching `CACHEABLE` (file extensions). The live entry URL `https://erickorth.com/teltnaug/` is a directory navigation; it is never intercepted, so an offline reload of the URL people actually use fails. **Confirmed live** (reviewer, real Chromium): with the SW registered via `/teltnaug/teltnaug.html` and a fresh context, `setOffline(true)` + navigate to `/teltnaug/` → `net::ERR_INTERNET_DISCONNECTED` / `chrome-error://` page, while the same offline nav to `/teltnaug/teltnaug.html` paints fine. (It can appear to "work" for a moment only because the browser's HTTP cache may still hold the directory HTML from an earlier online visit — fragile and time-boxed, not the SW doing its job.) The E2E lane passes because it navigates to `/teltnaug.html` directly. The comment at sw.js:35 ("navigation fallback is handled by the fetch handler instead") is inaccurate as written. P2-5's acceptance ("offline play after one visit") is therefore not met for the deployed URL.
 **Fix:** in the fetch handler, before the `CACHEABLE` guard: `if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).then(r=>{...cache ok...}).catch(()=>caches.match('./index.html')));return;}` — precache `./index.html` (the host's directory index) alongside `./teltnaug.html`, and correct the comment.
 
 **SF-4. `build.sh` writes a `SHA256SUMS` that can never verify.**
