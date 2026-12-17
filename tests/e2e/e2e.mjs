@@ -138,6 +138,21 @@ try{
     return{n,state:globalThis.__dbg?globalThis.__dbg().state:'?'};
   });
   ok('OFFLINE reload still loads and paints',!off.err&&off.n>1000&&off.state==='title',JSON.stringify(off).slice(0,120));
+
+  // ---- 5. SF-3: OFFLINE reload of the DIRECTORY url — the canonical live entry (/teltnaug/) ----
+  // Before SF-3 the SW ignored navigations, so this failed with ERR_INTERNET_DISCONNECTED on the
+  // real host; the fetch handler now answers navigations network-first, falling back to the
+  // precached ./index.html offline. The static server mirrors the live host: '/' -> index.html.
+  await page.goto(BASE+'/',{waitUntil:'load'}).catch(e=>errors.push('offline directory nav: '+e.message));
+  await page.waitForTimeout(800);
+  const offDir=await page.evaluate(()=>{
+    const c=document.getElementById('c');
+    if(!c)return{err:'no canvas'};
+    const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    let n=0;for(let i=0;i<d.length;i+=4)if(d[i]||d[i+1]||d[i+2])n++;
+    return{n,state:globalThis.__dbg?globalThis.__dbg().state:'?'};
+  });
+  ok('OFFLINE directory URL (/) loads and paints (SW navigation fallback)',!offDir.err&&offDir.n>1000&&offDir.state==='title',JSON.stringify(offDir).slice(0,120));
   await ctx.setOffline(false);
 
   ok('no errors across the whole run',errors.length===0,errors.slice(0,5).join(' | '));

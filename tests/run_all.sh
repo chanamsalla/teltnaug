@@ -14,6 +14,12 @@ if ! node --check "$JS" 2>/dev/null; then
   echo "FAIL syntax (node --check)"; exit 1
 fi
 
+# SF-3 invariant (same check build.sh gates on): index.html is the directory-URL entry the
+# service worker precaches as the offline navigation fallback — it must be a byte copy.
+if ! cmp -s ../index.html ../teltnaug.html; then
+  echo "FAIL index.html drifted from teltnaug.html — re-copy it: cp teltnaug.html index.html"; exit 1
+fi
+
 overall=0
 run () {  # name  file  success-marker
   if out=$(node "$2" 2>&1) && echo "$out" | grep -qF "$3"; then

@@ -2,11 +2,14 @@
 // frames escalate to an explicit crash screen instead of a silent freeze. The loop must stay
 // alive throughout (rAF reschedules first), and a clean frame must break the streak.
 const H={};
+const texts=[]; // fillText spy: proves what actually reached the canvas (SF-2 crash-screen check)
 const canvas={width:960,height:624,style:{},getContext:()=>ctxP,addEventListener:(t,f)=>{H[t]=f;}};
-const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
+const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(!(p in t))t[p]=(...a)=>{if(p==='fillText')texts.push(String(a[0]));return{addColorStop(){},width:10};};return t[p];},set(t,p,v){t[p]=v;return true;}});
 global.document={getElementById:()=>canvas,addEventListener:(t,f)=>{H[t]=f;}};
 global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
+const setNav=v=>Object.defineProperty(global,'navigator',{value:v,writable:true,configurable:true});
+setNav({}); // no pad at boot (mirrors pauseprobe; Node's own navigator has no getGamepads)
 const store={};
 global.localStorage={getItem:k=>(k in store)?store[k]:null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
 require('./teltnaug.js');
@@ -56,6 +59,19 @@ ok('world frozen in crash state', g().state==='crash'&&g().level===1, 'state='+g
 //    broken world — reload is the documented exit.
 step(3);
 ok('crash state is stable across clean frames', g().state==='crash', 'state='+g().state);
+
+// 6. SF-2: an error thrown in a PRE-DRAW stage (here pollGamepad) must still reach the crash
+//    screen. The old single try/catch skipped draw() whenever an early stage threw — a silently
+//    frozen canvas. A pad object without .axes makes pollGamepad throw every frame (outside its
+//    inner getGamepads try) while update/draw stay clean — the world is healthy.
+setNav({getGamepads:()=>[{connected:true}]});
+g().state='title'; H.keydown({key:'1',preventDefault(){}}); step(3); // healthy solo run
+ok('solo run for the pre-draw error case', g().state==='play', 'state='+g().state);
+const textsBefore=texts.length; // cases 3-5 already painted crash screens — only NEW paints count
+step(thr+2);
+ok('pre-draw stage errors escalate to crash state', g().state==='crash', 'state='+g().state);
+ok('crash screen PAINTS for pre-draw errors (SF-2)', texts.slice(textsBefore).some(s=>s.indexOf('TELTNAUG CRASHED')>=0), 'new fillText calls='+texts.slice(textsBefore).length);
+setNav({}); // stop the throwing stub — nothing downstream should observe it
 
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_CRASH_SURFACE_PASS':'CRASH_SURFACE_FAILED');

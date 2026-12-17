@@ -70,17 +70,25 @@ step(3);
   ok('quit returns to the title', g().state==='title', 'state='+g().state);
   ok('quit banks souls too', globalThis.__souls()===before+1, 'souls '+before+'->'+globalThis.__souls());
 }
-// 5. online run: rows shrink to Resume/Quit; quit closes the room
+// 5. online run: rows shrink to Resume/Quit; quit closes the room AND clears peer state
 {
   N().role='host'; N().peerV=1; N().sock={readyState:1,send(){},close(){}};
   g().state='title'; down('1'); up('1'); step(3);
   ok('online run starts', g().state==='play', 'state='+g().state);
+  N().greeted=true; // the friend's 'hi' relay lands after the run begins — peer state the quit path must clear
   down('p'); up('p');
   ok('online rows shrink (no restart)', pm().open&&pm().rows.length===2&&pm().rows[1]==='QUIT TO TITLE', JSON.stringify(pm().rows));
   down('ArrowDown'); up('ArrowDown');
   down('Enter'); up('Enter'); step(2);
   ok('online quit closes the room + title', N().role===null&&g().state==='title', 'role='+N().role+' state='+g().state);
-  N().role=null; N().peerV=0; N().sock=null; N().err='';
+  // SF-1: the quit path itself must clear peer state — the manual zeroing that used to sit here
+  // masked a real regression (stale peerV shrank every later solo run's pause menu).
+  ok('quit clears peer state', N().peerV===0&&N().greeted===false&&N().sock===null, 'peerV='+N().peerV+' greeted='+N().greeted+' sock='+N().sock);
+  // 5b. SF-1 regression: after an online quit, a fresh SOLO run gets the full 3-row menu back
+  g().state='title'; down('1'); up('1'); step(3);
+  down('p'); up('p'); step(2);
+  ok('solo pause menu intact after online quit', pm().open&&JSON.stringify(pm().rows)===JSON.stringify(['RESUME','RESTART RUN','QUIT TO TITLE']), JSON.stringify(pm().rows));
+  down('p'); up('p'); step(2); // close + resume — leave a clean state for the next case
 }
 // 6. touch: corner pause icon opens, rows are tappable, edge taps still resume
 {
