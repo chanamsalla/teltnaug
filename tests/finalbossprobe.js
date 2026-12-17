@@ -110,7 +110,20 @@ function toFinal(){ // build level 25, stand in the grail room
   globalThis.__setOpt('noboss',true);globalThis.__dbg().state='title';globalThis.__build(25);
   const g=globalThis.__dbg();g.state='play';g.player.invuln=9999;g.spawnT=9e9;enterGrailRoom(g);
   const grail=g.items.find(i=>i.type==='grail');
-  if(grail){g.player.x=grail.x;g.player.y=grail.y;step(2);}
+  if(grail){
+    // rndSpot can place the grail on an edge tile where the hero circle overlaps a wall —
+    // the de-embed would then snap the hero out of pickup range and the win would never
+    // fire (pre-existing flake, ~1%). Stand at the nearest wall-safe offset inside the
+    // pickup radius (p.r+13) instead; a real player reaches edge tiles the same way.
+    let px=grail.x,py=grail.y;
+    if(globalThis.__hitwall(px,py,g.player.r)){
+      search: for(let d=8;d<=16;d+=4)for(let a=0;a<8;a++){
+        const x=grail.x+Math.cos(a*Math.PI/4)*d, y=grail.y+Math.sin(a*Math.PI/4)*d;
+        if(!globalThis.__hitwall(x,y,g.player.r)){px=x;py=y;break search;}
+      }
+    }
+    g.player.x=px;g.player.y=py;step(2);
+  }
   ok('no-boss assist completes level 25 via grail',!!grail&&g.state==='win','grail='+!!grail+' state='+g.state);
   globalThis.__setOpt('noboss',false);
 }
