@@ -1,0 +1,39 @@
+name: CI
+
+# P1-2 (docs/GAME_PLAN.md): the 70+ headless game probes and the relay unit tests
+# only ran when a human remembered to run them. This workflow makes them the gate.
+# Both suites are headless (DOM stubbed with Proxies) and exit-coded — no extra
+# repo changes were needed. Node 22 matches server/Dockerfile (node:22-alpine).
+
+on:
+  push:
+    branches: [main, 'feat/**', 'fix/**', 'chore/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  game:
+    name: game probes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run headless game probe suite
+        run: bash tests/run_all.sh
+
+  relay:
+    name: relay tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
