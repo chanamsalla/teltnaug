@@ -21,12 +21,25 @@ sed -n '/^<script>/,/^<\/script>/p' teltnaug.html | sed '1d;$d' > /tmp/teltnaug-
 node --check /tmp/teltnaug-build.js
 echo 'ok'
 
+echo '== gate: index.html mirrors teltnaug.html =='
+# SF-3 invariant: the live host serves the game at the directory URL via index.html, and sw.js
+# precaches it as the offline navigation fallback — it must be a byte copy of teltnaug.html.
+if ! cmp -s index.html teltnaug.html; then
+  echo 'FAIL index.html has drifted from teltnaug.html — re-copy it: cp teltnaug.html index.html'
+  exit 1
+fi
+echo 'ok'
+
 echo '== bundle -> dist/ =='
-cp teltnaug.html manifest.webmanifest sw.js "$OUT/"
+cp teltnaug.html manifest.webmanifest sw.js index.html "$OUT/"
 cp -r assets "$OUT/assets"
 
 echo '== checksums =='
-( cd "$OUT" && find . -type f | sort | xargs sha256sum > SHA256SUMS )
+# SF-4: exclude SHA256SUMS itself from the enumeration (the old redirect created it before find
+# ran, so it hashed its own empty-file entry and `sha256sum -c` always reported FAILED). The
+# glob also excludes the SHA256SUMS.tmp staging file — the redirect creates it before find runs,
+# so it has the same self-hash race one name over.
+( cd "$OUT" && find . -type f ! -name 'SHA256SUMS*' | sort | xargs sha256sum > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS )
 
 FILES=$(find "$OUT" -type f ! -name SHA256SUMS | wc -l)
 SIZE=$(du -sh "$OUT" | cut -f1)
