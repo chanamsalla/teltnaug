@@ -9,6 +9,10 @@ const W_T=1, F=0, DOOR=2, LDOOR=3, LAVA=4, CRMB=5, HOLE=6, ICE=7, POIS=8;
 let _rng=Math.random;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function setSeed(s){_rng=(s>>>0)?mulberry32(s>>>0):Math.random;} // 0 restores true randomness
+// P2-4 custom seeds: ?seed=4242 (numeric) or ?seed=anytext (hashed) makes every run share one
+// dungeon. 0 keeps true randomness. Hash is FNV-1a — stable across machines, no crypto needs.
+let CUSTOM_SEED=0;
+function seedFromText(s){s=String(s);if(!s)return 0;if(/^\d+$/.test(s))return(parseInt(s,10)>>>0)||0;let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0||1;}
 const rand=()=>_rng();
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist=(x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
@@ -388,7 +392,9 @@ function applyStartUnlocks(){
 function startRun(cls){
   SND.start(); // P2 scope: audible run-start (queued for guests by the SND relay wrapper)
   const armed=G.pendingP2; // co-op arming survives the start; cleared once consumed or on fresh solo start
-  setSeed(G.dailyMode?dailySeed():0); // daily challenge: same maze for everyone today (Task 24)
+  const seed=G.dailyMode?dailySeed():(CUSTOM_SEED||0); // daily: same maze for everyone today (Task 24); P2-4: ?seed= shares a custom dungeon; 0 = random
+  setSeed(seed);
+  G.runSeed=seed; // shown on the over/win screens so runs can be shared and replayed
   const netJoin=NET.role==='host'&&NET.greeted; // online friend waiting at the room -> offer class pick as soon as the run begins
   if(G.rushMode){ buildRushWave(cls); applyStartUnlocks(); G.pendingP2=!!armed; if(netJoin){G.pendingP2=true;G.p2pick=true;netSend({t:'pickreq'});} return; } // boss rush arena (Task 26)
   G.player2=null; G.pendingP2=false; G.p2pick=false;
@@ -539,6 +545,7 @@ function buildLevel(level, keepPlayer){
     player2: G&&G.player2||null,
     dailyMode: G&&G.dailyMode||false, // daily challenge flag survives every level rebuild
     runDeaths:(G&&G.runDeaths)||0, ascended:!!(G&&G.ascended), crownWin:!!(G&&G.crownWin), // HOLLOW CROWN bookkeeping survives the rebuild too — startRun seeds these before buildLevel replaces G
+    runSeed:(G&&G.runSeed)||0, // P2-4: the run's seed survives level rebuilds so over/win can print it
   };
   G=ng;
   G.players=[G.player]; if(G.player2)G.players.push(G.player2); // co-op roster (Task 23)
@@ -1076,7 +1083,8 @@ function buildRushWave(cls){ // open arena with one boss; no maze, no grail, no 
     items:[],enemies:[],projs:[],parts:[],floaters:[],spawnT:9e9,paused:false,pauseMenu:-1,
     traps:[],crumbs:{},vaultRoom:null,trapRoom:null,teleRooms:null,secret:null,
     player:newPlayer(cls),player2:null,
-    dailyMode:G&&G.dailyMode||false,rushMode:true,rushT:0};
+    dailyMode:G&&G.dailyMode||false,rushMode:true,rushT:0,
+    runSeed:(G&&G.runSeed)||0}; // P2-4: seed survives the rush-arena rebuild too
   G=ng;
   G.players=[G.player];
   placePlayerAtStart();
@@ -2859,8 +2867,8 @@ function draw(){
   if(G.state==='trans')drawOverlayMsg('THE GRAIL!','descend to level '+(G.level+1)+'...','#ffd85a');
   if(G.state==='cards')drawCards();
   if(G.state==='shop')drawShop();
-  if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+'  (+'+Math.floor(G.player.gold/500)+' souls banked) — press ENTER','#ff5a5a');
-  if(G.state==='win')drawOverlayMsg(G.crownWin?'THE HOLLOW CROWN IS YOURS!':'SABBRA ASCENDANT FALLS!','+'+(G.winSouls||0)+' souls'+(G.crownWin?' (crown +50 + x3 bonus)':' (x3 bonus)')+' — ENTER: bank score   E: endless descent','#ffd85a');
+  if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+'  (+'+Math.floor(G.player.gold/500)+' souls banked)'+(G.runSeed?'  ·  seed '+G.runSeed:'')+' — press ENTER','#ff5a5a'); // P2-4: seeded runs print their seed for sharing
+  if(G.state==='win')drawOverlayMsg(G.crownWin?'THE HOLLOW CROWN IS YOURS!':'SABBRA ASCENDANT FALLS!','+'+(G.winSouls||0)+' souls'+(G.crownWin?' (crown +50 + x3 bonus)':' (x3 bonus)')+(G.runSeed?'  ·  seed '+G.runSeed:'')+' — ENTER: bank score   E: endless descent','#ffd85a');
   if(G.p2pick)drawOverlayMsg('P2 — CHOOSE YOUR CLASS','1 WARRIOR  2 VALKYRIE  3 ELF  4 WIZARD  5 PALADIN   ESC cancels','#7ad0ff');
   if(G.state==='entry')drawEntry();
   drawTouch(); // finger controls ride on top of everything, only while engaged
@@ -3251,7 +3259,7 @@ function drawTitle(){
     ctx.fillStyle='#e83a3a';ctx.fillText('TELTNAUG',VW/2,102);}
   ctx.textAlign='center';
   ctx.fillStyle='#c8b090';ctx.font='16px monospace';
-  ctx.fillText('an atari-1985-flavored dungeon crawl',VW/2,158);
+  ctx.fillText('an atari-1985-flavored dungeon crawl'+(CUSTOM_SEED?'   ·   seeded: '+CUSTOM_SEED:''),VW/2,158); // P2-4: a ?seed= session says so up front
   if(HS.length){ctx.fillStyle='#b09868';ctx.font='13px monospace';
     ctx.fillText('top runs   '+HS.slice(0,3).map((e,i)=>(i+1)+'. '+e.n+' '+e.s).join('     '),VW/2,182);}
   const sel=(G.titleSel||0)%TITLE_ITEMS.length;
@@ -3958,6 +3966,9 @@ globalThis.__drawPlayer=drawPlayer;
 globalThis.__buildSnap=buildSnap;
 globalThis.__cam=cam;
 globalThis.__setSeed=s=>setSeed(s);
+globalThis.__customSeed=()=>CUSTOM_SEED; // P2-4 probe hooks: ?seed= state + text hashing
+globalThis.__setCustomSeed=s=>{CUSTOM_SEED=(s>>>0)||0;};
+globalThis.__seedText=s=>seedFromText(s);
 globalThis.__daily=()=>dailyLoad();
 globalThis.__ach=()=>({a:ACH,b:BEST});
 globalThis.__rush=()=>rushLoad();
@@ -4233,6 +4244,8 @@ try{ // phone-friendly co-op join: a ?join=CODE link pre-fills the 4-char code a
   if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('t'))setTimeout(()=>{TOUCH.seen=true;TOUCH.on=bigOn();},650);
   const jm=typeof location!=='undefined'&&new URLSearchParams(location.search).get('join');
   if(jm&&/^[A-Za-z0-9]{1,4}$/.test(jm)){NET.buf=jm.toUpperCase();if(NET.buf.length===4){G.state='netjoin';NET.err='';NET.url=netUrl();netOpen(NET.buf,'guest');}}
+  const sd=typeof location!=='undefined'&&new URLSearchParams(location.search).get('seed'); // P2-4: ?seed=4242 or ?seed=anytext — shared dungeon seed for every run this session
+  if(sd)CUSTOM_SEED=seedFromText(sd);
 }catch(e){}
 globalThis.__bumpdoor=(dx,dy)=>bumpDoor(G.player,dx,dy); // probe hook: open doors through the real gameplay path
 globalThis.__setNetFactory=f=>{NET.makeWs=f;};

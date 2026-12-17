@@ -82,6 +82,7 @@ run opts     testopts.js      ALL_OPTS_TESTS_PASS
 run music    testmusic.js     ALL_MUSIC_TESTS_PASS
 run coop     coprobep.js      ALL_COOP_TESTS_PASS
 run daily    dailyprobe.js    ALL_DAILY_TESTS_PASS
+run seeds    seedprobe.js     ALL_SEED_TESTS_PASS
 run ach      achprobe.js      ALL_ACH_TESTS_PASS
 run rush     rushprobe.js     ALL_RUSH_TESTS_PASS
 run brand    brandprobe.js    ALL_BRAND_TESTS_PASS
