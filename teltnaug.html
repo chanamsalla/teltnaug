@@ -615,10 +615,11 @@ function roomOf(x,y){
   const tx=x/T, ty=y/T;
   return G.rooms.find(r=>tx>=r.x&&tx<r.x+r.w&&ty>=r.y&&ty<r.y+r.h);
 }
-function rndSpot(room){ // never spawn items on top of the player (auto-pickup distorts gameplay and tests)
+function rndSpot(room){ // never spawn items on top of the player (auto-pickup distorts gameplay and tests), and never on solid tiles — an item (especially the level-ending grail) that lands on a locked-door tile is effectively unreachable
   for(let tries=0;tries<12;tries++){
     const x=(room.x+1+rand()*Math.max(1,room.w-2))*T+16,
           y=(room.y+1+rand()*Math.max(1,room.h-2))*T+16;
+    if(solidTile(G.map[Math.floor(y/T)*MW+Math.floor(x/T)]))continue;
     if(!G.player||dist(x,y,G.player.x,G.player.y)>64)return{x,y};
   }
   return { x:(room.x+1+rand()*Math.max(1,room.w-2))*T+16,
