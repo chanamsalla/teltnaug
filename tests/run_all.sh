@@ -75,6 +75,7 @@ run coopshop coopshopprobe.js ALL_COOP_SHOP_TESTS_PASS
 run finalboss finalbossprobe.js ALL_FINALBOSS_TESTS_PASS
 run pad      testpad.js       ALL_PAD_TESTS_PASS
 run pause    pauseprobe.js    ALL_PAUSE_TESTS_PASS
+run crashsurf crashsurfaceprobe.js ALL_CRASH_SURFACE_PASS
 run opts     testopts.js      ALL_OPTS_TESTS_PASS
 run music    testmusic.js     ALL_MUSIC_TESTS_PASS
 run coop     coprobep.js      ALL_COOP_TESTS_PASS

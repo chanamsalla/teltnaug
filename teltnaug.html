@@ -34,6 +34,7 @@ const tileHash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
    diffCfg()-style helpers read OPTS, so they are only ever called at runtime, never at boot. ---- */
 const GAME_CFG={
   version:'0.3.0', // mirrors package.json; bump both together, tag v<X.Y.Z> per release (P1-3)
+  crash:{errThreshold:10}, // P1-6: consecutive frame errors before the crash overlay takes over
 };
 // A peer is actually connected -> the run is shared. Pause menu shrinks (no restart:
 // it would teleport the peer's mirrored world) and quit closes the room via netLeave.
@@ -2735,6 +2736,24 @@ function drawOverlayMsg(txt,sub,col){
   if(sub){ctx.fillStyle='#e8d8b0';ctx.font='20px monospace';ctx.fillText(sub,VW/2,VH/2+HW/2+30);}
   ctx.textAlign='left';
 }
+/* ---- crash surface (P1-6): terminal screen for persistent frame errors. The rAF loop stays
+   alive by design (freeze-proof), but silent survival is not a UX — after N consecutive broken
+   frames this takes over and tells the player what happened and that a reload is the exit.
+   Souls/unlocks/hiscores live in localStorage, so nothing is lost by reloading. ---- */
+function drawCrash(){
+  const msg=String(G.crashMsg||window.__gErrMsg||'unknown error');
+  const mid=cvs.height/2;
+  ctx.textAlign='center';
+  ctx.fillStyle='#ff5a5a';ctx.font='bold 40px monospace';
+  ctx.fillText('TELTNAUG CRASHED',VW/2,mid-56);
+  ctx.fillStyle='#e8d8b0';ctx.font='15px monospace';
+  ctx.fillText(msg.length>68?msg.slice(0,67)+'\u2026':msg,VW/2,mid-16);
+  ctx.fillStyle='#a89878';ctx.font='14px monospace';
+  ctx.fillText((window.__gErr||0)+' frame errors in a row — reload the page (F5) to keep playing',VW/2,mid+24);
+  ctx.fillStyle='#7a6a5a';ctx.font='12px monospace';
+  ctx.fillText('your souls, unlocks and high scores are safe — they persist across reloads',VW/2,mid+48);
+  ctx.textAlign='left';
+}
 function draw(){
   ctx.__fsOff=false; // per-frame default: fonts scale when big mode is on; screens with fixed-slot layouts opt out locally
   ctx.imageSmoothingEnabled=false;
@@ -2744,6 +2763,7 @@ function draw(){
     ctx.fillStyle='#ffd0d0';ctx.font='12px monospace';ctx.textAlign='left';
     ctx.fillText('\u26a0 glitch x'+window.__gErr+' (recovered): '+(window.__gErrMsg||'').slice(0,90),8,cvs.height-9);
   }
+  if(G.state==='crash'){drawCrash();return;} // P1-6: N consecutive frame errors -> explicit crash screen; the loop stays alive, only a reload exits
   if(ART.state==='loading'&&ART.pending>0){drawArtLoading();return;}
   if(G.state==='title'){drawTitle();drawTouch();return;}
   if(G.state==='netmenu'){drawNetMenu();drawTouch();return;}
@@ -3881,9 +3901,14 @@ function frame(t){
     if(WORLD_STATES.includes(G.state)&&NET.role!=='guest')update(dt); // menus on a bare G (fresh title -> opts/ach/net*) have no world to update — running it used to throw and freeze
     netTick(dt);
     draw();
+    window.__gErrStreak=0; // a clean frame breaks the consecutive-error streak (P1-6)
   }catch(err){ // survive any transient error (browser canvas/audio edge case) instead of locking up
     window.__gErr=(window.__gErr||0)+1; window.__gErrMsg=String(err&&err.message||err);
+    window.__gErrStreak=(window.__gErrStreak||0)+1;
     if(window.__gErr===1)console.error('Teltnaug frame error (loop kept alive):',err);
+    if(window.__gErrStreak>=GAME_CFG.crash.errThreshold&&G.state!=='crash'){ // P1-6: persistent breakage surfaces instead of freezing silently behind a banner
+      G.state='crash';G.crashMsg=window.__gErrMsg;
+    }
   }
 }
 hsLoad();
