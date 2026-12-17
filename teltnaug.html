@@ -35,7 +35,16 @@ const tileHash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
 const GAME_CFG={
   version:'0.3.0', // mirrors package.json; bump both together, tag v<X.Y.Z> per release (P1-3)
   crash:{errThreshold:10}, // P1-6: consecutive frame errors before the crash overlay takes over
+  defaultDifficulty:'normal', // P1-5
+  difficulties:{ // P1-5: per-tier scalars, single-sourced. casual behaves like an assist toggle:
+    casual:{drainMul:0.5,spawnCapMul:0.7,spawnIntMul:1.4,bossHpMul:0.75,assist:true}, // hiscore gets the * flag and the 0.6x score multiplier
+    normal:{drainMul:1,spawnCapMul:1,spawnIntMul:1,bossHpMul:1,assist:false},
+    brutal:{drainMul:1.5,spawnCapMul:1.35,spawnIntMul:0.75,bossHpMul:1.4,assist:false}, // harder play earns no flag and no bonus
+  },
 };
+// P1-5: reads OPTS.difficulty — runtime-only callers (drain/spawn/boss sites, assistCount,
+// drawOpts, title status), never at boot, because OPTS is declared further down.
+function diffCfg(){const d=OPTS&&OPTS.difficulty;return GAME_CFG.difficulties[d]||GAME_CFG.difficulties[GAME_CFG.defaultDifficulty];}
 // A peer is actually connected -> the run is shared. Pause menu shrinks (no restart:
 // it would teleport the peer's mirrored world) and quit closes the room via netLeave.
 const onlineRun=()=>typeof NET!=='undefined'&&!!NET.peerV;
@@ -223,13 +232,14 @@ const OPT_ROWS=[
   {id:'drain', label:'ASSIST: HALF LIFE DRAIN',assist:true},
   {id:'gentle',label:'ASSIST: GENTLE SPAWN RATE',assist:true},
   {id:'noboss',label:'ASSIST: NO BOSSES',assist:true},
+  {id:'difficulty',label:'DIFFICULTY',cycle:Object.keys(GAME_CFG.difficulties)}, // P1-5: tier scalars from GAME_CFG.difficulties
   {id:'music',label:'SOUND',mute:true},
   {id:'touch',label:'TOUCH CONTROLS',cycle:true},
   {id:'touchspd',label:'TOUCH MOVE SPEED',cycle:['slow','normal','fast']},
   {id:'reducedfx',label:'REDUCED EFFECTS'},
   {id:'lighting',label:'LIGHTING'},
 ];
-const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); tiers retuned 2026-12-05 to 65/85/100 (user report: too slow) and touch/touchspd now persist via optsLoad; reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering
+const OPT_DEFAULTS={attack:' ',dash:'Shift',pause:'p',drain:false,gentle:false,noboss:false,difficulty:GAME_CFG.defaultDifficulty,touch:'auto',touchspd:'slow',reducedfx:false,lighting:true}; // slow default: keyboard-speed stick felt uncontrollable on glass (user report x2); tiers retuned 2026-12-05 to 65/85/100 (user report: too slow) and touch/touchspd now persist via optsLoad; reducedfx: comfort/accessibility — NOT an assist row, so it never flags the hiscore or scales score; lighting: Phase 7 global toggle = rollback to unlit rendering; difficulty (P1-5): tier scalars from GAME_CFG.difficulties — casual counts as one assist (hiscore flag + 0.6x), brutal never does
 let OPTS={...OPT_DEFAULTS};
 let _optsMem=null;
 function optsSave(){_optsMem=JSON.stringify(OPTS);try{localStorage.setItem(OPTS_KEY,_optsMem);}catch(e){}}
@@ -241,7 +251,7 @@ function optsLoad(){
     if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
       for(const k of ['attack','dash','pause'])if(typeof saved[k]==='string'&&saved[k].length)next[k]=saved[k];
       for(const k of ['drain','gentle','noboss','reducedfx','lighting'])if(typeof saved[k]==='boolean')next[k]=saved[k];
-      const CYC={touch:['auto','on','off'],touchspd:['slow','normal','fast']}; // cycle rows: restore only known values (fixed 2026-12-05: saved but never restored — stick silently reverted to slow)
+      const CYC={touch:['auto','on','off'],touchspd:['slow','normal','fast'],difficulty:Object.keys(GAME_CFG.difficulties)}; // cycle rows: restore only known values (fixed 2026-12-05: saved but never restored — stick silently reverted to slow)
       for(const k in CYC)if(CYC[k].includes(saved[k]))next[k]=saved[k];
     }
   }catch(e){}
@@ -282,7 +292,7 @@ function bestiaryKill(e){
   if(e.type==='sabbra')ach('victor');
 }
 achLoad();
-const assistCount=()=>(OPTS.drain?1:0)+(OPTS.gentle?1:0)+(OPTS.noboss?1:0);
+const assistCount=()=>(OPTS.drain?1:0)+(OPTS.gentle?1:0)+(OPTS.noboss?1:0)+(diffCfg().assist?1:0); // P1-5: casual difficulty counts as one assist (flag + 0.6x); brutal never does
 /* boss rush (Task 26): endless waves of mini-bosses in an arena, lifetime board */
 const RKEY='teltnaug_rush_v1';
 function rushLoad(){let o=null;try{o=JSON.parse(metaGet(RKEY)||'null');}catch(e){}if(!o||typeof o!=='object'||!Array.isArray(o.rows))o={rows:[]};return o;}
@@ -866,7 +876,7 @@ function placeSecret(){ // one hidden alcove per level: wall tile + dead-end poc
 }
 function spawnEnemy(){
   const L=G.level, th=themeAt(L);
-  if(G.enemies.length>=Math.min(30,8+L*3)) return;
+  if(G.enemies.length>=Math.min(30,Math.round((8+L*3)*diffCfg().spawnCapMul))) return; // P1-5: tier scales the live-enemy cap (normal = unchanged 8+3L)
   const roll=rand();
   const dW=L>=3?th.dragonW:0, gW=L>=2?th.ghostW:0.2;
   let type='skeleton';
@@ -939,7 +949,7 @@ function spawnMilestoneBoss(level){
     if(!far)return;
     sx=far.x+(far.w>>1); sy=far.y+(far.h>>1);
   }
-  const x=sx*T+16,y=sy*T+16,hp=def.hp;
+  const x=sx*T+16,y=sy*T+16,hp=Math.round(def.hp*diffCfg().bossHpMul); // P1-5: tier scales milestone-boss HP (normal = unchanged)
   const e={type:def.type,x,y,r:def.r,
     spd:def.spd,dmg:def.dmg,shoot:false,orb:false,
     shield:false,guard:0,face:Math.atan2(G.player.y-y,G.player.x-x),
@@ -1605,7 +1615,7 @@ function updatePlayer(p,c,ctl,dt){
   if(c.mana&&p.mana<p.maxMana)p.mana=Math.min(p.maxMana,p.mana+12*p.mods.manaRegen*dt);
 
   // health drains slowly at a per-class rate, like the original
-  p.hp-=c.drain*p.mods.drain*dt*(OPTS.drain?0.5:1);
+  p.hp-=c.drain*p.mods.drain*dt*(OPTS.drain?0.5:1)*diffCfg().drainMul; // P1-5: tier scalar on top of the assist
   let pDot=tickStatuses(p,dt);
   if(UNLOCKS.dragonskin&&p===G.player)pDot*=0.5; // unlock ladder v1: DRAGONSKIN halves status DoT — host's own player only (co-op: P2/guests unaffected)
   if(pDot>0){
@@ -1702,7 +1712,7 @@ function updateWorld(dt){
 
   // spawns
   G.spawnT-=dt;
-  if(G.spawnT<=0){spawnEnemy();G.spawnT=Math.max(0.7,2.3-G.level*0.15)*(OPTS.gentle?1.6:1);}
+  if(G.spawnT<=0){spawnEnemy();G.spawnT=Math.max(0.7,2.3-G.level*0.15)*(OPTS.gentle?1.6:1)*diffCfg().spawnIntMul;} // P1-5: tier scalar on top of the gentle assist
 
   // enemies
   for(const e of G.enemies.slice()){
@@ -3026,11 +3036,15 @@ function drawEnemyShadow(e){ // Phase 7 step 5: soft oval ground shadow with gro
   ctx.fillStyle='rgba(0,0,0,'+(fly?.16:.3)+')';
   ctx.beginPath();ctx.ellipse(x,y+(fly?e.r*.8:e.r*.45),(fly?.62:.92)*e.r,(fly?.2:.28)*e.r,0,0,7);ctx.fill();
 }
+// P1-5: 12 rows no longer fit the old 34px pitch (the note/help lines would fall off the
+// 624px canvas), so the options screen got a tighter pitch and the geometry became a constant —
+// single source for the drawn rows AND the menuTap hit test (same convention as the pause menu).
+const OPTS_GEO={y0:112,pitch:32};
 function drawOpts(){
   ctx.fillStyle='rgba(6,4,10,.94)';ctx.fillRect(0,0,VW,cvs.height);
   ctx.textAlign='center';
   ctx.fillStyle='#7ad0ff';ctx.font='bold 34px monospace';
-  ctx.fillText('OPTIONS',VW/2,110);
+  ctx.fillText('OPTIONS',VW/2,78);
   OPT_ROWS.forEach((r,i)=>{
     const sel=i===(G.optSel||0);
     ctx.font='bold 17px monospace';
@@ -3042,12 +3056,12 @@ function drawOpts(){
       :r.cycle
       ?String(OPTS[r.id]).toUpperCase()
       :(OPTS[r.id]?'ON':'OFF');
-    ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,174+i*34);
+    ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,OPTS_GEO.y0+i*OPTS_GEO.pitch);
   });
   ctx.fillStyle='#a86a5a';ctx.font='13px monospace';
-  ctx.fillText('assists flag your hiscore (*) and multiply the score by 0.6 each',VW/2,174+OPT_ROWS.length*34+32);
+  ctx.fillText('assists and CASUAL difficulty flag your hiscore (*) and multiply the score by 0.6 each',VW/2,OPTS_GEO.y0+OPT_ROWS.length*OPTS_GEO.pitch+26);
   ctx.fillStyle='#ffe28a';ctx.font='15px monospace';
-  ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,174+OPT_ROWS.length*34+62);
+  ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,OPTS_GEO.y0+OPT_ROWS.length*OPTS_GEO.pitch+50);
   ctx.textAlign='left';
 }
 function drawAch(){
@@ -3154,7 +3168,7 @@ const TIT_ACTIONS=[
   {k:'G',label:'ONLINE CO-OP',primary:true,desc:'host or join a 4-letter room over the internet relay',get:()=>null},
   {k:'C',label:'LOCAL CO-OP',desc:'arm couch co-op — P2 then joins a run with ENTER',get:()=>G.pendingP2?'ARMED — P2: ENTER':''},
   {k:'M',label:'MERCHANT',desc:'spend souls on permanent class unlocks',get:()=>'souls: '+SOULS},
-  {k:'O',label:'OPTIONS',desc:'keys, sound, lighting, reduced effects',get:()=>null},
+  {k:'O',label:'OPTIONS',desc:'keys, sound, difficulty, lighting, reduced effects',get:()=>'DIFF: '+String(OPTS.difficulty||'normal').toUpperCase()},
   {k:'A',label:'ACHIEVEMENTS',desc:'achievements and the kill bestiary',get:()=>null},
   {k:'H',label:'HIGH SCORES',desc:'local boards: classic, daily, boss rush',get:()=>null},
   {k:'D',label:'DAILY CHALLENGE',desc:'one shared seeded run per day — no souls banked',get:()=>{const o=dailyLoad();return G.dailyMode?'ON — seed '+dailySeed():o.rows.length?'best '+o.rows[0].s+' · streak '+o.streak:'';}},
@@ -3732,7 +3746,8 @@ function menuTap(x,y){ // finger on a non-play screen: taps become the same keys
     }
     case 'opts':{
       if(G.optCap){k('Escape');return true;} // a finger can't press 'any key' — tap cancels the binding capture
-      const i=Math.floor((y-(190-19))/38);
+      const geo=globalThis.__optsGeo?globalThis.__optsGeo():{y0:112,pitch:32}; // P1-5: single-source geometry (fallback keeps the probe contract if the hook is gone)
+      const i=Math.floor((y-(geo.y0-16))/geo.pitch);
       if(i>=0&&i<OPT_ROWS.length){G.optSel=i;k('Enter');return true;}
       return false;
     }
@@ -3952,7 +3967,7 @@ globalThis.__muted=()=>MUTED;
 globalThis.__toggleMute=toggleMute;
 globalThis.__muteReload=muteLoad;
 globalThis.__opts=()=>OPTS;
-globalThis.__setOpt=(k,v)=>{OPTS[k]=v;optsSave();};globalThis.__optsRows=OPT_ROWS;
+globalThis.__setOpt=(k,v)=>{OPTS[k]=v;optsSave();};globalThis.__optsRows=OPT_ROWS;globalThis.__optsGeo=()=>OPTS_GEO; // P1-5: geometry single-source for drawOpts + menuTap hit test
 globalThis.__optsReload=optsLoad;
 globalThis.__optsReset=()=>{_optsMem=null;try{localStorage.removeItem(OPTS_KEY);}catch(e){}Object.assign(OPTS,OPT_DEFAULTS);for(const k of Object.keys(OPTS))if(!(k in OPT_DEFAULTS))delete OPTS[k];};
 globalThis.__pad=pollGamepad;
@@ -4012,6 +4027,7 @@ globalThis.__buy=id=>buyUnlock(id);
 globalThis.__metaReload=metaLoad;
 globalThis.__theme=themeAt;
 globalThis.__spawn=spawnEnemy;
+globalThis.__milestoneBoss=lvl=>spawnMilestoneBoss(lvl); // P1-5 probe hook: milestone-boss spawn (hp scaling test)
 globalThis.__hitboxRadii=()=>({players:PLAYER_HITBOX_RADII.slice(),enemies:Object.fromEntries(Object.entries(ETYPES).map(([type,e])=>[type,e.r]))});
 globalThis.__metaReset=()=>{try{localStorage.removeItem(SOULS_KEY);localStorage.removeItem(UNLOCK_KEY);}catch(e){} delete _metaMem[SOULS_KEY]; delete _metaMem[UNLOCK_KEY]; SOULS=0; Object.keys(UNLOCKS).forEach(k=>{UNLOCKS[k]=false;});};
 globalThis.__hsReset=()=>{ try{localStorage.removeItem(HS_KEY);}catch(e){} delete hsMem[HS_KEY]; hsLoad(); };

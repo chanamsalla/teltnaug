@@ -178,7 +178,8 @@ function playElf(){
 {
   globalThis.__setOpt('drain',false); g().optSel=0;
   const idx=globalThis.__optRows.findIndex(r=>r.id==='drain');
-  tap(480,190+idx*38);
+  const geo=globalThis.__optsGeo(); // P1-5: single-source geometry (drawOpts and menuTap agree by construction)
+  tap(480,geo.y0+idx*geo.pitch);
   ok('opts row tap toggles that row',globalThis.__opts().drain===true&&g().optSel===idx,'drain='+globalThis.__opts().drain+' sel='+g().optSel);
   tap(480,580); // ✕ BACK chip (bottom sheet)
   ok('opts BACK chip returns to title',g().state==='title','state='+g().state);
@@ -268,9 +269,10 @@ function playElf(){
 {
   g().state='opts'; globalThis.__setOpt('touch','on'); MEDIA.matches=true;
   globalThis.__setOpt('touchspd','slow');
-  tap(480,190+8*38); ok('speed row cycles slow->normal',globalThis.__opts().touchspd==='normal',globalThis.__opts().touchspd);
-  tap(480,190+8*38); ok('speed row cycles normal->fast',globalThis.__opts().touchspd==='fast',globalThis.__opts().touchspd);
-  tap(480,190+8*38); ok('speed row cycles fast->slow',globalThis.__opts().touchspd==='slow',globalThis.__opts().touchspd);
+  const geo=globalThis.__optsGeo(),sIdx=globalThis.__optRows.findIndex(r=>r.id==='touchspd'); // P1-5: index shifted by the new DIFFICULTY row — derive, don't hardcode
+  tap(480,geo.y0+sIdx*geo.pitch); ok('speed row cycles slow->normal',globalThis.__opts().touchspd==='normal',globalThis.__opts().touchspd);
+  tap(480,geo.y0+sIdx*geo.pitch); ok('speed row cycles normal->fast',globalThis.__opts().touchspd==='fast',globalThis.__opts().touchspd);
+  tap(480,geo.y0+sIdx*geo.pitch); ok('speed row cycles fast->slow',globalThis.__opts().touchspd==='slow',globalThis.__opts().touchspd);
 }
 // 24b) TOUCH MOVE SPEED / TOUCH CONTROLS choices persist — a saved choice must survive reload
 //      (user report 2026-12-05: the stick reverts to slow every session; optsLoad dropped both keys)
