@@ -1497,8 +1497,8 @@ function update(dt){
     mx:clamp((keys.ArrowRight||keys.d||keys.padR?1:0)-(keys.ArrowLeft||keys.a||keys.padL?1:0)+(keys.tx||0),-1,1),
     my:clamp((keys.ArrowDown||keys.s||keys.padD?1:0)-(keys.ArrowUp||keys.w||keys.padU?1:0)+(keys.ty||0),-1,1),
     atk:!!(keys[keySlot(OPTS.attack)]||keys.padA||keys.tA)},dt);
-  if(G.player2&&!G.player2.dead)updatePlayer(G.player2,CLASSES[G.player2.cls],{
-    mx:clamp(vIn.mx+(keys.l?1:0)-(keys.j?1:0),-1,1),my:clamp(vIn.my+(keys.k?1:0)-(keys.i?1:0),-1,1),atk:!!keys.u||vIn.atk},dt);
+  if(G.player2&&!G.player2.dead)updatePlayer(G.player2,CLASSES[G.player2.cls],{ // P1-4: pad[1] (keys.pad2*) joins keyboard IJKL/U for local P2
+    mx:clamp(vIn.mx+(keys.l?1:0)-(keys.j?1:0)+(keys.pad2R?1:0)-(keys.pad2L?1:0),-1,1),my:clamp(vIn.my+(keys.k?1:0)-(keys.i?1:0)+(keys.pad2D?1:0)-(keys.pad2U?1:0),-1,1),atk:!!keys.u||vIn.atk||keys.pad2A},dt);
   if(G.player2)G.player2.gold=G.player.gold; // shared team pool, P1 holds it (Task 23)
   cageTick(dt);
   for(const q of G.players) if(q.ally&&!q.dead)allyBrain(q,dt);
@@ -2850,7 +2850,10 @@ function draw(){
   if(G.state==='shop')drawShop();
   if(G.state==='over')drawOverlayMsg('GAME OVER','final gold: '+G.player.gold+'  (+'+Math.floor(G.player.gold/500)+' souls banked) — press ENTER','#ff5a5a');
   if(G.state==='win')drawOverlayMsg(G.crownWin?'THE HOLLOW CROWN IS YOURS!':'SABBRA ASCENDANT FALLS!','+'+(G.winSouls||0)+' souls'+(G.crownWin?' (crown +50 + x3 bonus)':' (x3 bonus)')+' — ENTER: bank score   E: endless descent','#ffd85a');
-  if(G.p2pick)drawOverlayMsg('P2 — CHOOSE YOUR CLASS','1 WARRIOR  2 VALKYRIE  3 ELF  4 WIZARD  5 PALADIN   ESC cancels','#7ad0ff');
+  if(G.p2pick){ // P1-4: ▶ marks the pad[1] cursor (d-pad moves, A confirms); keyboard 1-5 pick directly as before
+    const sel=G.p2sel||0;
+    drawOverlayMsg('P2 — CHOOSE YOUR CLASS',CLASSES.map((c,i)=>((i===sel?'\u25b6 ':'  ')+(i+1)+' '+c.name)).join('  ')+'   ESC cancels','#7ad0ff');
+  }
   if(G.state==='entry')drawEntry();
   drawTouch(); // finger controls ride on top of everything, only while engaged
 }
@@ -3153,7 +3156,7 @@ const TITLE_ITEMS=[...CLASSES.map((c,i)=>({kind:'class',i})),
   {kind:'net'},{kind:'coop'},{kind:'merch'},{kind:'opts'},{kind:'ach'},{kind:'scores'},{kind:'daily'},{kind:'rush'}];
 const TIT_ACTIONS=[
   {k:'G',label:'ONLINE CO-OP',primary:true,desc:'host or join a 4-letter room over the internet relay',get:()=>null},
-  {k:'C',label:'LOCAL CO-OP',desc:'arm couch co-op — P2 then joins a run with ENTER',get:()=>G.pendingP2?'ARMED — P2: ENTER':''},
+  {k:'C',label:'LOCAL CO-OP',desc:'arm couch co-op — P2 then joins a run with ENTER (or P2 pad START)',get:()=>G.pendingP2?'ARMED — P2: ENTER/PAD':''},
   {k:'M',label:'MERCHANT',desc:'spend souls on permanent class unlocks',get:()=>'souls: '+SOULS},
   {k:'O',label:'OPTIONS',desc:'keys, sound, difficulty, lighting, reduced effects',get:()=>'DIFF: '+String(OPTS.difficulty||'normal').toUpperCase()},
   {k:'A',label:'ACHIEVEMENTS',desc:'achievements and the kill bestiary',get:()=>null},
@@ -3321,7 +3324,7 @@ function drawTitleLegacy(){
   ctx.fillStyle='#9ac8ff';ctx.font='14px monospace';
   ctx.fillText('souls: '+SOULS+'     [M] merchant of boons     [O] options     [A] achievements     [G] online co-op',VW/2,546);
   ctx.fillStyle='#ffe28a';ctx.font='bold 20px monospace';
-  ctx.fillText(G.pendingP2?'CO-OP ARMED — START, P2 JOINS WITH ENTER':'PRESS 1-5 TO ENTER THE MAZE',VW/2,566);
+  ctx.fillText(G.pendingP2?'CO-OP ARMED — START, P2 JOINS WITH ENTER / P2 PAD START':'PRESS 1-5 TO ENTER THE MAZE',VW/2,566);
   {const o=dailyLoad();
    ctx.font='bold 13px monospace';
    ctx.fillStyle=G.rushMode?'#ff8a5a':G.dailyMode?'#7ae8a8':'#8a7a5a';
@@ -3382,7 +3385,7 @@ function onKeyDown(e){
     if(k==='Enter'||k===' '){pauseRowAction(G.pauseMenu);return;}
     return; // swallow everything else while the menu is open
   }
-  if(k==='Enter'&&G.state==='play'&&G.pendingP2&&!G.player2){G.p2pick=true;SND.key();return;}
+  if(k==='Enter'&&G.state==='play'&&G.pendingP2&&!G.player2){G.p2pick=true;G.p2sel=0;SND.key();return;} // P1-4: pad[1] can also open this with its Start button (pollGamepad)
   if(G.state==='cards'){
     const ci={'1':0,'2':1,'3':2}[k];
     if(ci!==undefined){
@@ -3571,21 +3574,40 @@ function quitToTitle(){
 /* ---- gamepad (Task 20): Gamepad API polled each frame, merged into the keys abstraction.
    left stick / d-pad = move (deadzone 0.3), A = attack + menu confirm, X/B = dash,
    Start = pause, right trigger = bomb. In menus the d-pad navigates title/opts/entry,
-   A activates (title sends SPACE = the focused item) and B cancels. Class select stays
-   on keyboard digits. ---- */
-const padPrev={};
+   A activates (title sends SPACE = the focused item) and B cancels. P1 class select stays
+   on keyboard digits (P2's pick gets a pad path — P1-4, below).
+   P1-4 (second gamepad): every connected pad is enumerated. P1 = the FIRST connected pad
+   (handling byte-identical to the old first-pad-wins read); P2 = the SECOND connected pad,
+   but only while local couch co-op is armed (G.pendingP2 / G.player2 / G.p2pick) and never
+   online — a guest's pad[0] streams its input to the host, and the host's P2 is the remote
+   guest, so a local pad[1] must not double-drive it. On pad[1]: stick/d-pad move P2,
+   A attacks, X/B dash (Elf), Start joins as P2 (pad twin of ENTER in play), and on the P2
+   class-select screen the d-pad moves the cursor, A confirms, B cancels (pad twin of ESC).
+   Edge memory is per-pad (padPrev / pad2Prev) so two pads can never eat each other's edges. ---- */
+const padPrev={},pad2Prev={};
+const PAD_RESET=[0,1,2,9,7,12,13,14,15]; // button indices padEdge tracks — cleared on unplug/disarm
 function padPressed(gp,i){const b=gp.buttons[i];return !!(b&&(b.pressed||b.value>0.5));}
-function padEdge(gp,i){const c=padPressed(gp,i);const e=c&&!padPrev[i];padPrev[i]=c;return e;}
+function padEdge(gp,prev,i){const c=padPressed(gp,i);const e=c&&!prev[i];prev[i]=c;return e;}
+function padLive(p){ // real input on this pad (not an idle connected one)?
+  for(let i=0;i<16;i++)if(padPressed(p,i))return true;
+  for(let i=0;i<4;i++)if(Math.abs((p.axes&&p.axes[i])||0)>0.3)return true;
+  return false;
+}
+function pollPads(){ // [P1, P2]: first and second connected pad, in index order
+  let pads=null;
+  try{pads=navigator.getGamepads&&navigator.getGamepads();}catch(e){}
+  let p1=null,p2=null;
+  if(pads)for(const q of pads)if(q&&q.connected!==false){if(!p1)p1=q;else{p2=q;break;}}
+  return [p1,p2];
+}
 function pollGamepad(){
-  let gp=null;
-  try{const pads=navigator.getGamepads&&navigator.getGamepads();if(pads)for(const p0 of pads)if(p0&&p0.connected!==false){gp=p0;break;}}catch(e){}
-  if(!gp){keys.padL=keys.padR=keys.padU=keys.padD=keys.padA=false;padPrev[0]=padPrev[1]=padPrev[2]=padPrev[9]=padPrev[7]=padPrev[12]=padPrev[13]=padPrev[14]=padPrev[15]=false;return;}
-  if(TOUCH.on&&OPTS.touch!=='on'){ // a pad player pressing things means takeover — but only real input, not an idle connected pad
-    let live=false;for(let i=0;i<16&&!live;i++)if(padPressed(gp,i))live=true;
-    for(let i=0;i<4&&!live;i++)if(Math.abs((gp.axes&&gp.axes[i])||0)>0.3)live=true;
-    if(live)touchHide();
-  }
+  const [gp,gp2]=pollPads();
   const dz=v=>Math.abs(v)>0.3?v:0;
+  if(!gp){keys.padL=keys.padR=keys.padU=keys.padD=keys.padA=false;for(const i of PAD_RESET)padPrev[i]=false;}
+  if(TOUCH.on&&OPTS.touch!=='on'){ // a pad player pressing things means takeover — but only real input, not an idle connected pad (either pad counts)
+    if((gp&&padLive(gp))||(gp2&&padLive(gp2)))touchHide();
+  }
+  if(gp){
   const ax=dz(gp.axes[0]||0), ay=dz(gp.axes[1]||0);
   keys.padR=ax>0; keys.padL=ax<0; keys.padD=ay>0; keys.padU=ay<0;
   if(padPressed(gp,14))keys.padL=true;
@@ -3595,8 +3617,8 @@ function pollGamepad(){
   keys.padA=padPressed(gp,0);
   // edges computed ONCE per frame: padEdge mutates padPrev, so a second call for the same
   // button would eat the edge (B is menu-cancel AND play-dash — see below)
-  const eA=padEdge(gp,0),eB=padEdge(gp,1),eX=padEdge(gp,2),eStart=padEdge(gp,9),eBomb=padEdge(gp,7);
-  const eU=padEdge(gp,12),eD=padEdge(gp,13),eL=padEdge(gp,14),eR=padEdge(gp,15);
+  const eA=padEdge(gp,padPrev,0),eB=padEdge(gp,padPrev,1),eX=padEdge(gp,padPrev,2),eStart=padEdge(gp,padPrev,9),eBomb=padEdge(gp,padPrev,7);
+  const eU=padEdge(gp,padPrev,12),eD=padEdge(gp,padPrev,13),eL=padEdge(gp,padPrev,14),eR=padEdge(gp,padPrev,15);
   const padMenu=G.state!=='play'&&G.state!=='trans';
   // d-pad navigates title focus, opts rows, and entry slots/letters (Xbox report 2026-12-07:
   // it used to drive the title cursor only — opts/entry were pad-dead)
@@ -3623,6 +3645,35 @@ function pollGamepad(){
     else bombAtPlayer();
   }
   if(NET.role==='guest')netSendIn(); // sticks produce no key events — stream pad state on change (netSendIn dedups)
+  } // end P1 pad
+  // ---- P1-4: pad[1] drives P2 — local couch co-op only (armed via G.pendingP2/G.player2/G.p2pick) ----
+  const coopPad=!!(gp2&&!NET.role&&(G.pendingP2||G.player2||G.p2pick));
+  if(!coopPad){ // unarmed or an online session: pad[1] stays inert; clear so nothing sticks across disarm/unplug
+    keys.pad2L=keys.pad2R=keys.pad2U=keys.pad2D=keys.pad2A=false;
+    for(const i of PAD_RESET)pad2Prev[i]=false;
+    return;
+  }
+  const ax2=dz(gp2.axes[0]||0), ay2=dz(gp2.axes[1]||0);
+  keys.pad2R=ax2>0; keys.pad2L=ax2<0; keys.pad2D=ay2>0; keys.pad2U=ay2<0;
+  if(padPressed(gp2,14))keys.pad2L=true;
+  if(padPressed(gp2,15))keys.pad2R=true;
+  if(padPressed(gp2,12))keys.pad2U=true;
+  if(padPressed(gp2,13))keys.pad2D=true;
+  keys.pad2A=padPressed(gp2,0);
+  const e2A=padEdge(gp2,pad2Prev,0),e2B=padEdge(gp2,pad2Prev,1),e2X=padEdge(gp2,pad2Prev,2),e2Start=padEdge(gp2,pad2Prev,9);
+  const e2U=padEdge(gp2,pad2Prev,12),e2D=padEdge(gp2,pad2Prev,13),e2L=padEdge(gp2,pad2Prev,14),e2R=padEdge(gp2,pad2Prev,15);
+  if(G.p2pick){ // P2 class select on pad[1]: d-pad moves the cursor, A confirms, B cancels (ESC's pad twin); keyboard 1-5 untouched
+    if(e2U||e2L){G.p2sel=((G.p2sel||0)+CLASSES.length-1)%CLASSES.length;SND.tick();}
+    if(e2D||e2R){G.p2sel=((G.p2sel||0)+1)%CLASSES.length;SND.tick();}
+    if(e2A)pickP2((G.p2sel||0)+1);
+    else if(e2B)G.p2pick=false;
+  }else{
+    if(e2Start&&G.state==='play'&&!G.paused&&G.pendingP2&&!G.player2){G.p2pick=true;G.p2sel=0;SND.key();} // P2 joins from pad[1] — pad twin of ENTER in play
+    if((e2X||e2B)&&G.state==='play'&&!G.paused&&G.player2&&!G.player2.dead){ // P2 dash — pad twin of the O key
+      if(G.player2.cls===2)elfDash(G.player2);
+      else floater('NO DASH — ELF ONLY',G.player2.x,G.player2.y-24,'#c8a8ff');
+    }
+  }
 }
 
 /* ---- touch input: finger-primary devices only. auto = the overlay appears only on a coarse/no-hover
