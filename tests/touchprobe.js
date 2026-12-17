@@ -7,8 +7,8 @@ const canvas={width:960,height:624,style:{},
   getContext:()=>ctxP,
   addEventListener:(t,f)=>{H[t]=f;},
   getBoundingClientRect:()=>RECT};
-const TEXTS=[]; // fillText(text,x,y) capture [text,y] — §23 hint/chip collision checks
-const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(p==='fillText')return(s,x,y)=>{TEXTS.push([String(s),typeof y==='number'?y:null]);};if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
+const TEXTS=[]; // fillText(text,x,y,font) capture [text,y,font] — §27/§28 hint/chip collision checks
+const ctxP=new Proxy({canvas},{get(t,p){if(p==='canvas')return canvas;if(p==='measureText')return()=>({width:10});if(p==='fillText')return(s,x,y)=>{TEXTS.push([String(s),typeof y==='number'?y:null,t.font||'']);};if(!(p in t))t[p]=(...a)=>({addColorStop(){},width:10});return t[p];},set(t,p,v){t[p]=v;return true;}});
 global.document={getElementById:()=>canvas,addEventListener:()=>{}};
 global.window=global;global.addEventListener=(t,f)=>{H[t]=f;};
 let rafCb=null;global.requestAnimationFrame=cb=>{rafCb=cb;return 1;};
@@ -391,6 +391,37 @@ function playElf(){
   g().state='opts'; frame(); frame();
   const oh=box('TAP A ROW TO CHANGE IT');
   ok('opts hint clears BACK chip',clears(oh),oh?'baseline='+oh.y:'hint not drawn');
+}
+// 28) P2-1 opts bottom chrome: the note/help lines must never drift into the TBACK chip (chip
+//     box 558..602) as rows are added, and touch must not be shown the keyboard-only help.
+//     Glyph box = baseline-px .. baseline+4 (§27 estimator, font size parsed from the capture).
+{
+  const NOTE='assists and CASUAL difficulty flag your hiscore (*) and multiply the score by 0.6 each';
+  const HELP='UP/DOWN select   ENTER change (keys: press any key)   ESC back';
+  const HINT='TAP A ROW TO CHANGE IT';
+  const px=f=>{const m=/(\d+)px/.exec(f||'');return m?+m[1]:13;};
+  const boxes=s=>TEXTS.filter(([t])=>t===s).map(([,y,f])=>({y,y0:y-px(f),y1:y+4})).pop();
+  const overlaps=(a,b)=>a&&b&&a.y0<b.y1&&b.y0<a.y1;
+  const chipFree=b=>!!b&&b.y1<=556&&b.y0>=0&&b.y1<=624; // >=2px clear of the 558..602 chip box
+  // touch mode: chip + hint shown, keyboard help suppressed
+  globalThis.__setOpt('touch','on'); MEDIA.matches=true;
+  press('Escape'); // any keydown retracts a stale touch overlay (TOUCH.on=false)
+  g().state='opts'; g().optSel=0; TEXTS.length=0; frame(); frame();
+  const nT=boxes(NOTE),hT=boxes(HELP),hiT=boxes(HINT);
+  ok('touch: opts note drawn below the last row',!!nT,'note='+JSON.stringify(nT));
+  ok('touch: note clears the BACK chip',chipFree(nT),nT?'box '+nT.y0+'..'+nT.y1:'');
+  ok('touch: keyboard help suppressed',!hT,hT?'help drawn at '+hT.y:'');
+  ok('touch: tap hint drawn below the chip',!!hiT&&hiT.y0>=604,'hint='+JSON.stringify(hiT));
+  ok('touch: note and hint do not overlap each other',!overlaps(nT,hiT),'');
+  // keyboard mode: help shown, hint suppressed
+  globalThis.__setOpt('touch','off');
+  press('q'); // a real keydown retracts the finger overlay (TOUCH.on=false) — same as any keyboard input
+  g().state='opts'; TEXTS.length=0; frame(); frame();
+  const nK=boxes(NOTE),hK=boxes(HELP),hiK=boxes(HINT);
+  ok('keyboard: opts note + help drawn',!!nK&&!!hK,'note='+!!nK+' help='+!!hK);
+  ok('keyboard: tap hint suppressed',!hiK,'');
+  ok('keyboard: note clears help',!overlaps(nK,hK),'');
+  globalThis.__setOpt('touch','auto');
 }
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_TOUCH_PASS':'ALL_TOUCH_FAILED');

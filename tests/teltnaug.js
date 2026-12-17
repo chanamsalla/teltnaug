@@ -3066,10 +3066,18 @@ function drawOpts(){
       :(OPTS[r.id]?'ON':'OFF');
     ctx.fillText((sel?'> ':'   ')+r.label+'   ['+val+']',VW/2,OPTS_GEO.y0+i*OPTS_GEO.pitch);
   });
+  // P2-1: touch-aware bottom chrome. On touch the TBACK chip occupies y 558..602, and the old
+  // fixed +26/+50 offsets (which tracked OPT_ROWS.length) drifted the note/help lines into it as
+  // rows were added. Now anchored to the last row: the note sits just below it (clears rows and
+  // chip); touch drops the keyboard-only help and uses the tap hint below the chip instead
+  // (merchant pattern, y=620 — see drawTouch); keyboard keeps its help line.
+  const lastRow=OPTS_GEO.y0+(OPT_ROWS.length-1)*OPTS_GEO.pitch;
   ctx.fillStyle='#a86a5a';ctx.font='13px monospace';
-  ctx.fillText('assists and CASUAL difficulty flag your hiscore (*) and multiply the score by 0.6 each',VW/2,OPTS_GEO.y0+OPT_ROWS.length*OPTS_GEO.pitch+26);
-  ctx.fillStyle='#ffe28a';ctx.font='15px monospace';
-  ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,OPTS_GEO.y0+OPT_ROWS.length*OPTS_GEO.pitch+50);
+  ctx.fillText('assists and CASUAL difficulty flag your hiscore (*) and multiply the score by 0.6 each',VW/2,lastRow+22);
+  if(!menuTouchShown()){ // same gate that draws the TBACK chip + tap hint (drawTouch)
+    ctx.fillStyle='#ffe28a';ctx.font='15px monospace';
+    ctx.fillText('UP/DOWN select   ENTER change (keys: press any key)   ESC back',VW/2,lastRow+46);
+  }
   ctx.textAlign='left';
 }
 function drawAch(){
@@ -3885,7 +3893,7 @@ function drawTouch(){
     if(G.state==='cards'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';const cxs=[VW/2-230,VW/2,VW/2+230];for(let i=0;i<3;i++)ctx.fillText('TAP '+(i+1),cxs[i],VH/2-100-12);} // labels sit on each card's top edge
     if(G.state==='shop'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<4;i++)ctx.fillText('TAP '+(i+1),VW/2+(i-1.5)*215,VH/2-70-12);} // labels sit on each item box
     if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM TO BUY',VW/2,620);} // below the TBACK chip (border rows 601..602): 13px caps run baseline-13..baseline, AA +1 → 620 leaves a 4px gap and stays 4px off the canvas bottom; VH-14=562 had the chip border cutting through the text (2026-12-07 vision + live pixel scan)
-    if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,536);} // between the last option row (514) and the chip top (558); VH-14 overlapped the chip (2026-12-07)
+    if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,620);} // P2-1: below the TBACK chip (chip 558..602; glyph box 606..624 — the merchant-hint pattern). The old 536 slot now belongs to the note line, which drawOpts anchors under the last row.
     if(G.paused){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText(pauseMenuOpen()?'TAP A BUTTON — TAP EDGES TO RESUME':'TAP TO RESUME',VW/2,VH-40);} // P1-1: rows are tappable; bottom strip stays clear of the rows
     if(G.state==='over'||G.state==='win'){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO CONTINUE',VW/2,VH-40);}
   }
