@@ -15,6 +15,14 @@ const dist=(x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rand()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
 const tileHash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
 
+/* ---- GAME CONFIG — single source of tuning constants (P1 roadmap, docs/GAME_PLAN.md).
+   Balance scalars live here instead of scattered magic numbers. `version` mirrors the root
+   package.json and the title-screen badge; NETVER (net section below) stays protocol-only.
+   diffCfg()-style helpers read OPTS, so they are only ever called at runtime, never at boot. ---- */
+const GAME_CFG={
+  version:'0.3.0', // mirrors package.json; bump both together, tag v<X.Y.Z> per release (P1-3)
+};
+
 /* ---------------- pixel-art assets (fallback-safe) ---------------- */
 const ART={state:'pending',manifest:null,images:{},loaded:0,failed:0,pending:0,error:''};
 const ART_MANIFEST_URL='assets/manifest.json';
@@ -3211,6 +3219,8 @@ function drawTitle(){
   ctx.fillText('ARROWS/WASD move   SPACE attack   SHIFT dash (Elf)   P pause',VW/2,542);
   ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,560);
   ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,578);
+  ctx.fillStyle='#5a4a3a';ctx.font='11px monospace';ctx.textAlign='right';
+  ctx.fillText('v'+GAME_CFG.version,VW-10,cvs.height-8); // P1-3: the live build is always identifiable
   ctx.textAlign='left';
 }
 /* drawTitleLegacy — the pre-phase-8 title renderer, kept verbatim as the rollback point. */
@@ -3879,6 +3889,7 @@ globalThis.__spawn=spawnEnemy;
 globalThis.__hitboxRadii=()=>({players:PLAYER_HITBOX_RADII.slice(),enemies:Object.fromEntries(Object.entries(ETYPES).map(([type,e])=>[type,e.r]))});
 globalThis.__metaReset=()=>{try{localStorage.removeItem(SOULS_KEY);localStorage.removeItem(UNLOCK_KEY);}catch(e){} delete _metaMem[SOULS_KEY]; delete _metaMem[UNLOCK_KEY]; SOULS=0; Object.keys(UNLOCKS).forEach(k=>{UNLOCKS[k]=false;});};
 globalThis.__hsReset=()=>{ try{localStorage.removeItem(HS_KEY);}catch(e){} delete hsMem[HS_KEY]; hsLoad(); };
+globalThis.__cfg=GAME_CFG; // probe hook: the tuning-constant table (P1-3 release versioning; grows with P1-5/P1-6)
 /* ---------------- online co-op (Task 27) — host-authoritative over WS relay ----------------
    The relay is a dumb pipe: /r/<CODE>, first joiner=host, second=guest. Game-level protocol:
    guest→host: hello{v} | cls{n} | in{j,k,i,l,u} | card{i}   host→guest: welcome{v} | m{b64map} | s{snapshot}
