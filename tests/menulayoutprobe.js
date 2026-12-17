@@ -57,6 +57,8 @@ checkScreen('online co-op menu','netmenu');
 checkScreen('online co-op class selection','netpick');
 checkScreen('score entry','entry',()=>{g().pending={score:1234,level:2,cls:0,coop:false};g().entry={chars:[0,1,2],pos:1};});
 checkScreen('co-op player two score entry','entry',()=>{g().pending={score:1234,level:2,cls:0,cls2:4,coop:true};g().entry={chars:[0,1,2],pos:1,player:1};});
+checkScreen('pause menu','play',()=>{const G=g();G.paused=true;G.pauseMenu=0;}); // P1-1: rows + title + hint stay inside the canvas, clear of each other
+checkScreen('pause menu (online rows)','play',()=>{const G=g();G.paused=true;G.pauseMenu=1;globalThis.__net().peerV=1;});
 
 console.log(results.join('\n'));
 console.log(results.every(r=>r.startsWith('PASS'))?'ALL_MENU_LAYOUT_TESTS_PASS':'MENU_LAYOUT_TESTS_FAILED');

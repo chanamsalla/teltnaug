@@ -35,6 +35,9 @@ const tileHash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
 const GAME_CFG={
   version:'0.3.0', // mirrors package.json; bump both together, tag v<X.Y.Z> per release (P1-3)
 };
+// A peer is actually connected -> the run is shared. Pause menu shrinks (no restart:
+// it would teleport the peer's mirrored world) and quit closes the room via netLeave.
+const onlineRun=()=>typeof NET!=='undefined'&&!!NET.peerV;
 
 /* ---------------- pixel-art assets (fallback-safe) ---------------- */
 const ART={state:'pending',manifest:null,images:{},loaded:0,failed:0,pending:0,error:''};
@@ -521,7 +524,7 @@ function buildLevel(level, keepPlayer){
 
   const ng={
     state:'play', level, map, dg, doors, rooms, start, grailRoom, keyRoom,
-    items:[], enemies:[], projs:[], parts:[], floaters:[], spawnT:1.5, paused:false,
+    items:[], enemies:[], projs:[], parts:[], floaters:[], spawnT:1.5, paused:false, pauseMenu:-1,
     traps:[], crumbs:{}, vaultRoom:null, trapRoom:null, teleRooms:null, secret:null,
     player: keepPlayer? G.player : newPlayer(G.player? G.player.cls : 0),
     player2: G&&G.player2||null,
@@ -1061,7 +1064,7 @@ function buildRushWave(cls){ // open arena with one boss; no maze, no grail, no 
   const arena={x:(MW>>1)-6,y:(MH>>1)-5,w:12,h:10};
   const dg=new Int16Array(MW*MH).fill(-1);
   const ng={state:'play',level:1,map,dg,doors:[],rooms:[start,arena],start,grailRoom:arena,keyRoom:null,
-    items:[],enemies:[],projs:[],parts:[],floaters:[],spawnT:9e9,paused:false,
+    items:[],enemies:[],projs:[],parts:[],floaters:[],spawnT:9e9,paused:false,pauseMenu:-1,
     traps:[],crumbs:{},vaultRoom:null,trapRoom:null,teleRooms:null,secret:null,
     player:newPlayer(cls),player2:null,
     dailyMode:G&&G.dailyMode||false,rushMode:true,rushT:0};
@@ -2693,6 +2696,37 @@ function drawLowHpVignette(){
     ctx.lineWidth=3;ctx.strokeRect(2.5,HW+2.5,VW-5,VH-5);
   }
 }
+/* ---- pause menu (P1-1) geometry + renderer. PAUSE_GEO is the single source for the drawn
+   rows and the menuTap hit test, so touch and pixels can never drift apart (same convention
+   as OPTS rows / merchant rows). ---- */
+const PAUSE_GEO={y0:280,pitch:56,w:380,h:48};
+function pauseRowAt(x,y){ // which pause row does a finger land on? -1 = miss
+  const rows=pauseRows();
+  for(let i=0;i<rows.length;i++){
+    const cy=PAUSE_GEO.y0+i*PAUSE_GEO.pitch;
+    if(Math.abs(x-VW/2)<=PAUSE_GEO.w/2&&Math.abs(y-cy)<=PAUSE_GEO.h/2)return i;
+  }
+  return -1;
+}
+function drawPauseMenu(){
+  const rows=pauseRows(),sel=clamp(G.pauseMenu||0,0,rows.length-1);
+  ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(0,HW,VW,VH);
+  ctx.textAlign='center';
+  ctx.fillStyle='#ffe28a';ctx.font='bold 44px monospace';
+  ctx.fillText('PAUSED',VW/2,PAUSE_GEO.y0-64);
+  rows.forEach((r,i)=>{
+    const cy=PAUSE_GEO.y0+i*PAUSE_GEO.pitch,f=i===sel;
+    ctx.fillStyle=f?'rgba(255,220,130,.12)':'rgba(20,14,24,.55)';
+    ctx.fillRect(VW/2-PAUSE_GEO.w/2,cy-PAUSE_GEO.h/2,PAUSE_GEO.w,PAUSE_GEO.h);
+    ctx.strokeStyle=f?'#ffd85a':'#4a4238';ctx.lineWidth=f?2:1;
+    ctx.strokeRect(VW/2-PAUSE_GEO.w/2+1,cy-PAUSE_GEO.h/2+1,PAUSE_GEO.w-2,PAUSE_GEO.h-2);
+    ctx.fillStyle=f?'#ffe88a':'#8a7a6a';ctx.font='bold 20px monospace';
+    ctx.fillText((f?'\u25b6 ':'  ')+r,VW/2,cy+7);
+  });
+  ctx.fillStyle='#a89878';ctx.font='14px monospace';
+  ctx.fillText('UP/DOWN select   ENTER confirm   P resume'+(onlineRun()?'   — online run: quit only':''),VW/2,PAUSE_GEO.y0+rows.length*PAUSE_GEO.pitch+8);
+  ctx.textAlign='left';
+}
 function drawOverlayMsg(txt,sub,col){
   ctx.textAlign='center';
   ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,HW,VW,VH);
@@ -2793,7 +2827,7 @@ function draw(){
       ctx.fillStyle=gr;ctx.fillRect(0,HW,VW,VH);
     }
   }
-  if(G.paused)drawOverlayMsg('PAUSED','press P to resume','#ffe28a');
+  if(G.paused){ if(pauseMenuOpen())drawPauseMenu(); else drawOverlayMsg('PAUSED','press P to resume','#ffe28a'); } // P1-1: menu when opened by a player; plain overlay for visibility auto-pause
   if(G.state==='trans')drawOverlayMsg('THE GRAIL!','descend to level '+(G.level+1)+'...','#ffd85a');
   if(G.state==='cards')drawCards();
   if(G.state==='shop')drawShop();
@@ -3319,6 +3353,14 @@ function onKeyDown(e){
     else if(k==='Escape'){G.p2pick=false;}
     return;
   }
+  if(pauseMenuOpen()&&NET.role!=='guest'){ // P1-1: the pause menu owns the keyboard while it is open
+    if(keyHit(k,OPTS.pause)){closePauseMenu();return;} // the pause key toggles back out
+    if(k==='Escape'){closePauseMenu();return;} // ESC = resume (cancel)
+    if(k==='ArrowUp'){G.pauseMenu=(G.pauseMenu+pauseRows().length-1)%pauseRows().length;SND.tick();return;}
+    if(k==='ArrowDown'){G.pauseMenu=(G.pauseMenu+1)%pauseRows().length;SND.tick();return;}
+    if(k==='Enter'||k===' '){pauseRowAction(G.pauseMenu);return;}
+    return; // swallow everything else while the menu is open
+  }
   if(k==='Enter'&&G.state==='play'&&G.pendingP2&&!G.player2){G.p2pick=true;SND.key();return;}
   if(G.state==='cards'){
     const ci={'1':0,'2':1,'3':2}[k];
@@ -3451,7 +3493,9 @@ function onKeyDown(e){
   }else if(G.state==='over'){
     if(k==='Enter'){ if(typeof NET!=='undefined'&&NET.role)netLeave(); G={state:'title',titleSel:G.titleSel||0}; } // ending an online run closes the room for the peer
   }else if(keyHit(k,OPTS.pause)&&(G.state==='play'||G.state==='trans')&&NET.role!=='guest'){
-    G.paused=!G.paused; // the guest pausing would only freeze its own mirror while the host sim runs on — no-op
+    if(pauseMenuOpen())closePauseMenu(); // P1-1: second press closes the menu and resumes
+    else if(G.paused)G.paused=false; // legacy/visibility pause: resume directly
+    else openPauseMenu(); // P1-1: pause opens a real menu (was: binary toggle + text-only overlay)
   }else if((k==='e'||k==='E')&&G.state==='play'&&!G.paused&&NET.role!=='guest'&&G.altarRoom&&!G.altarUsed){
     altarInteract(); // shrines: blood and gold, one offering per level (host-owned world: the guest's E is not relayed)
   }else if((k==='b'||k==='B')&&G.state==='play'&&!G.paused){
@@ -3467,6 +3511,41 @@ function onKeyDown(e){
 }
 window.addEventListener('keydown',e=>{if(TOUCH.on&&OPTS.touch!=='on')touchHide();onKeyDown(e);}); // a real key press means this player is not on fingers (touch E's synthetic onKeyDown is NOT a takeover)
 window.addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false;if(NET.role==='guest')netSendIn();});
+
+/* ---- pause menu (P1-1) ----
+   Pause used to be a binary toggle with a text-only overlay: a stuck or bored player could not
+   abandon a run or get back to the title without reloading the page (gap G1). The pause key now
+   opens a real menu — Resume / Restart run / Quit to title — driven identically by keyboard,
+   touch and gamepad (pauseRowAction is the single entry point). Online runs shrink to
+   Resume/Quit: restart would teleport a peer's mirrored world, so quitting is the only clean
+   exit (netLeave tells the peer). G.paused still freezes the world exactly as before;
+   G.pauseMenu is the selected row index, -1/undefined = closed (visibility auto-pause keeps the
+   old text-only overlay). Restart/quit bank souls first, same as a death. ---- */
+function pauseMenuOpen(){return G.paused&&typeof G.pauseMenu==='number'&&G.pauseMenu>=0;}
+function pauseRows(){return onlineRun()?['RESUME','QUIT TO TITLE']:['RESUME','RESTART RUN','QUIT TO TITLE'];}
+function openPauseMenu(){if(G.p2pick)return;G.paused=true;G.pauseMenu=0;SND.key();}
+function closePauseMenu(){G.paused=false;G.pauseMenu=-1;}
+function pauseRowAction(i){
+  const row=pauseRows()[i];if(row===undefined)return;
+  if(row==='RESUME')closePauseMenu();
+  else if(row==='RESTART RUN')restartRun();
+  else if(row==='QUIT TO TITLE')quitToTitle();
+}
+function restartRun(){ // same class + mode, fresh level 1. Online runs can't restart (the peer mirrors this world).
+  if(onlineRun())return false;
+  const cls=G.player?G.player.cls:0, daily=!!G.dailyMode, rush=!!G.rushMode, sel=G.titleSel||0;
+  if(!daily&&!rush&&G.player&&!G.player.dead)bankSouls(); // abandoning a run banks its souls, same as a death
+  G={state:'title',titleSel:sel};G.dailyMode=daily;G.rushMode=rush;
+  startRun(cls);
+  return true;
+}
+function quitToTitle(){
+  const sel=G.titleSel||0;
+  if(!G.dailyMode&&!G.rushMode&&G.player&&!G.player.dead)bankSouls();
+  if(typeof NET!=='undefined'&&NET.role)netLeave(); // online: close the room; the peer's socket death routes them to the title
+  G={state:'title',titleSel:sel};
+  SND.key();
+}
 
 /* ---- gamepad (Task 20): Gamepad API polled each frame, merged into the keys abstraction.
    left stick / d-pad = move (deadzone 0.3), A = attack + menu confirm, X/B = dash,
@@ -3506,12 +3585,18 @@ function pollGamepad(){
   if(eR&&G.state==='entry')onKeyDown({key:'ArrowRight',preventDefault(){}});
   if(eA&&padMenu)onKeyDown({key:G.state==='title'?' ':'Enter',preventDefault(){}}); // title: SPACE activates the focused item — Enter there is the legacy scores hotkey, so A used to dead-end at scores on console; other menus: Enter confirms
   if(eB&&padMenu)onKeyDown({key:'Escape',preventDefault(){}}); // menus: B cancels/back (keyboard ESC/m paths unchanged)
+  if(pauseMenuOpen()&&NET.role!=='guest'){ // P1-1: pad drives the pause menu like the keyboard (padMenu is false in play, so no double-fire above)
+    if(eU){G.pauseMenu=(G.pauseMenu+pauseRows().length-1)%pauseRows().length;SND.tick();}
+    if(eD){G.pauseMenu=(G.pauseMenu+1)%pauseRows().length;SND.tick();}
+    if(eA)pauseRowAction(G.pauseMenu);
+    if(eB)closePauseMenu();
+  }
   if((eX||eB)&&G.state==='play'&&!G.paused){
     if(NET.role==='guest')NET.inEdgeDash=1; // guest elf-dash rides the wire; local execution would be a phantom
     else if(G.player.cls===2)elfDash(G.player);
     else floater('NO DASH — ELF ONLY',G.player.x,G.player.y-24,'#c8a8ff');
   }
-  if(eStart&&NET.role!=='guest'&&(G.state==='play'||G.state==='trans'))G.paused=!G.paused;
+  if(eStart&&NET.role!=='guest'&&(G.state==='play'||G.state==='trans')){ if(pauseMenuOpen())closePauseMenu(); else openPauseMenu(); } // P1-1: Start opens/closes the pause menu (guest pausing would only freeze its own mirror — no-op)
   if(eBomb&&G.state==='play'&&!G.paused){
     if(NET.role==='guest')NET.inEdgeBomb=1;
     else bombAtPlayer();
@@ -3587,7 +3672,10 @@ function chipXY(i){return[VW/2+(i-(TCHIPS.length-1)/2)*VW*0.117,580];} // raw px
 function inBox(x,y,cx,cy,w,h){return Math.abs(x-cx)<=w/2&&Math.abs(y-cy)<=h/2;}
 function menuTap(x,y){ // finger on a non-play screen: taps become the same keys the screen already listens for
   const k=key=>{onKeyDown({key,preventDefault(){}});};
-  if(G.paused){k(OPTS.pause);return true;} // any tap resumes (rebound key honored)
+  if(G.paused){ // P1-1: pause menu rows are tappable; a tap outside them still resumes (old contract)
+    if(pauseMenuOpen()){const i=pauseRowAt(x,y);if(i>=0){pauseRowAction(i);return true;}}
+    k(OPTS.pause);return true;
+  }
   if(['opts','merchant','ach','scores','netmenu','netwait','netready'].includes(G.state)&&inBox(x,y,TBACK.x,TBACK.y,TBACK.w,TBACK.h)){k('Escape');return true;} // 'netjoin' removed 2026-12-06: TBACK's box overlaps keypad row 2 — its ✕ key cancels instead
   switch(G.state){
     case 'title':
@@ -3755,7 +3843,7 @@ function drawTouch(){
     if(G.state==='shop'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<4;i++)ctx.fillText('TAP '+(i+1),VW/2+(i-1.5)*215,VH/2-70-12);} // labels sit on each item box
     if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM TO BUY',VW/2,620);} // below the TBACK chip (border rows 601..602): 13px caps run baseline-13..baseline, AA +1 → 620 leaves a 4px gap and stays 4px off the canvas bottom; VH-14=562 had the chip border cutting through the text (2026-12-07 vision + live pixel scan)
     if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,536);} // between the last option row (514) and the chip top (558); VH-14 overlapped the chip (2026-12-07)
-    if(G.paused){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO RESUME',VW/2,VH/2+46);}
+    if(G.paused){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText(pauseMenuOpen()?'TAP A BUTTON — TAP EDGES TO RESUME':'TAP TO RESUME',VW/2,VH-40);} // P1-1: rows are tappable; bottom strip stays clear of the rows
     if(G.state==='over'||G.state==='win'){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO CONTINUE',VW/2,VH-40);}
   }
   ctx.restore();
@@ -3903,6 +3991,10 @@ globalThis.__hitboxRadii=()=>({players:PLAYER_HITBOX_RADII.slice(),enemies:Objec
 globalThis.__metaReset=()=>{try{localStorage.removeItem(SOULS_KEY);localStorage.removeItem(UNLOCK_KEY);}catch(e){} delete _metaMem[SOULS_KEY]; delete _metaMem[UNLOCK_KEY]; SOULS=0; Object.keys(UNLOCKS).forEach(k=>{UNLOCKS[k]=false;});};
 globalThis.__hsReset=()=>{ try{localStorage.removeItem(HS_KEY);}catch(e){} delete hsMem[HS_KEY]; hsLoad(); };
 globalThis.__cfg=GAME_CFG; // probe hook: the tuning-constant table (P1-3 release versioning; grows with P1-5/P1-6)
+globalThis.__pauseMenu=()=>({open:pauseMenuOpen(),sel:typeof G.pauseMenu==='number'?G.pauseMenu:-1,rows:pauseRows()}); // probe hook: pause menu state (P1-1)
+globalThis.__pauseAction=pauseRowAction;
+globalThis.__pauseGeo=PAUSE_GEO;
+globalThis.__pauseRowAt=pauseRowAt;
 /* ---------------- online co-op (Task 27) — host-authoritative over WS relay ----------------
    The relay is a dumb pipe: /r/<CODE>, first joiner=host, second=guest. Game-level protocol:
    guest→host: hello{v} | cls{n} | in{j,k,i,l,u} | card{i}   host→guest: welcome{v} | m{b64map} | s{snapshot}
