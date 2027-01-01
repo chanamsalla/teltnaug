@@ -2647,7 +2647,9 @@ function drawHUD(){
     ctx.textAlign='left';
   }
   ctx.textBaseline='middle';ctx.font='bold 16px monospace';
-  ctx.fillStyle='#ffd85a';ctx.fillText('LEVEL '+G.level+' \u2014 '+themeAt(G.level).name,16,24);
+  ctx.fillStyle='#ffd85a';ctx.fillText('LEVEL '+G.level,16,13); // two-line left block (level over biome): the old single line measured 237px in DRAGON'S LAIR and ran under the coin (150), gold (164) and key (258) slots
+  ctx.font='bold 12px monospace';ctx.fillStyle='#b09868';ctx.fillText(themeAt(G.level).name,16,35); // biome stays visible; 93.9px at 12px bold clears the coin slot
+  ctx.font='bold 16px monospace'; // restore — the gold/key slots below inherit this font
   ctx.fillStyle='#ffd83a';ctx.beginPath();ctx.arc(150,24,6,0,7);ctx.fill();
   ctx.fillStyle='#ffe88a';ctx.fillText(String(G.player.gold),164,24);
   ctx.fillStyle='#ffd83a'; // key count
@@ -2659,7 +2661,7 @@ function drawHUD(){
   if(p.combo>=2){ctx.fillStyle='#ffae42';ctx.font='bold 14px monospace';ctx.fillText('COMBO x'+p.combo+'  '+Math.ceil(p.comboT)+'s',438,24);ctx.font='bold 16px monospace';}
   // lives as hearts
   ctx.fillStyle='#ff5a5a';ctx.font='18px monospace';
-  ctx.fillText('\u2665\u00d7'+Math.max(0,p.lives),520,24);
+  ctx.fillText('\u2665\u00d7'+Math.max(0,p.lives),560,24); // 560: COMBO text ends at 547.6 (x11) — the old 520 slot sat inside it; 560 still clears the 600 mana/dash slot
   // class indicator: wizard mana / elf dash / valkyrie berserk
   ctx.font='11px monospace';
   if(p.cls===3){
@@ -2690,7 +2692,7 @@ function drawHUD(){
     ctx.fillStyle='#ffd8c8';ctx.font='11px monospace';ctx.textAlign='center';
     ctx.fillText(boss.name,VW/2,by+24);ctx.textAlign='left';ctx.font='18px monospace';
   }
-  if(p.bombs>0){ctx.fillStyle='#c8c8d8';ctx.font='13px monospace';ctx.fillText('B\u00d7'+p.bombs+' [B]',520,40);ctx.font='18px monospace';}
+  if(p.bombs>0){ctx.fillStyle='#c8c8d8';ctx.font='13px monospace';ctx.fillText('B\u00d7'+p.bombs+' [B]',560,40);ctx.font='18px monospace';} // 560: keeps the bomb row aligned under the moved hearts slot
   // health bar center-right
   const bw=180,bx=VW-220;
   ctx.fillStyle='#201010';ctx.fillRect(bx,14,bw,20);
@@ -3123,10 +3125,10 @@ function drawAch(){
   ctx.font='bold 14px monospace';
   const y0=112;
   ACH_DEFS.forEach((d,i)=>{
-    ctx.fillStyle=ACH[d.id]?'#ffe88a':'#5f4f3f';
+    ctx.fillStyle=ACH[d.id]?'#ffe88a':'#8a7a68'; // locked was #5f4f3f — 2.55:1 on #0a0608, the list of what exists was barely visible; #8a7a68 measures 4.85:1 and still reads dimmer than the earned gold
     ctx.fillText((ACH[d.id]?'\u2605 ':'\u00b7 ')+d.n+' \u2014 '+d.d,VW/2,y0+i*24);
   });
-  const y1=y0+ACH_DEFS.length*24+26;
+  const y1=y0+ACH_DEFS.length*24+16; // 16 (was 26): the bestiary grid below runs into the nav prompt at VH-30 with 22px rows — tightened to 20px rows from a 16px gap so row 3 clears it
   ctx.fillStyle='#9ac8ff';ctx.font='bold 15px monospace';
   const total=Object.values(BEST).reduce((a,b)=>a+b,0);
   ctx.fillText('BESTIARY \u2014 lifetime kills: '+total,VW/2,y1);
@@ -3134,8 +3136,8 @@ function drawAch(){
   ctx.font='13px monospace';
   types.forEach((tp,i)=>{
     const col=i%3,row=(i/3)|0;
-    ctx.fillStyle=BEST[tp]?'#c8b888':'#4a3c30';
-    ctx.fillText(((BEST[tp]||0)+'').padStart(5,' ')+'  '+tp.toUpperCase(),VW/2-220+col*220,y1+26+row*22);
+    ctx.fillStyle=BEST[tp]?'#c8b888':'#8a7a68'; // zero-counts were #4a3c30 — 1.88:1, unreadable
+    ctx.fillText(((BEST[tp]||0)+'').padStart(5,' ')+'  '+tp.toUpperCase(),VW/2-220+col*220,y1+22+row*20); // 20px pitch (was 22) from +22 (was +26): last row lands at 542, clear of the 546 prompt in x and y
   });
   ctx.fillStyle='#a89878';ctx.font='14px monospace';
   ctx.fillText('ENTER / A \u2014 back to title',VW/2,VH-30);
@@ -3158,9 +3160,14 @@ function drawScores(){
     const hot=G.lastRank===i;
     ctx.fillStyle=hot?'#ffe88a':'#c8b888';
     const c=CLASSES[e.c]||CLASSES[0];
-    const row=(i+1)+'.  '+e.n+'    '+String(e.s).padStart(6,' ')+' gold    lvl '+e.l+'    '+c.name+(e.c2!==undefined?'+'+(CLASSES[e.c2]||CLASSES[0]).name:'')+(e.w?'  ★WIN':'')+(e.a?' *':'');
+    // fixed-width segments: every row measures the same, so the centered rank/name/gold columns line up
+    // (row widths used to vary with class-name length — the rank numbers never shared a left edge)
+    const row=(i+1)+'.  '+e.n+'    '+String(e.s).padStart(6,' ')+' gold    lvl '+String(e.l).padStart(2,' ')+'    '+c.name.padEnd(9)
+      +(e.c2!==undefined?('+'+(CLASSES[e.c2]||CLASSES[0]).name):'').padEnd(10)
+      +(e.w?'  \u2605WIN':'      ')+(e.a?' *':'  ');
     ctx.fillText(row,VW/2,y0+i*34);
-    if(hot){ctx.fillStyle='#ffd85a';ctx.fillText('◄ NEW',VW/2+230,y0+i*34);}
+    // NEW rides the measured row width: the fixed +230 offset landed inside long class names ("WARRIORNEW")
+    if(hot){ctx.fillStyle='#ffd85a';ctx.fillText('\u25c4 NEW',VW/2+ctx.measureText(row).width/2+16,y0+i*34);}
   });
   ctx.fillStyle='#a89878';ctx.font='15px monospace';
   ctx.fillText('ENTER or H — back to title',VW/2,y0+rows.length*34+44);
@@ -3338,6 +3345,7 @@ function drawTitle(){
       ctx.fillText(st,742,y+4);}
   });
   const it=TITLE_ITEMS[sel]; // detail line: focused item's perk/description — fixed y, zero layout shift
+  if(!menuTouchShown()){ // touch swaps this keyboard-only block for the bottom sheet (class circles + mode chips); the sheet covers these lines anyway
   ctx.textAlign='center';ctx.font='13px monospace';ctx.fillStyle='#d8c8a8';
   if(it.kind==='class'){const c=CLASSES[it.i];
     ctx.fillText(!c.locked||UNLOCKS[c.locked]?c.perk+'   —   SPACE or '+(it.i+1)+' to start'
@@ -3351,7 +3359,8 @@ function drawTitle(){
   ctx.fillText('ARROWS/WASD move   SPACE attack   SHIFT dash (Elf)   P pause',VW/2,542);
   ctx.fillText('Ram doors to open. Keys open gilded doors. Find the GRAIL.',VW/2,560);
   ctx.fillText('Your life force drains — eat food, drink potions.',VW/2,578);
-  ctx.fillStyle='#5a4a3a';ctx.font='11px monospace';ctx.textAlign='right';
+  } // end keyboard-only block (touch: the bottom sheet replaces it)
+  ctx.fillStyle='#8a7a68';ctx.font='11px monospace';ctx.textAlign='right'; // 4.6:1 on the title gradient — the old #5a4a3a measured 2.25:1
   ctx.fillText('v'+GAME_CFG.version,VW-10,cvs.height-8); // P1-3: the live build is always identifiable
   ctx.textAlign='left';
 }
@@ -3639,7 +3648,7 @@ function drawTutorial(){
   ctx2.font='15px monospace';ctx2.fillStyle='#e8d8b0';
   const atk=tutKeyName(OPTS.attack),dash=tutKeyName(OPTS.dash),pse=tutKeyName(OPTS.pause);
   const lines=[
-    'MOVE  WASD / ARROWS'+(TOUCH.on?'  (or the left stick)':''),
+    'MOVE  WASD / ARROWS'+((TOUCH.on||menuTouchShown())?'  (or the left stick)':''),
     'ATTACK  '+atk+'      DASH  '+dash+' (Elf)      PAUSE  '+pse,
     'BOMB  B      INTERACT  E  (shrines, altars, cages)',
     '',
@@ -3651,7 +3660,7 @@ function drawTutorial(){
   if(p){ctx2.fillStyle='#8a7a68';ctx2.font='13px monospace';
     ctx2.fillText('class: '+CLASSES[p.cls].name+' — '+CLASSES[p.cls].perk,VW/2,HW+108+lines.length*26+8);}
   ctx2.fillStyle='#7ad0ff';ctx2.font='bold 17px monospace';
-  ctx2.fillText(TOUCH.on?'TAP ANYWHERE TO DESCEND':'PRESS ANY KEY TO DESCEND',VW/2,HW+VH-36);
+  ctx2.fillText((TOUCH.on||menuTouchShown())?'TAP ANYWHERE TO DESCEND':'PRESS ANY KEY TO DESCEND',VW/2,HW+VH-36); // menuTouchShown(): a phone knows it is touch before the first tap — TOUCH.on alone showed "PRESS ANY KEY" on glass until the user tapped
   ctx2.textAlign='left';
 }
 function pauseRowAction(i){
@@ -3836,7 +3845,7 @@ function touchBtnAt(x,y){
 }
 const TCLASS={cy:500,r:44,sp:163.2}; // class-pick circles (title & netpick), raw bitmap px — sits in the bottom sheet below the game's own text
 const TCHIPS=[{k:'d',l:'DAILY'},{k:'r',l:'RUSH'},{k:'c',l:'CO-OP'},{k:'m',l:'SHOP'},{k:'g',l:'ONLINE'},{k:'a',l:'FEATS'},{k:'o',l:'OPTS'},{k:'h',l:'SCORES'}];
-const TNETBTN=[{k:'h',l:'HOST A RUN',y:500},{k:'j',l:'JOIN WITH CODE',y:566}]; // raw px — below the netmenu's own text lines
+const TNETBTN=[{k:'h',l:'HOST A RUN',y:512},{k:'j',l:'JOIN WITH CODE',y:570}]; // raw px — restacked for the 482 sheet: 50px chips at 487-537 / 545-595, clear of each other and of the err line above
 const TBACK={x:480,y:580,w:300,h:44}; // big BACK chip in the bottom sheet (thumb-reach; the old corner chip was missed on real phones)
 const TKEY=(()=>{ // netjoin on-screen code keypad (touch) — user report 2026-12-06: phones had no way to type a 4-char room code. One geometry drives both the drawn keys and the menuTap hit-test; taps route through onKeyDown so the keyboard path stays authoritative. Alphabetical letter rows (random codes — easier to scan than QWERTY).
   const rows=[['0','1','2','3','4','5','6','7','8','9','\u2190','\u2715'],'ABCDEFGHIJKLM'.split(''),'NOPQRSTUVWXYZ'.split('')];
@@ -3854,7 +3863,7 @@ function menuTap(x,y){ // finger on a non-play screen: taps become the same keys
     if(pauseMenuOpen()){const i=pauseRowAt(x,y);if(i>=0){pauseRowAction(i);return true;}}
     k(OPTS.pause);return true;
   }
-  if(['opts','merchant','ach','scores','netmenu','netwait','netready'].includes(G.state)&&inBox(x,y,TBACK.x,TBACK.y,TBACK.w,TBACK.h)){k('Escape');return true;} // 'netjoin' removed 2026-12-06: TBACK's box overlaps keypad row 2 — its ✕ key cancels instead
+  if(['opts','merchant','ach','scores','netwait','netready'].includes(G.state)&&inBox(x,y,TBACK.x,TBACK.y,TBACK.w,TBACK.h)){k('Escape');return true;} // 'netjoin' removed 2026-12-06: TBACK's box overlaps keypad row 2 — its ✕ key cancels instead. 'netmenu' removed 2027-01-01: TBACK collided with the JOIN chip (558-593 overlap); netmenu now goes back by tapping outside its chips
   switch(G.state){
     case 'title':
     case 'netpick':{
@@ -3863,8 +3872,8 @@ function menuTap(x,y){ // finger on a non-play screen: taps become the same keys
       return false;
     }
     case 'netmenu':{
-      for(const b of TNETBTN)if(inBox(x,y,VW/2,b.y,340,54)){k(b.k);return true;}
-      return false;
+      for(const b of TNETBTN)if(inBox(x,y,VW/2,b.y,340,50)){k(b.k);return true;}
+      k('Escape');return true; // tap outside the chips = back — same contract as the pause menu ("tap edges to resume")
     }
     case 'netjoin':{ // on-screen code keypad: taps become the exact keys the entry handler already listens for
       for(const b of TKEY)if(inBox(x,y,b.cx,b.cy,b.w,b.h)){k(b.ch==='\u2190'?'Backspace':b.ch==='\u2715'?'Escape':b.ch);return true;}
@@ -3989,7 +3998,7 @@ function drawTouch(){
       ctx.fillStyle=col;ctx.font='bold 15px monospace';ctx.fillText(label,cx,cy+5);
     };
     if(G.state==='title'||G.state==='netpick'){
-      ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448); // opaque bottom sheet: covers the keyboard-only footer instead of overlapping it
+      ctx.fillStyle='rgba(8,6,14,1)';ctx.fillRect(0,448,VW,cvs.height-448); // opaque bottom sheet: covers the keyboard-only footer instead of overlapping it — 0.93 left a readable ghost of the covered text (pixel-verified)
       for(let i=0;i<CLASSES.length;i++){
         const cx=VW/2+(i-2)*TCLASS.sp,cy=TCLASS.cy,locked=CLASSES[i].locked&&!UNLOCKS[CLASSES[i].locked];
         ctx.globalAlpha=locked?0.3:0.85;ctx.strokeStyle=CLASSES[i].col;ctx.lineWidth=3;
@@ -3999,20 +4008,24 @@ function drawTouch(){
         ctx.globalAlpha=1;
       }
       if(G.state==='title')for(let i=0;i<TCHIPS.length;i++){const[cx,cy]=chipXY(i);chip(cx,cy,VW*0.098,36,TCHIPS[i].l,'#9a8a7a');}
+      if(G.state==='title'){ // the opaque sheet covers the title's own footer — keep the two things a finger player still needs: the network error and the build tag
+        if(NET.err){ctx.globalAlpha=1;ctx.fillStyle='#ff9a8a';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('\u26a0 '+NET.err,VW/2,614);ctx.textAlign='left';} // below the chips (562-598), clear of the right-aligned version tag
+        ctx.globalAlpha=1;ctx.fillStyle='#8a7a68';ctx.font='11px monospace';ctx.textAlign='right';ctx.fillText('v'+GAME_CFG.version,VW-10,cvs.height-8);ctx.textAlign='left';
+      }
     }
     else if(G.state==='netmenu'){
-      ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
-      for(const b of TNETBTN)chip(VW/2,b.y,340,54,b.l,'#7ad0ff');
+      ctx.fillStyle='rgba(8,6,14,1)';ctx.fillRect(0,482,VW,cvs.height-482); // 482: clears the NET.err line at 470 (glyphs to 473) so errors stay visible on touch
+      for(const b of TNETBTN)chip(VW/2,b.y,340,50,b.l,'#7ad0ff'); // h=50 at y 512/570: the old 54px chips at 500/566 collided with the shared TBACK chip (558-602) — netmenu now uses tap-outside-to-go-back instead
     }
     else if(G.state==='netjoin'){ // code-entry keypad in the bottom sheet (replaces the CANCEL chip — the ✕ key cancels; TBACK's box would overlap row 2)
-      ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
+      ctx.fillStyle='rgba(8,6,14,1)';ctx.fillRect(0,448,VW,cvs.height-448);
       for(const b of TKEY)chip(b.cx,b.cy,b.w,b.h,b.ch,(b.ch==='\u2190'||b.ch==='\u2715')?'#c8a8a0':'#7ad0ff');
     }
     else if(G.state==='entry'){ // initials keypad in the bottom sheet — letters blue, slot/confirm controls gold
-      ctx.fillStyle='rgba(8,6,14,0.93)';ctx.fillRect(0,448,VW,cvs.height-448);
+      ctx.fillStyle='rgba(8,6,14,1)';ctx.fillRect(0,448,VW,cvs.height-448);
       for(const b of TENTRY)chip(b.cx,b.cy,b.w,b.h,b.ch,b.k?'#ffd85a':'#7ad0ff');
     }
-    if(['opts','merchant','ach','scores','netmenu','netwait','netready'].includes(G.state)){
+    if(['opts','merchant','ach','scores','netwait','netready'].includes(G.state)){ // 'netmenu' left out 2027-01-01 — its chips restacked instead (see TNETBTN); back = tap outside
       chip(TBACK.x,TBACK.y,TBACK.w,TBACK.h,['netwait','netready'].includes(G.state)?'CANCEL':'✕ BACK','#c8a8a0');
     }
     if(G.state==='netready'){ // class rows: tap = that number key (rows at y=260+i*40)
@@ -4022,7 +4035,7 @@ function drawTouch(){
     if(G.state==='shop'){ctx.fillStyle='rgba(255,216,90,0.85)';ctx.font='bold 15px monospace';for(let i=0;i<4;i++)ctx.fillText('TAP '+(i+1),VW/2+(i-1.5)*215,VH/2-70-12);} // labels sit on each item box
     if(G.state==='merchant'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP AN ITEM TO BUY',VW/2,620);} // below the TBACK chip (border rows 601..602): 13px caps run baseline-13..baseline, AA +1 → 620 leaves a 4px gap and stays 4px off the canvas bottom; VH-14=562 had the chip border cutting through the text (2026-12-07 vision + live pixel scan)
     if(G.state==='opts'){ctx.fillStyle='rgba(255,216,90,0.7)';ctx.font='13px monospace';ctx.fillText('TAP A ROW TO CHANGE IT',VW/2,620);} // P2-1: below the TBACK chip (chip 558..602; glyph box 606..624 — the merchant-hint pattern). The old 536 slot now belongs to the note line, which drawOpts anchors under the last row.
-    if(G.paused){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText(pauseMenuOpen()?'TAP A BUTTON — TAP EDGES TO RESUME':'TAP TO RESUME',VW/2,VH-40);} // P1-1: rows are tappable; bottom strip stays clear of the rows
+    if(G.paused&&!G.tut){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText(pauseMenuOpen()?'TAP A BUTTON — TAP EDGES TO RESUME':'TAP TO RESUME',VW/2,VH-40);} // P1-1: rows are tappable; bottom strip stays clear of the rows. !G.tut: the first-run tutorial freezes the world with its own prompt — "TAP TO RESUME" on top of it read as a second, contradictory instruction
     if(G.state==='over'||G.state==='win'){ctx.fillStyle='rgba(255,226,138,0.9)';ctx.font='bold 18px monospace';ctx.fillText('TAP TO CONTINUE',VW/2,VH-40);}
   }
   ctx.restore();
@@ -4348,7 +4361,7 @@ function drawNetMenu(){netScreen([
   {t:'ONLINE CO-OP',c:'#7ad0ff',f:'bold 44px monospace',y:200},
   {t:'H  \u2014  HOST A GAME (share the room code)',y:300},
   {t:'J  \u2014  JOIN WITH A CODE',y:340},
-  {t:'ESC BACK',c:'#a89878',y:420},
+  {t:menuTouchShown()?'TAP OUTSIDE TO GO BACK':'ESC BACK',c:'#a89878',y:420}, // touch has no ESC key — the chips' tap-outside contract says so
   ...(NET.err?[{t:'! '+NET.err,c:'#ff8a7a',y:470}]:[])]);}
 function drawNetJoin(){netScreen([
   {t:'ENTER ROOM CODE',c:'#7ad0ff',f:'bold 32px monospace',y:220},

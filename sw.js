@@ -10,7 +10,7 @@
  * their next visit. The precache list uses paths relative to this file, so the whole bundle
  * works under any subpath (e.g. https://host/teltnaug/).
  */
-const CACHE='teltnaug-v2'; // SF-3: v1 -> v2 — clients must pick up the navigation handling + the index.html precache entry
+const CACHE='teltnaug-v3'; // SF-3: v2 -> v3 — unslop pass 2027-01-01 (HUD slots, touch chrome, a11y contrast, scores table); clients must pick up the new shell
 // Precache only files that are guaranteed to exist at these paths — a directory entry ('./')
 // 404s on hosts without an index.html and addAll() fails atomically on ANY miss, which would
 // wedge install forever. './index.html' doubles as the OFFLINE NAVIGATION FALLBACK: the fetch

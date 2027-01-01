@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "targets": [
+    "teltnaug.html"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "teltnaug.html",
+      "file": "teltnaug.html",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "manifest.webmanifest",
+      "line": 8,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "link",
+      "value": "assets/pwa/icon-192.png",
+      "line": 9,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "link",
+      "value": "assets/pwa/icon-192.png",
+      "line": 10,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "field",
+      "value": "sw.js",
+      "line": 4421,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "keydown touchHide",
+      "line": 3618,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "keyup keys",
+      "line": 3619,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "touchstart onTouchStart",
+      "line": 4051,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "touchmove onTouchMove",
+      "line": 4052,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "touchend onTouchEnd",
+      "line": 4053,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "touchcancel onTouchEnd",
+      "line": 4054,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "visibilitychange G.paused",
+      "line": 4056,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "mousemove mouseCard",
+      "line": 4167,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "handler",
+      "value": "click chooseCard",
+      "line": 4168,
+      "file": "teltnaug.html"
+    },
+    {
+      "kind": "id",
+      "value": "c",
+      "line": 19,
+      "file": "teltnaug.html"
+    }
+  ]
+}
